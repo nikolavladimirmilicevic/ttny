@@ -1390,6 +1390,85 @@ def monthly(m, st, month):
     return out
 
 
+def _sd(s):
+    try: return dt.date.fromisoformat(str(s)[:10])
+    except ValueError: return None
+def _sm(d): return (d.year - 2000) * 12 + d.month - 1     # months since Jan 2000
+def club_spells(moves, today, bd=None, age=None):
+    """Club spells from a transfer history [date, from id, from name, to id, to name, type]: [[club, month from, month to]],
+    months counted from January 2000. Loans end in the June after they start; a loan with no return on record ends back
+    at the club that lent him; a gap in the history (the next move leaves from another club) cuts the spell to a year;
+    the club he first leaves is his from three years before (at most) and from 20; no time before 19."""
+    mv, seen = [], set()
+    for m in sorted(moves or [], key=lambda m: m[0]):
+        d = _sd(m[0])
+        if not d or not m[3] or (d, m[3]) in seen:
+            continue
+        seen.add((d, m[3])); mv.append((d, m[1], m[3], str(m[5] or '').lower()))
+    if not mv:
+        return []
+    born = _sd(bd) if bd else (dt.date(today.year - int(age), 1, 1) if age else None)
+    at = lambda n: dt.date(born.year + n, born.month, min(born.day, 28)) if born else None
+    raw = []
+    if mv[0][1]:   # the club he first leaves: from three years before, and only from 20 (his academy years do not count)
+        a0 = mv[0][0] - dt.timedelta(days=3 * 365)
+        raw.append([mv[0][1], max(a0, at(20)) if born else a0, mv[0][0]])
+    for i, (d, fr, to, ty) in enumerate(mv):
+        nxt = mv[i + 1] if i + 1 < len(mv) else None
+        end = nxt[0] if nxt else today
+        if 'loan' in ty and 'return' not in ty:
+            lend = dt.date(d.year + (1 if d.month >= 7 else 0), 6, 30)
+            if lend < end:
+                raw.append([to, d, lend])
+                if fr and (not nxt or nxt[1] == fr):
+                    raw.append([fr, lend, end])
+                continue
+        if nxt and nxt[1] and nxt[1] != to:
+            end = min(end, d + dt.timedelta(days=365))
+        raw.append([to, d, end])
+    out = []
+    for c, a, z in raw:
+        if born and a < at(19):   # nor anything before 19 (youth and reserve sides)
+            a = at(19)
+        if c and z > a:
+            out.append([int(c), _sm(a), _sm(z)])
+    return out
+def spells_overlap(sa, sb, months=10):
+    """The clubs where two spells lists overlap for at least `months` months."""
+    for c, a, z in sa:
+        for c2, a2, z2 in sb:
+            if c == c2 and min(z, z2) - max(a, a2) >= months:
+                return c
+    return None
+
+def add_spells(world, careers, people):
+    """Each player's club spells ('sp', see club_spells) for the draft's chemistry with former team-mates: only the
+    spells he shared with another player of the game for 10 months or more."""
+    S = {p['id']: club_spells(careers.get(str(p['id'])), TODAY, (people.get(str(p['id'])) or {}).get('bd'), p.get('age'))
+         for p in world['players']}
+    by = defaultdict(list)
+    for pid, sp in S.items():
+        for i, (c, a, z) in enumerate(sp):
+            by[c].append((pid, i, a, z))
+    keep = defaultdict(set)
+    for c, L in by.items():
+        L.sort(key=lambda x: x[2])
+        for j, (p, i, a, z) in enumerate(L):
+            for q, k, a2, z2 in L[j + 1:]:
+                if a2 > z - 10:
+                    break
+                if p != q and min(z, z2) - max(a, a2) >= 10:
+                    keep[p].add(i); keep[q].add(k)
+    n = 0
+    for p in world['players']:
+        ks = keep.get(p['id'])
+        if ks:
+            p['sp'] = [S[p['id']][i] for i in sorted(ks)]; n += 1
+        else:
+            p.pop('sp', None)
+    log(f'  former team-mates: club spells for {n} players')
+
+
 def build_world(clubs, teams, fx, lu, squads, people, evs=None, pst=None, extra=None, subs=None):
     subs = load('subs', {}) if subs is None else subs
     evs = evs or {}; pst = pst or {}; extra = extra or {}
@@ -2222,6 +2301,10 @@ def main():
     # file, which makes it about 40% smaller to download and to read on a phone
     for p in world['players']:
         p.pop('m', None); p.pop('or', None)
+    try:
+        add_spells(world, careers, people)
+    except Exception as e:   # chemistry with former team-mates never stops the data
+        log(f'  former team-mates not added: {e!r}')
     for c in world['clubs']:
         c.pop('m', None); c.pop('or', None)
     # nor these player fields (monthly form, W-D-L, appearances and clean-sheet splits): about 10% less to download.
