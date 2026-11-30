@@ -1290,6 +1290,14 @@ def apply_market(cmd):
     cmd['free_agents'] = fa
     cmd['managers_free'] = m.get('managers') or []
     cmd['nt_departures'] = m.get('nt_departures') or []
+    # every national team's coach today (pipeline/nt_coaches.json, from Wikipedia's list of current managers): name,
+    # nationality, appointment; 'vac' where nobody is in post, 'care' for a caretaker
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'nt_coaches.json'), encoding='utf-8') as fh:
+            ntc = json.load(fh).get('coaches') or {}
+        cmd['nt_coaches'] = {k: {x: v[x] for x in ('n', 'nat', 'since', 'vac', 'care') if v.get(x)} for k, v in ntc.items()}
+    except (OSError, ValueError):
+        pass
     cmd['coach_awards'] = m.get('awards') or {}
 
 

@@ -1484,13 +1484,21 @@ function ntAfter(f){
 // the federations: who is looking for a coach, an offer now and then, how big a name each wants
 const ntBar = () => club(S.club).q + 2 + 2 * (REP_SCORE[S.rep] ?? 1) + Math.min(6, (S.ntJob && S.ntJob.hon || 0) * 2) + Math.min(4, (typeof cgPts === 'function' && S.cg ? cgPts() : 0) / 15);   // a career's goals count with the federations
 const ntFits = n => ntQ(n) <= ntBar();
+// who coaches a national team: you, today's man (cm.json nt_coaches) while he is still there, or nobody named
+const ntCoachOf = n => { if (n === ntMine()) return 'you'; const c = Object.entries(D.nt_coaches || {}).find(([k]) => ntName(k) === n)?.[1], gone = (S.ntGone || {})[n];
+  if (S.ntVac && S.ntVac[n]) return c && c.care && c.n && !gone ? `${c.n} (caretaker)` : 'vacant';
+  return !c || c.vac || gone || !c.n ? null : c.n + (c.care ? ' (caretaker)' : ''); };
 function ntJobsTick(){
   S.ntVac = S.ntVac || {};
   const r = rng(`ntv-${S.seed}-${S.date}`), ok = n => !NT_OUT.has(n) && n !== ntMine() && (NT_POOL().get(n) || []).length >= 4 && !WC_NOFIFA.has(n);
   if (!S.ntVacInit){ S.ntVacInit = 1; const dep = new Set((D.nt_departures || []).map(x => ntName(x[0]))), R = rng(`ntv0-${S.seed}`), all = ntWorld().filter(ok).sort((a, b) => ntQ(b) - ntQ(a)).filter((n, i) => i >= 30 && !dep.has(n));
     // a few federations are looking from the start: one or two you could get, the rest smaller ones (the big ones whose
     // coach left after the World Cup are on Transfermarkt's list, and look from the day he went)
-    const fit = all.filter(ntFits), L = [...shuf(fit, R).slice(0, 2), ...shuf(all.filter(n => !fit.includes(n)), R).slice(0, 4)]; for (const n of L) S.ntVac[n] = S.date; }
+    // the game starts with things as they are today: the federations with nobody in post or only a caretaker
+    // (cm.json nt_coaches, Wikipedia's list of current managers) are the ones looking; without that list, a few at random
+    const real = Object.entries(D.nt_coaches || {}).filter(([n, c]) => (c.vac || c.care) && ok(ntName(n))).map(([n]) => ntName(n));
+    const fit = all.filter(ntFits), L = D.nt_coaches ? real : [...shuf(fit, R).slice(0, 2), ...shuf(all.filter(n => !fit.includes(n)), R).slice(0, 4)]; for (const n of L) S.ntVac[n] = S.date;
+    if (real.length) news('comp', 'Federations looking for a coach', `${real.map(n => `${flag(n)}<b>${esc(n)}</b>`).join(', ')} ${real.length === 1 ? 'has' : 'have'} no permanent coach at the moment.`); }
   // the coaches who left after the World Cup (Transfermarkt): the game starts with things as they are now, so their
   // federations are looking for a successor from the first day
   S.ntDep = S.ntDep || {};
@@ -1499,8 +1507,9 @@ function ntJobsTick(){
   S.awNt = S.awNt ?? (S.ntHon || []).length;
   for (const h of (S.ntHon || []).slice(S.awNt)) if (h.c === 'euro' || h.c === 'wc') try { coachAward('nt', h.y, h.n === ntMine() ? S.manager : null, h.n, h.n === ntMine()); } catch (e) { console.warn(e); }
   S.awNt = (S.ntHon || []).length;
-  for (const [n, d] of Object.entries(S.ntVac)) if (daysBetween(d, S.date) > 160 || n === ntMine()) delete S.ntVac[n];
-  if (Object.keys(S.ntVac).length < 5 && r() < .03){ const L = ntWorld().filter(n => ok(n) && !S.ntVac[n]); const n = L[Math.floor(r() * L.length)]; if (n) S.ntVac[n] = S.date; }
+  S.ntGone = S.ntGone || {};   // federations whose coach of today has gone in the game (his successor has no name)
+  for (const [n, d] of Object.entries(S.ntVac)) if (daysBetween(d, S.date) > 160 || n === ntMine()){ delete S.ntVac[n]; S.ntGone[n] = 1; }
+  if (Object.keys(S.ntVac).length < 5 && r() < .03){ const L = ntWorld().filter(n => ok(n) && !S.ntVac[n]); const n = L[Math.floor(r() * L.length)]; if (n){ S.ntVac[n] = S.date; S.ntGone[n] = 1; } }
   if (S.ntOffer && daysBetween(S.ntOffer.d, S.date) > 10){ news('board', `${S.ntOffer.n} look elsewhere`, `You did not answer, and the ${esc(S.ntOffer.n)} federation have gone for someone else.`); delete S.ntVac[S.ntOffer.n]; S.ntOffer = null; }
   if (!S.ntOffer && r() < (S.ntJob ? .002 : .012)){
     const L = Object.keys(S.ntVac).filter(n => ntFits(n) && (!S.ntJob || ntQ(n) > ntQ(S.ntJob.n) + 2)).sort((a, b) => ntQ(b) - ntQ(a));
@@ -1534,7 +1543,7 @@ function ntReview(){
   if (settled && J.from < `${W}-04-01`) verdict(`wc${W}`, [...wqH(), ...Q.qual].includes(n), rankIn(confOf(cf)) < Math.max(1, Math.floor(wcPlaces(cf) * .6)), `World Cup ${W}`);
 }
 function ntTake(n){
-  const old = S.ntJob; S.ntJob = { n, from: S.date, rec: [], sq: [], rev: {} }; S.ntOffer = null; if (S.ntVac) delete S.ntVac[n];
+  const old = S.ntJob; S.ntJob = { n, from: S.date, rec: [], sq: [], rev: {} }; (S.ntGone = S.ntGone || {})[n] = 1; S.ntOffer = null; if (S.ntVac) delete S.ntVac[n];
   if (old) (S.hist = S.hist || []).push({ d: S.date, c: S.club, t: `Left ${old.n} for ${n}` });
   (S.hist = S.hist || []).push({ d: S.date, c: S.club, t: `Became the ${n} national coach` });
   news('board', `You are the new ${n} coach`, `${flag(n)}<b>${esc(n)}</b> have appointed you national coach, alongside your job at ${esc(club(S.club).name)}. Name your squad before each international window; their matches are yours to play.`);
@@ -7668,7 +7677,7 @@ function ntOverview(n, o, mine){
   const out = sq.filter(p => (S.pl[p.id] || {}).injD).map(p => `<tr><td><b class="lk" data-lp="${p.id}">${esc(cmName(p.n))}</b></td><td class="r small"><span class="tag inj">Inj</span> ${S.pl[p.id].injD} d</td></tr>`).join('');
   const rec = F.filter(f => f.s), w = rec.filter(f => ntRes(f, n) === 'W').length, d = rec.filter(f => ntRes(f, n) === 'D').length;
   const head = `<div class="ovclub" style="--k1:${k1};--k2:${k2}">${shirt(k1, k2)}<div class="ovci"><div class="ovcn">${flag(n)}${esc(n)}</div><div class="small dim">${esc(conf)}${ntVal(n) != null ? ` · squad value ${cash(ntVal(n) * 1e6 / EUR)} (Transfermarkt)` : ''}</div>
-    <div class="ovchips"><span>${G ? esc(G.title) : esc(conf)}</span><span>${mine ? 'Coach: you' : ''}</span><span>${all.length} player${all.length === 1 ? '' : 's'} in the game</span><span>${rec.length ? `${rec.length} matches: ${w} won, ${d} drawn, ${rec.length - w - d} lost` : ''}</span></div></div></div>`;
+    <div class="ovchips"><span>${G ? esc(G.title) : esc(conf)}</span><span>${(() => { const c = ntCoachOf(n); return c ? `Coach: ${esc(c)}` : ''; })()}</span><span>${all.length} player${all.length === 1 ? '' : 's'} in the game</span><span>${rec.length ? `${rec.length} matches: ${w} won, ${d} drawn, ${rec.length - w - d} lost` : ''}</span></div></div></div>`;
   o.body = `${head}<div class="ovgrid">${box('Next match', nextH, lnk('fix', 'Fixtures'))}${box('Recent results', resH, lnk('fix', 'Fixtures'))}${G ? box('Group', grpH, `<button class="lnk" data-ntc="1">Competition</button>`) : ''}
     ${box('Key players', `<table><tbody>${kp}</tbody></table>`, lnk('squad', 'Squad'))}${box('Honours', ntCabinet(ntHonOf(n)), lnk('hist', 'History'))}${sq.length ? box('Unavailable', out ? `<table><tbody>${out}</tbody></table>` : '<p class="dim">Everyone is fit.</p>') : ''}</div>`;
   frame(o);
