@@ -905,3 +905,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Squad: clicking a filled place on the strip (GK, LB... SB9) takes that man out of the side; an empty one is marked for the next pick. General and Stats both show Form and Av R. The Album's stickers carry condition, morale, form (with the last five), apps, goals and average rating, and a pick box; stickers can be dragged onto places or other players like the table rows.
 
 - Album stickers simplified: one line under the name, the same for everyone: apps, goals, assists, average rating ("–" before his first rated game).
+
+- Loans: a new Team › Squad › Loans page lists the men with you on loan (from where, apps, goals, average rating, until when, the wage share, an option or obligation to buy with a Buy now button) and your men out on loan (with Recall). Loanees carry a "Loan" tag in the squad lists.
