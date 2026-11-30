@@ -856,3 +856,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Scouting goes from the widest to the narrowest: the whole world (scout days + 21), a continent (+14), a country (+7, by where the clubs play), a club (all its players known), one player (half the time). At every level you can send him there or go a step further. Club staff page: the album sticker class no longer clashes with staff names (they were huge); your club's page titles strip the name only when it is the whole short or full name ("Tottenham Hotspur" no longer leaves "Hotspur"). Hexagon labels explain themselves on hover. Milan Aleksić's name fixed.
 
 - Menu: Options is a gear next to the search magnifier, no longer in the Club section. Club section reads My Club and Other Clubs. Team opens straight on the squad (Squad first, then Overview, Tactics & Training). Matches: Intercontinental before Internationals.
+
+- The away side never wears the home side's colours outside the live match either: the match preview (both likely sides), the match report and national-team fixtures use the away side's change colours when the two kits are alike.

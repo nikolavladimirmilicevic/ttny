@@ -914,10 +914,11 @@ const hexRGB = c => { const s = String(c || '#888').replace('#', ''), f = s.leng
 const colDist = (a, b) => { const [r1, g1, b1] = hexRGB(a), [r2, g2, b2] = hexRGB(b), rm = (r1 + r2) / 2; return Math.sqrt((2 + rm / 256) * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + (2 + (255 - rm) / 256) * (b1 - b2) ** 2); };
 /* the away side's colours against the home side's: when the two are alike (Zvezda and Arsenal both red) the away side
    changes, to its own colours turned round or to a plain change kit, whichever stands apart */
-function kitVs(a, h){
-  const ka = kit0(a), kh = kit0(h); if (colDist(ka[0], kh[0]) >= 190) return ka;
+function kitVs(a, h){ return kitAgainst(kit0(a), kit0(h)); }
+function kitAgainst(ka, kh){
+  if (colDist(ka[0], kh[0]) >= 190) return ka;
   const alt = [[ka[1], ka[0]], ['#F4F4F4', ka[0]], ['#16202E', '#FFFFFF'], ['#F2C94C', '#111111']].find(k => colDist(k[0], kh[0]) >= 190 && colDist(k[0], k[1]) >= 150);
-  return alt || ['#16202E', '#FFFFFF'];
+  return alt || ['#F2C94C', '#111111'];
 }
 // in a match the away side wears what kitVs gives it, everywhere on the match screens
 const kitOf = id => { const M = typeof LIVE !== 'undefined' && LIVE && LIVE.M; return M && id === M.a && M.h !== id ? kitVs(id, M.h) : kit0(id); };
@@ -4801,9 +4802,10 @@ function previewHTML(h, a, o){
   const st = standings(), mineH = h === me(), mine = mineH || a === me(), opp = mineH ? a : h;
   const pos = id => !LG.has(id) ? '' : S.round ? `${ordinal(st.findIndex(r => r.id === id) + 1)} in the league` : 'Season not started';
   const form = id => { const L = ((S.table[id] || {}).form || []).slice(-5); return L.length ? `<span class="form">${L.map(x => `<span class="${x}">${x}</span>`).join('')}</span>` : '<span class="dim small">no games yet</span>'; };
+  const kitP = id => id === a && a !== h ? kitVs(a, h) : kitOf(id);   // the away side never in the home side's colours
   const sides = { [h]: previewSide(h, o.M), [a]: previewSide(a, o.M) };
-  const head = id => { const [k1, k2] = kitOf(id); return `<div class="mpv-t" style="--k1:${k1};--k2:${k2}">${crest(id, 'mcr')}<div><b>${esc(club(id).name)}</b><span class="small">${pos(id)}</span>${form(id)}</div></div>`; };
-  const mini = (id, flip) => { const S2 = sides[id], [k1, k2] = kitOf(id);
+  const head = id => { const [k1, k2] = kitP(id); return `<div class="mpv-t" style="--k1:${k1};--k2:${k2}">${crest(id, 'mcr')}<div><b>${esc(club(id).name)}</b><span class="small">${pos(id)}</span>${form(id)}</div></div>`; };
+  const mini = (id, flip) => { const S2 = sides[id], [k1, k2] = kitP(id);
     return `<div class="mpv-p"><div class="ptitle">${esc(club(id).name)} <span class="small dim">${esc(S2.form)}${id === me() || o.M ? '' : ', likely side'}</span></div><div class="pitch mini" style="--k1:${k1};--k2:${k2}"><div class="bx t"></div><div class="bx"></div>${S2.places.map(pl => `<div class="tok ro ${pl.p ? (fitTier(pl.p, pl.code) < 0 ? 'bad' : fitTier(pl.p, pl.code) >= 2 ? 'ok' : '') : 'empty'}" style="left:${flip ? 100 - pl.x : pl.x}%;top:${pl.y}%"><span class="dot">${pl.p ? (pl.p.no || '•') : '+'}</span><span class="nm">${pl.p ? esc(surname(pl.p.n)) : pl.code}</span>${pl.p ? `<i class="cb" style="--w:${Math.round(pl.e)}%;--c:${pl.e >= 80 ? 'var(--win)' : pl.e >= 62 ? 'var(--gold)' : 'var(--loss)'}"></i>` : ''}</div>`).join('')}</div></div>`; };
   // what to look at before kick-off
   const warn = [];
@@ -5117,7 +5119,7 @@ function lastResult(cid){ const L = allResults().filter(r => r.h === cid || r.a 
 function clubLast(cid, o){
   const rr = V.rr || lastResult(cid);
   if (!rr){ o.body = '<p class="empty">No matches played yet.</p>'; frame(o); return; }
-  const [kh, kh2] = kitOf(rr.h), [ka, ka2] = kitOf(rr.a);
+  const [kh, kh2] = kitOf(rr.h), [ka, ka2] = rr.a !== rr.h ? kitVs(rr.a, rr.h) : kitOf(rr.a);
   o.body = `<div class="mteams"><div class="t" style="background:${kh};color:${kh2}">${crest(rr.h, 'mcr')}<span>${esc(club(rr.h).name)}</span><b>${rr.s[0]}</b></div><div class="t" style="background:${ka};color:${ka2}">${crest(rr.a, 'mcr')}<span>${esc(club(rr.a).name)}</span><b>${rr.s[1]}</b></div></div>
     ${rr.p ? `<p class="c yel"><b>${rr.p[0]}-${rr.p[1]} on penalties</b></p>` : ''}
     <div class="cols2" style="margin-top:8px"><div><div class="ptitle">Match Report</div><div class="inc">${(rr.inc || []).map(x => `<div class="h">${x.side === 'h' ? icon(x.k) + incT(x) : ''}</div><div class="m">${x.l}'</div><div>${x.side === 'a' ? icon(x.k) + incT(x) : ''}</div>`).join('') || '<div></div><div class="m">-</div><div></div>'}</div>
@@ -7966,7 +7968,7 @@ function ntOdds(f){
 function ntNextTab(n, o){
   const f = ntAllFx().filter(x => !x.s && (x.h === n || x.a === n)).sort((a, b) => a.d < b.d ? -1 : 1)[0];
   if (!f){ o.body = '<p class="empty">Nothing arranged yet.</p>'; frame(o); return; }
-  const [kh, kh2] = kitN(f.h), [ka, ka2] = kitN(f.a), od = ntOdds(f);
+  const [kh, kh2] = kitN(f.h), [ka, ka2] = kitAgainst(kitN(f.a), kitN(f.h)), od = ntOdds(f);
   const side = m => { const G4 = { GK: 0, DEF: 1, MID: 2, FWD: 3 }, xi = (ntWorld().includes(m) ? ntXI(ntSquadOf(m)) : []).sort((a, b) => (G4[GROUP[a.prim]] ?? 2) - (G4[GROUP[b.prim]] ?? 2)); return xi.length ? xi.map(p => `<div class="arow"><span><span class="yel small" style="display:inline-block;width:40px">${esc(p.prim)}</span><b class="lk" data-lp="${p.id}">${esc(cmName(p.n))}</b></span><span class="small dim">${esc(club(p.club).name)}</span></div>`).join('') + (xi.length < 11 ? '<p class="small dim">The rest: players from home, not in the game.</p>' : '') : '<p class="dim small">None of its players are in the game.</p>'; };
   o.body = `<div class="mteams"><div class="t" style="background:${kh};color:${kh2}">${flag(f.h)}<span>${esc(f.h)}</span></div><div class="t" style="background:${ka};color:${ka2}">${flag(f.a)}<span>${esc(f.a)}</span></div></div>
     <div class="ptitle">${fmtDate(f.d, true)}</div>${ntPreHTML({ nt: f })}<dl class="kv"><dt>Odds</dt><dd><span class="pill">${esc(f.h)} ${od[0]}</span> <span class="pill">Draw ${od[1]}</span> <span class="pill">${esc(f.a)} ${od[2]}</span></dd></dl>
