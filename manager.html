@@ -2872,6 +2872,9 @@ function sideCheck(ok){
   if (shortB > 0 && S.benchOk !== S.date){ choice('The bench is not full', `Only ${b0} of ${BENCH} substitutes are named.`, [['Assistant fills the bench', () => { fillRest(); save(); ok(); }, 'go'], ['Play anyway', () => { S.benchOk = S.date; ok(); }], ['Go to tactics', toTac]]); return; }
   ok();
 }
+// the day moved on while the inbox is open: new messages go on top and shift the list, so the inbox goes back to the oldest unread
+// (otherwise it would land on the newest one and mark it read unseen)
+function newsReset(){ if (V && V.s === 'news'){ const { i, _cur, ...rest } = V; V = rest; } }
 function onContinue(){
   if (S.done) return;
   // a message on the screen that asks something: answered before anything else
@@ -2886,12 +2889,12 @@ function onContinue(){
   const todo = pendingActs();
   if (todo.length){ const a = todo[0]; choice('Waiting for your answer', `${todo.length > 1 ? `${todo.length} things need your answer before the game goes on. The first: ` : 'This needs your answer before the game goes on: '}${a.txt}`, [[a.btn, () => go(a.v), 'go']]); return; }
   // the evening after a match: the next Continue moves on to the next morning, where the work for the next game starts
-  if (S.eve && S.eve === S.date){ S.eve = null; passDays(1); monthly(); save(); view(); return; }
+  if (S.eve && S.eve === S.date){ S.eve = null; passDays(1); monthly(); newsReset(); save(); view(); return; }
   S.eve = null;
   const ev = events()[0]; if (!ev){ endSeason(); view(); return; }
   if (S.mode === 'dof' && ev.date <= S.date && ev.k !== 'nt'){ S.hol = { until: S.date, pick: 'ass', buy: false, dof: 1 }; try { autoStep(); } finally { S.hol = null; } save(); view(); return; }   // upstairs: the head coach takes the match
   if (ev.date > S.date){ let tg = nextStop(ev.date); if (dl && dl > S.date && dl < tg && !(S.dd && S.dd.d === dl)) tg = dl;   // the game stops on deadline day
-    passDays(daysBetween(S.date, tg)); monthly(); save(); view(); return; }
+    passDays(daysBetween(S.date, tg)); monthly(); newsReset(); save(); view(); return; }
   if (ev.k === 'nt'){ ntLive(ev.f); return; }
   if (ev.k === 'euq'){ readyTactic(me()); const f = S.euq.fx.find(x => x.d === ev.date && !x.res && (x.h === me() || x.a === me()));
     if (f){ startLive(f.h, f.a, { cup: euqLabel(f), euq: f, mo: () => euqOptsF(f) }); return; } finishEUQ(null); save(); view(); return; }
@@ -4835,8 +4838,9 @@ function scrNews(){
   if (V.f === 'social') return scrSocial();
   const F = V.f || 'all', cats = NEWS_CATS;
   const L = S.news.filter(n => !cats[F] || cats[F].includes(n.c));
+  if (V.i != null && V._cur && V._ci === V.i && L[V.i] !== V._cur && L.includes(V._cur)) V = { ...V, i: L.indexOf(V._cur) };
   if (V.i == null){ let j = -1; for (let k = L.length - 1; k >= 0; k--) if (L[k].n){ j = k; break; } V = { ...V, i: Math.max(0, j) }; }   // opening the inbox: the oldest unread message first
-  let i = Math.min(V.i, L.length - 1); const cur = L[i];
+  let i = Math.min(V.i, L.length - 1); const cur = L[i]; V._cur = cur; V._ci = i;
   if (cur && cur.n){ cur.n = 0; save(); }
   const slot = n => n.c === 'match' || n.c === 'discipline' ? 'EVE' : n.c === 'injury' ? 'PM' : 'AM';
   frame({ title: `${esc(S.manager)} News`, top: [['all', 'All'], ['staff', 'Staff Reports'], ['club', 'Club & Board'], ['comp', 'Competitions'], ['inj', 'Injuries & Bans'], ['social', 'Social']], topOn: F,

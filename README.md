@@ -895,3 +895,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Inbox opens on the oldest unread message. When the clock moves on (morning to afternoon, a new day, the evening after a match), a card drops under the header with the day and the part of it, and today's box on the date strip flashes with its AM/PM pill popping in.
 
 - Captains: when the captain or vice-captain leaves the squad (sold, released, loaned out), a message says so with the assistant's pick (the vice-captain moves up, the next senior regular becomes deputy) and buttons to take it. New responsibility "Captains": the assistant names them himself and reports, with an undo.
+
+- Inbox: pressing Continue with the inbox open no longer lands on the newest message (and marks it read unseen); it goes to the oldest unread. The message you are reading stays put when new ones arrive above it.
