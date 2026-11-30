@@ -909,3 +909,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Loans: a new Team › Squad › Loans page lists the men with you on loan (from where, apps, goals, average rating, until when, the wage share, an option or obligation to buy with a Buy now button) and your men out on loan (with Recall). Loanees carry a "Loan" tag in the squad lists.
 
 - Album stickers: the dashed pick box is gone; a small badge in the picture's corner shows his place (or + to pick him) and toggles him like the table's box. Flag and crest sit either side of the name on the club-coloured band (the name shrinks to fit); the shirt number fills the picture's height.
+
+- Album stickers: flag and crest back above the picture; the number a little smaller, clear of the edges.
