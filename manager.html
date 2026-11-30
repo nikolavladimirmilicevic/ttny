@@ -1995,7 +1995,8 @@ function longInjured(){
 function contractFor(p){ const rr = rng(`c-${p.id}`); return { y: p.cy || D.season + 1 + (p.lo ? 1 : 0) + Math.floor(rr() * (p.lo ? 3 : 4)), w: Math.round(Math.max(8, p.val * (1.3 + rr() * .6)) * 1000 / 5) * 5 }; }
 const matchLine = m => m ? `${esc(club(m.h).name)} v ${esc(club(m.a).name)}` : 'a rest';
 // a: what the message asks of you ({ id: a player's id }), while it stays unanswered the game will not go on from it
-function news(cat, title, body, a){ const by = cat === 'board' && S.club && !/^Back from holiday/.test(title) && (mgOf(S.club, 'pres') || mgOf(S.club, 'ceo')); S.news.unshift({ c: cat, t: title, b: body, d: S.date, n: 1, ...(a ? { a } : {}), ...(by ? { by: `${by.n}, ${MG_ROLES[by.r].toLowerCase()}` } : {}) }); S.news = S.news.slice(0, 120); }
+function news(cat, title, body, a){ if (a && (a.go || a.do)){ const { go: g0, do: d0, ...rest } = a; a = Object.keys(rest).length ? rest : null; S.news.unshift({ c: cat, t: title, b: body, d: S.date, n: 1, ...(a ? { a } : {}), ...(g0 ? { go: g0 } : {}), ...(d0 ? { do: d0 } : {}) }); S.news = S.news.slice(0, 120); return; }
+  const by = cat === 'board' && S.club && !/^Back from holiday/.test(title) && (mgOf(S.club, 'pres') || mgOf(S.club, 'ceo')); S.news.unshift({ c: cat, t: title, b: body, d: S.date, n: 1, ...(a ? { a } : {}), ...(by ? { by: `${by.n}, ${MG_ROLES[by.r].toLowerCase()}` } : {}) }); S.news = S.news.slice(0, 120); }
 
 /* =====================================================================================================================
    tactics: a formation, the eleven in its slots, nine substitutes, team instructions, player instructions, set pieces
@@ -4693,11 +4694,12 @@ function scrNews(){
     onTab: t => { if (['media', 'trans', 'jobs', 'rec'].includes(t)){ go(t === 'media' ? { s: 'manager', tab: 'con' } : t === 'trans' ? { s: 'transfers' } : t === 'jobs' ? { s: 'managers', tab: 'jobs' } : { s: 'records' }); return; } V = { s: 'news', f: t, i: 0 }; view(); },
     tools: `<span style="flex:1"></span><button class="btn sm" id="nextun" ${S.news.some(n => n.n) ? '' : 'disabled'}>Next Unread</button>`,
     body: L.length ? `<div class="nl">${L.map((n, j) => `<div data-i="${j}" class="${j === i ? 'on' : ''} ${n.n ? 'new' : ''}"><span>${WD[new Date(n.d + 'T12:00:00Z').getUTCDay()].slice(0, 3)} ${shortDate(n.d)}</span><span>${slot(n)}</span><b>${esc(n.t)}</b></div>`).join('')}</div>
-      <div class="nmsg"><h2>${esc(cur.t)}</h2>${newsAct(cur) ? `<div class="nact"><span>Needs your answer</span><button class="btn sm go" id="nact">${newsAct(cur).btn}</button></div>` : ''}${cur.by ? `<p class="small dim">From ${esc(cur.by)}, for the board</p>` : ''}${cur.go ? `<div class="tools" style="margin:6px 0 10px">${cur.go.map((g, k) => `<button class="btn sm" data-ngo="${k}">${esc(g.l)}</button>`).join('')}</div>` : ''}${/<br>/.test(cur.b) ? `<p>${cur.b}</p>` : ''}${(/<br>/.test(cur.b) ? '' : String(cur.b)).split(/(?<=\.)\s+(?=[A-Z])/).reduce((a, s, k) => { if (k % 2 === 0) a.push(s); else a[a.length - 1] += ' ' + s; return a; }, []).filter(p => p.trim()).map(p => `<p>${p}</p>`).join('')}</div>` : '<p class="empty">No news.</p>',
+      <div class="nmsg"><h2>${esc(cur.t)}</h2>${newsAct(cur) ? `<div class="nact"><span>Needs your answer</span><button class="btn sm go" id="nact">${newsAct(cur).btn}</button></div>` : ''}${cur.by ? `<p class="small dim">From ${esc(cur.by)}, for the board</p>` : ''}${cur.go || cur.do ? `<div class="tools" style="margin:6px 0 10px">${(cur.do || []).map((g, k) => `<button class="btn sm y" data-ndo="${k}" ${cur.dn ? 'disabled' : ''}>${esc(g[0])}</button>`).join('')}${(cur.go || []).map((g, k) => `<button class="btn sm" data-ngo="${k}">${esc(g.l)}</button>`).join('')}${cur.dn ? `<span class="small dim">${esc(cur.dn)}</span>` : ''}</div>` : ''}${/<br>/.test(cur.b) ? `<p>${cur.b}</p>` : ''}${(/<br>/.test(cur.b) ? '' : String(cur.b)).split(/(?<=\.)\s+(?=[A-Z])/).reduce((a, s, k) => { if (k % 2 === 0) a.push(s); else a[a.length - 1] += ' ' + s; return a; }, []).filter(p => p.trim()).map(p => `<p>${p}</p>`).join('')}</div>` : '<p class="empty">No news.</p>',
     next: i < L.length - 1 ? () => { V = { ...V, i: i + 1 }; view(); } : null });
   document.querySelectorAll('.nl [data-i]').forEach(d => d.addEventListener('click', () => { V = { ...V, i: +d.dataset.i }; view(); }));
   const na = $('#nact'); if (na) na.addEventListener('click', () => { const a = newsAct(cur); if (a) go(a.v); });
   document.querySelectorAll('[data-ngo]').forEach(b => b.addEventListener('click', () => { const g = cur.go[+b.dataset.ngo]; if (g.tb) TB.tab = g.tb; go(g.v); }));
+  document.querySelectorAll('[data-ndo]').forEach(b => b.addEventListener('click', () => { const [, k, arg] = cur.do[+b.dataset.ndo], f = NDO[k]; if (!f || cur.dn) return; const r = f(arg); cur.dn = r || 'Done.'; save(); toast(cur.dn); view(); }));
   const nu = $('#nextun'); if (nu) nu.addEventListener('click', () => { const j = L.findIndex(n => n.n); if (j >= 0){ V = { ...V, i: j }; view(); } else { const k = S.news.findIndex(n => n.n); if (k >= 0){ V = { s: 'news', f: 'all', i: k }; view(); } } });
   const on = document.querySelector('.nl .on'); if (on) on.scrollIntoView({ block: 'nearest' });
 }
@@ -6439,7 +6441,7 @@ function dealRec(p){
   return [rx, rf, rw]; }
 function dealStart(p, by, max, why){ S.deal = S.deal || {}; const x = (S.staff || []).find(y => y.id === by); if (!x) return;
   S.deal[p.id] = { by, max, d: S.date, why: why || 'you' };
-  news('club', `${x.n} goes after ${p.n}`, `${esc(x.n)} will try to sign <span class="lk" data-lp="${p.id}">${esc(p.n)}</span> from ${esc(club(p.club).name)}, up to ${cash(max)} in fee${why === 'auto' ? ': he thinks he would improve the side' : ''}. You can take the deal over on his Transfer screen at any time.`, { id: p.id }); }
+  news('club', `${x.n} goes after ${p.n}`, `${esc(x.n)} will try to sign <span class="lk" data-lp="${p.id}">${esc(p.n)}</span> from ${esc(club(p.club).name)}, up to ${cash(max)} in fee${why === 'auto' ? ': he thinks he would improve the side' : ''}. You can take the deal over at any time.`, { do: [['Stop the deal', 'dealStop', p.id]], go: [{ l: 'His Transfer screen', v: { s: 'player', id: p.id, tab: 'tr' } }] }); }
 function dealEnd(p, txt){ const d = dealOf(p.id); if (!d) return; const x = dealMan(d); delete S.deal[p.id]; if (txt) news('club', `${x ? x.n : 'Your staff'}: ${p.n}`, txt, { id: p.id }); }
 // each day in a window: the next step of every deal
 function dealTick(){
@@ -6973,9 +6975,11 @@ function posWeek(){
   // the coaches choose for the men they look after (Responsibilities: position training)
   if (whoDoes('postr') !== 'me' && S.posM !== S.date.slice(0, 7)){ S.posM = S.date.slice(0, 7);
     const need = {}; for (const p of squadOf(me()).filter(x => !onLoan(x))) need[p.prim] = (need[p.prim] || 0) + 1;
-    for (const p of squadOf(me()).filter(x => !onLoan(x) && x.age <= 27 && !S.posT[x.id] && squadRank(x) >= 8)){
+    const made = [];
+    for (const p of squadOf(me()).filter(x => !onLoan(x) && x.age <= 27 && !S.posT[x.id] && (S.posNo || {})[x.id] !== S.season && squadRank(x) >= 8)){
       const L = (POS_NEAR[p.prim] || []).filter(x => posCanLearn(p, x) && !posOwn(p, x)).sort((a, b) => (need[a] || 0) - (need[b] || 0) || fitIn(p, b) - fitIn(p, a));
-      if (L[0] && (need[L[0]] || 0) <= 2) S.posT[p.id] = L[0]; } }
+      if (L[0] && (need[L[0]] || 0) <= 2){ S.posT[p.id] = L[0]; made.push([p, L[0]]); } }
+    if (made.length) news('staff', 'Position training', `Your coaches are teaching ${made.map(([p, x]) => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span> to play ${cmPos([x])}`).join(', ')}: the squad is short there.`, { do: [['Stop it', 'posUndo', made.map(([p]) => p.id)]] }); }
   for (const p of squadOf(me())){ const q = S.pl[p.id]; if (!q) continue; q.pl = q.pl || {};
     const tp = S.posT[p.id]; if (tp && posCanLearn(p, tp) && !posOwn(p, tp)) q.pl[tp] = Math.min(1, (q.pl[tp] || 0) + posRate(p, tp));
     // played there: his minutes this week out of his own positions count, half again as much as the training
@@ -8943,52 +8947,79 @@ function scrResp(){
   const ok = $('#respok'); if (ok) ok.addEventListener('click', () => { delete S.respAsk; if (obOn()){ S.ob.done.resp = 1; save(); go({ s: 'onboard', i: 1 }); return; } save(); go({ s: 'home' }); });
 }
 // the jobs your staff do for you, day by day
+/* ---- what your staff do for you, and how you step in: every job they do on their own is in the news (Staff Reports), and
+   each such message has buttons to undo it or take it back, and to go to the screen where it is done ---- */
+const NDO = {
+  oiClear: opp => { if (S.oi) delete S.oi[opp]; return 'The opposition instructions are cleared: set them yourself on the Tactics screen.'; },
+  setUndo: prev => { const t = S.tac[me()]; if (t) t.set = prev; return 'The set pieces are back as they were.'; },
+  restUndo: pairs => { const t = S.tac[me()]; if (!t) return 'Nothing to undo.'; for (const [o, n] of pairs){ const i = t.xi.indexOf(n); if (i >= 0){ t.xi[i] = o; t.bench = (t.bench || []).filter(id => id !== o); if (!t.bench.includes(n) && t.bench.length < 9) t.bench.push(n); } } return 'The side is back as you picked it.'; },
+  tprogUndo: prev => { S.train.reg = prev; S.tpW = S.date; return 'The training programme is back as it was for this week.'; },
+  itrUndo: prev => { S.itr = S.itr || {}; for (const [id, f] of Object.entries(prev)){ S.itr[id] = { ...(S.itr[id] || {}), f: f || undefined, no: 1 }; delete S.itr[id].auto; } return 'Individual training is back as it was; the coaches will leave these men to you.'; },
+  posUndo: ids => { S.posT = S.posT || {}; S.posNo = S.posNo || {}; for (const id of ids){ delete S.posT[id]; S.posNo[id] = S.season; } return 'Position training stopped for them; the coaches will leave them to you this season.'; },
+  mentUndo: pairs => { S.ment = (S.ment || []).filter(x => !pairs.some(([m, y]) => x.m === m && x.y === y)); S.mentNo = S.season; return 'The pairs are undone; no more pairing this season unless you do it.'; },
+  scRecall: k => { (S.scouts = S.scouts || [null, null])[k] = null; (S.scHold = S.scHold || {})[k] = day(S.date, 3); go({ s: 'find', tab: k ? 'sc2' : 'sc1' }); return 'He is back: send him where you like (in three days he chooses again if you do not).'; },
+  dealStop: id => { const p = P.get(id); if (p && dealOf(id)) dealEnd(p); return 'The deal is yours: carry on yourself or let it go.'; },
+  staffOut: id => { const x = (S.staff || []).find(y => y.id === id); if (!x) return 'He is gone already.'; S.staff = S.staff.filter(y => y !== x); S.fin.bal -= x.w * 2; return `${x.n} has gone, with two weeks' pay.`; },
+  loanBack: id => { const p = P.get(id), ln = p && (S.loans || {})[id]; if (!ln) return 'He is not out on loan.'; if (!windowOpen()) return 'A loan can be cut short only while a transfer window is open.'; delete S.loans[id]; moveP(p, me(), 0, 'Loan recall'); return `${p.n} is back.`; },
+  shortOff: ids => { S.short = (S.short || []).filter(x => !ids.includes(x.id)); return 'They are off the short list.'; },
+  sellStop: i => { const o = (S.offers || [])[i]; if (!o || o.st !== 'open') return 'Too late: the deal is done or gone.'; o.agD = null; o.mine = 1; return 'The sale is stopped: the bid is yours to answer on his Transfer screen.'; },
+  ycUndo: ids => { if (S.yc) S.yc.ok = (S.yc.ok || []).filter(id => !ids.includes(id)); return 'The offers are withdrawn: the choice is yours.'; },
+};
+const SR = 'staff', goTr = { l: 'To Training', v: { s: 'club', cid: me(), tab: 'training' } };
 function delegTick(){
   if (!me() || S.done || !S.club || S.ntOnly) return; const t = S.tac[me()], nx = nextFixture(me()), dd = nx ? daysBetween(S.date, nx.date) : 99, opp = nx && nx.m ? (nx.m.h === me() ? nx.m.a : nx.m.h) : null;
   const by = k => { const it = RESP_ALL.find(x => x[0] === k), w = whoDoes(k); return w === 'me' ? null : respMan(it, w); };
   // opposition instructions, a few days before each game
-  if (opp && dd <= 3 && by('oi') && (S.oiAuto || {})[opp] !== nx.date){ try { (S.oi = S.oi || {})[opp] = oiSuggest(opp, oiPlayers({ live: false }, opp)); (S.oiAuto = S.oiAuto || {})[opp] = nx.date; } catch (e) {} }
+  if (opp && dd <= 3 && by('oi') && (S.oiAuto || {})[opp] !== nx.date){ try { (S.oi = S.oi || {})[opp] = oiSuggest(opp, oiPlayers({ live: false }, opp)); (S.oiAuto = S.oiAuto || {})[opp] = nx.date;
+    const n0 = Object.keys(S.oi[opp] || {}).length; news(SR, `Instructions for ${club(opp).name}`, `${esc(by('oi').n)} has set how to treat ${esc(club(opp).name)}'s dangerous men${n0 ? ` (${n0} of them)` : ''} for the game on ${fmtDate(nx.date)}.`, { do: [['Clear them', 'oiClear', opp]], go: [goTac('opp', 'See them')] }); } catch (e) {} }
   // set-piece routines: once a month, to the side as it is
-  if (t && by('setp') && S.spM !== S.date.slice(0, 7)){ S.spM = S.date.slice(0, 7); const xi = t.xi.map(id => P.get(id)).filter(Boolean), tall = xi.filter(p => p.prim !== 'GK' && A(p, 'he') >= 74).sort((a, b) => A(b, 'he') - A(a, 'he')), tech = xi.filter(p => A(p, 'lp') >= 78).length;
-    t.set = { ...(t.set || {}), crt: tall.length >= 3 ? 'far' : tech >= 5 ? 'short' : 'near', ctg: tall[0] ? tall[0].id : 0, fkr: xi.some(p => A(p, 'pk') >= 80) ? 'shoot' : tall.length >= 3 ? 'cross' : 'short', cdef: tall.length >= 4 ? 'zonal' : 'mixed' }; }
+  if (t && by('setp') && S.spM !== S.date.slice(0, 7)){ S.spM = S.date.slice(0, 7); const prevSet = JSON.parse(JSON.stringify(t.set || {})); const xi = t.xi.map(id => P.get(id)).filter(Boolean), tall = xi.filter(p => p.prim !== 'GK' && A(p, 'he') >= 74).sort((a, b) => A(b, 'he') - A(a, 'he')), tech = xi.filter(p => A(p, 'lp') >= 78).length;
+    t.set = { ...(t.set || {}), crt: tall.length >= 3 ? 'far' : tech >= 5 ? 'short' : 'near', ctg: tall[0] ? tall[0].id : 0, fkr: xi.some(p => A(p, 'pk') >= 80) ? 'shoot' : tall.length >= 3 ? 'cross' : 'short', cdef: tall.length >= 4 ? 'zonal' : 'mixed' };
+    if (['crt', 'ctg', 'fkr', 'cdef'].some(k => prevSet[k] !== t.set[k])) news(SR, 'Set pieces', `${esc(by('setp').n)} has set the routines to suit the side: corners ${({ far: 'to the far post', short: 'played short', near: 'to the near post' })[t.set.crt]}${t.set.ctg && P.get(t.set.ctg) ? ` for ${esc(P.get(t.set.ctg).n)}` : ''}, free kicks ${({ shoot: 'shot at goal', cross: 'crossed', short: 'played short' })[t.set.fkr]}, ${t.set.cdef} marking at corners.`, { do: [['Put them back', 'setUndo', prevSet]], go: [goTac('set', 'See the set pieces')] }); }
   // resting tired men on match day
   if (t && dd <= 1 && by('rest') && S.restD !== nx.date){ S.restD = nx.date; const out = [];
     for (let i = 0; i < t.xi.length; i++){ const p = P.get(t.xi[i]); if (!p) continue; const q = ps(p.id); if (!((q.cond ?? 100) < 72 || injRiskSeen(p)[2] === 2)) continue;
       const sub = squadOf(me()).filter(x => !t.xi.includes(x.id) && !onLoan(x) && avail(x.id) && (ps(x.id).cond ?? 100) >= 85 && (x.prim === p.prim || (x.pos || []).includes(p.prim))).sort((a, b) => ovrNow(b) - ovrNow(a))[0];
       if (!sub || ovrNow(sub) < ovrNow(p) - 6) continue; t.xi[i] = sub.id; t.bench = (t.bench || []).filter(id => id !== sub.id); if (t.bench.length < 9) t.bench.push(p.id); out.push([p, sub]); }
-    if (out.length){ const x = by('rest'); news('club', 'Rested for the next game', `${esc(x.n)}: ${out.map(([p, s]) => `<span class="lk" data-lp="${s.id}">${esc(s.n)}</span> starts for the tired <span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`).join('; ')}.`); } }
+    if (out.length){ const x = by('rest'); news(SR, 'Rested for the next game', `${esc(x.n)}: ${out.map(([p, s]) => `<span class="lk" data-lp="${s.id}">${esc(s.n)}</span> starts for the tired <span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`).join('; ')}.`, { do: [['Play them anyway', 'restUndo', out.map(([p, s]) => [p.id, s.id])]], go: [goTac(null, 'To the Tactics')] }); } }
   // friendlies in pre-season
   if (by('frd') && S.frdS !== S.season && S.date.slice(5, 7) === '07'){ S.frdS = S.season; const have = (S.frs || []).filter(f => !f.x && f.d >= S.date).length, first = S.rounds.length ? S.rounds[0].date : day(S.date, 30), q0 = club(me()).q, made = [];
     const O = frOpps().map(id => club(id)).filter(c => c.q && Math.abs(c.q - q0) <= 8).sort(() => Math.random() - .5);
     for (let d = day(S.date, 4); d < day(first, -3) && have + made.length < 4 && O.length; d = day(d, 4)){ if (frBusy(d)) continue; const o = O.shift(), home = made.length % 2 === 0; frAsk(o.id, d, home, 'ass'); const y = S.frReq[S.frReq.length - 1]; y.lvl = 'even'; y.tries = 1; made.push([d, o]); }
-    if (made.length) news('club', 'Friendlies asked for', `${esc(by('frd').n)} has asked ${made.length} club${made.length > 1 ? 's' : ''} for friendlies: ${made.map(([d, o]) => `${fmtDate(d)}, <span class="lk" data-lc="${o.id}">${esc(o.name)}</span>`).join('; ')}. Their answers will follow.`); }
+    if (made.length) news(SR, 'Friendlies asked for', `${esc(by('frd').n)} has asked ${made.length} club${made.length > 1 ? 's' : ''} for friendlies: ${made.map(([d, o]) => `${fmtDate(d)}, <span class="lk" data-lc="${o.id}">${esc(o.name)}</span>`).join('; ')}. Their answers will follow; you can call any off on the Friendlies screen.`, { go: [{ l: 'To the Friendlies', v: { s: 'friendlies' } }] }); }
   // the training programme, each week
   const wk = S.date.slice(0, 10); if (by('tprog') && (!S.tpW || daysBetween(S.tpW, S.date) >= 7)){ S.tpW = wk; const n7 = fixtureRows(me()).filter(x => x.date >= S.date && daysBetween(S.date, x.date) <= 7).length, n10 = fixtureRows(me()).filter(x => x.date >= S.date && daysBetween(S.date, x.date) <= 10).length;
-    const young = squadOf(me()).filter(p => !onLoan(p)).reduce((s, p, i, a) => s + p.age / a.length, 0) < 24, id = n7 >= 2 ? 'sharp' : n10 === 0 ? 'fitness' : young ? 'dev' : 'balanced', x = TR_PRESETS.find(y => y[0] === id); if (x) S.train.reg = JSON.parse(JSON.stringify(x[3])); }
+    const young = squadOf(me()).filter(p => !onLoan(p)).reduce((s, p, i, a) => s + p.age / a.length, 0) < 24, id = n7 >= 2 ? 'sharp' : n10 === 0 ? 'fitness' : young ? 'dev' : 'balanced', x = TR_PRESETS.find(y => y[0] === id);
+    if (x && S.tpId !== id){ const prev = JSON.parse(JSON.stringify(S.train.reg || {})); S.train.reg = JSON.parse(JSON.stringify(x[3])); S.tpId = id;
+      news(SR, 'Training this week', `${esc(by('tprog').n)} has the squad on the ${esc(x[1])} programme: ${n7 >= 2 ? 'two games in the next seven days, so sharpness and rest' : n10 === 0 ? 'no game for ten days, so the time goes on fitness' : young ? 'a young squad and a normal week, so development' : 'a normal week, so a balanced one'}.`, { do: [['Keep the old programme', 'tprogUndo', prev]], go: [goTr] }); }
+    else if (x) S.train.reg = JSON.parse(JSON.stringify(x[3])); }
   // individual training, scouting assignments, youth contracts and the backroom: once a month or when it comes up
   // individual training: every man up to 30 works on his weakest part, looked at again every three months
-  if (by('itr') && S.itrM !== S.date.slice(0, 7)){ S.itrM = S.date.slice(0, 7); S.itr = S.itr || {};
-    for (const p of squadOf(me()).filter(p => p.age <= 30 && !onLoan(p) && (!itrOf(p.id).f || (itrOf(p.id).auto && daysBetween(itrOf(p.id).auto, S.date) >= 90)))){ (S.itr[p.id] = S.itr[p.id] || {}).auto = S.date; const g = GROUP[p.prim], keys = g === 'GK' ? ['gk'] : g === 'DEF' ? ['def', 'air', 'phys'] : g === 'MID' ? ['pass', 'tech', 'phys'] : ['fin', 'tech', 'phys'];
-      const f = keys.map(k => [k, FOCI[k][1].reduce((s, a) => s + A(p, a), 0) / FOCI[k][1].length]).sort((a, b) => a[1] - b[1])[0][0]; (S.itr[p.id] = S.itr[p.id] || {}).f = f; } }
+  if (by('itr') && S.itrM !== S.date.slice(0, 7)){ S.itrM = S.date.slice(0, 7); S.itr = S.itr || {}; const prevI = {}, chg = [];
+    for (const p of squadOf(me()).filter(p => p.age <= 30 && !onLoan(p) && !itrOf(p.id).no && (!itrOf(p.id).f || (itrOf(p.id).auto && daysBetween(itrOf(p.id).auto, S.date) >= 90)))){ prevI[p.id] = itrOf(p.id).f || null; (S.itr[p.id] = S.itr[p.id] || {}).auto = S.date; const g = GROUP[p.prim], keys = g === 'GK' ? ['gk'] : g === 'DEF' ? ['def', 'air', 'phys'] : g === 'MID' ? ['pass', 'tech', 'phys'] : ['fin', 'tech', 'phys'];
+      const f = keys.map(k => [k, FOCI[k][1].reduce((s, a) => s + A(p, a), 0) / FOCI[k][1].length]).sort((a, b) => a[1] - b[1])[0][0]; if (prevI[p.id] !== f) chg.push([p, f]); else delete prevI[p.id]; (S.itr[p.id] = S.itr[p.id] || {}).f = f; }
+    if (chg.length) news(SR, 'Individual training', `${esc(by('itr').n)} has given these men something to work on: ${chg.map(([p, f]) => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span> (${esc((FOCI[f] || [f])[0]).toLowerCase()})`).join(', ')}.`, { do: [['Undo', 'itrUndo', prevI]], go: [goTr] }); }
   if (by('scas')) scoutsOwnWay(by('scas'));
   try { recMonth(); } catch (e) { console.warn(e); }
   if (by('buy')) try { buyWeek(by('buy')); } catch (e) { console.warn(e); }
   if (S.yc && !S.yc.auto && by('yc')){ const h = by('yc'), sp = 3 + (20 - (h.ju || 10)) * .5, r = rng(`ycd-${S.seed}-${S.season}`), L = S.yc.ids.map(id => P.get(id)).filter(p => p && p.club === me() && !S.yc.ok.includes(p.id)).map(p => [p, youthProj(p) + (r() * 2 - 1) * sp]).sort((a, b) => b[1] - a[1]);
     const n = Math.max(0, (h.ju >= 15 ? 3 : 2) - S.yc.ok.length), got = L.slice(0, n).map(x => x[0]); for (const p of got) S.yc.ok.push(p.id); S.yc.auto = 1;
-    if (got.length) news('club', 'Youth contracts offered', `${esc(h.n)} has offered youth contracts to ${got.map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`).join(', ')}.`); }
+    if (got.length) news(SR, 'Youth contracts offered', `${esc(h.n)} has offered youth contracts to ${got.map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`).join(', ')}.`, { do: [['Withdraw the offers', 'ycUndo', got.map(p => p.id)]] }); }
   if (by('hire') && S.hireM !== S.date.slice(0, 7)){ S.hireM = S.date.slice(0, 7); const x0 = by('hire'), avgW = (S.staff || []).reduce((s, x) => s + x.w, 0) / Math.max(1, (S.staff || []).length);
     for (const role of ['phys', 'sci', 'ana', 'fit', 'doc', 'hoy', 'spc', 'gk', 'ysc', 'scout']){ if ((S.staff || []).some(x => x.role === role)) continue; const main = STAFF_MAIN[role];
       const c = staffPool().filter(x => x.role === role && x.int !== false && !x.no && x.w <= avgW * 1.6).sort((a, b) => b[main] - a[main])[0]; if (!c || c[main] < 8) continue;
-      S.staff.push(c); news('club', `${c.n} joins`, `${esc(x0.n)} has hired <b>${esc(c.n)}</b> as ${STAFF_ROLES[role][0].toLowerCase()} on ${wage(c.w)}.`); break; } }
+      S.staff.push(c); news(SR, `${c.n} joins`, `${esc(x0.n)} has hired <b>${esc(c.n)}</b> as ${STAFF_ROLES[role][0].toLowerCase()} on ${wage(c.w)}.`, { do: [[`Let ${c.n} go`, 'staffOut', c.id]], go: [{ l: 'Your Staff', v: { s: 'club', cid: me(), tab: 'staff' } }] }); break; } }
 }
 
 function respTick(){
   const m = S.date.slice(0, 7); if (S.respM === m) return; S.respM = m;
-  if (respAss('ment')) for (const x of mentSuggest()) mentPair(x.m.id, x.y.id);
+  if (respAss('ment') && S.mentNo !== S.season){ const made = []; for (const x of mentSuggest()) if (!mentPair(x.m.id, x.y.id)) made.push(x);
+    if (made.length) news(SR, 'Mentors', `${esc((assOf() || {}).n || 'Your assistant')} has paired ${made.map(x => `<span class="lk" data-lp="${x.m.id}">${esc(x.m.n)}</span> with <span class="lk" data-lp="${x.y.id}">${esc(x.y.n)}</span>`).join('; ')}.`, { do: [['Undo', 'mentUndo', made.map(x => [x.m.id, x.y.id])]], go: [{ l: 'To the Dressing Room', v: { s: 'club', cid: me(), tab: 'dress' } }] }); }
   if (whoDoes('con') !== 'me'){ const dof = whoDoes('con') === 'dof' && dofOf(), sp = dof ? dofSpread() : assSpread(), seen = p => ovrNow(p) + (rng(`rc-${p.id}-${m}`)() * 2 - 1) * sp;
-    const sq = squadOf(me()).filter(p => !onLoan(p) && !(S.loans || {})[p.id]), rank = sq.slice().sort((a, b) => seen(b) - seen(a));
+    const sq = squadOf(me()).filter(p => !onLoan(p) && !(S.loans || {})[p.id]), rank = sq.slice().sort((a, b) => seen(b) - seen(a)), done = [], tried = [];
     for (const p of sq){ const c = S.con[p.id]; if (!c || c.y - S.season > 1 || (S.renew || {})[p.id] === S.season || wantsOut(p)) continue;
-      if (rank.indexOf(p) >= 20 || p.age >= 32) continue; const n = negAsk(p); offerTo(p, Math.ceil(n.ask * (dof ? 1.05 - (dof.mm - 10) * .01 : 1.05) / 500) * 500, n.y, n.role, null); } }
+      if (rank.indexOf(p) >= 20 || p.age >= 32) continue; const n = negAsk(p); offerTo(p, Math.ceil(n.ask * (dof ? 1.05 - (dof.mm - 10) * .01 : 1.05) / 500) * 500, n.y, n.role, null); if ((S.renew || {})[p.id] === S.season) done.push(p); else tried.push(p); }
+    if (done.length || tried.length) news(SR, 'Contract renewals', `${esc((dof || assOf() || {}).n || 'Your staff')}: ${done.length ? `${done.map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span> (until 30.6.${String(S.con[p.id].y).slice(2)}, ${wage(S.con[p.id].w)})`).join(', ')} signed new contracts` : ''}${done.length && tried.length ? '; ' : ''}${tried.length ? `${tried.map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`).join(', ')} turned the offer down for now` : ''}. Contracts in their last year are on the Contracts view of the squad.`, { go: [{ l: 'To the Squad', v: { s: 'club', cid: me(), tab: 'squad' } }] }); }
 }
 function respHTML(){
   return `<div class="ptitle">Responsibilities</div><p class="small">What you do yourself and what you leave to your staff, item by item: <button class="btn sm" data-goresp>Responsibilities</button></p>`;
@@ -9137,18 +9168,20 @@ const dofOf = () => (S.staff || []).find(x => x.role === 'dof') || null;
 const dofSpread = () => { const d = dofOf(); return 3 + (20 - (d ? d.ju : 8)) * .4; };
 function dofTick(){
   const d = dofOf(); if (!d) return; const ft = firstTeam(me());
-  if (whoDoes('sell') === 'dof') for (const o of S.offers || []){ const p = P.get(o.id); if (o.st !== 'open' || o.loan || !p || p.club !== me() || ft.has(p.id)) continue;
-    const want = askingPrice(p) * (1 - (d.mm - 10) * .012);
-    if (o.fee >= want * .92){ sellDone(o, p, 1); news('club', `${p.n} sold`, `Your director of football, ${esc(d.n)}, has sold <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}.`); }
-    else { o.st = 'rej'; try { bidRefused(o); } catch (e) {} news('club', 'Bid turned down', `${esc(d.n)} has turned down ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b>: not enough.`); } }
+  // bids for the men outside the first team: a fair price agreed, the sale goes through two days later unless you stop it
+  for (const o of S.offers || []) if (o.agD && o.st === 'open' && S.date >= o.agD){ const p = P.get(o.id); if (p && p.club === me()){ sellDone(o, p, 1); news(SR, `${p.n} sold`, `${esc(d.n)} has completed the sale of <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}.`); } }
+  if (whoDoes('sell') === 'dof') for (const o of S.offers || []){ const p = P.get(o.id); if (o.st !== 'open' || o.loan || o.agD || o.mine || !p || p.club !== me() || ft.has(p.id)) continue;
+    const want = askingPrice(p) * (1 - (d.mm - 10) * .012), i = S.offers.indexOf(o);
+    if (o.fee >= want * .92){ o.agD = day(S.date, 2); news(SR, `${p.n}: a sale agreed`, `${esc(d.n)} has agreed to sell <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}: a fair price for a man outside your first team. The deal goes through on ${fmtDate(o.agD)} unless you stop it.`, { do: [['Stop the sale', 'sellStop', i]], go: [{ l: 'His Transfer screen', v: { s: 'player', id: p.id, tab: 'tr' } }] }); }
+    else { o.st = 'rej'; try { bidRefused(o); } catch (e) {} news(SR, 'Bid turned down', `${esc(d.n)} has turned down ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b>: not enough.`); } }
   const m = S.date.slice(0, 7); if (S.dofM === m) return; S.dofM = m;
   if (whoDoes('loan') === 'dof' && windowOpen()){ const L = squadOf(me()).filter(p => p.age <= 21 && !onLoan(p) && !(S.loans || {})[p.id] && !ft.has(p.id) && (ps(p.id).apps || 0) < 3 && (ps(p.id).u21a || 0) < 3).slice(0, 2);
     for (const p of L){ const to = S.aff && C.has(S.aff) && squadOf(S.aff).length < 32 ? club(S.aff) : D.allClubs.filter(c => c.id !== me() && c.q < club(me()).q - 4 && squadOf(c.id).length < 30).sort(() => Math.random() - .5)[0]; if (!to) continue;
-      (S.loans = S.loans || {})[p.id] = { from: me(), to: to.id }; moveP(p, to.id, 0, 'Loan'); news('club', `${p.n} goes on loan`, `${esc(d.n)} has sent <b>${esc(p.n)}</b> to ${esc(to.name)} on loan for the rest of the season, to get games.`); } }
+      (S.loans = S.loans || {})[p.id] = { from: me(), to: to.id }; moveP(p, to.id, 0, 'Loan'); news(SR, `${p.n} goes on loan`, `${esc(d.n)} has sent <b>${esc(p.n)}</b> to ${esc(to.name)} on loan for the rest of the season, to get games.`, { do: [['Bring him back', 'loanBack', p.id]] }); } }
   if (whoDoes('recruit') === 'dof'){ const sp = dofSpread(), r = rng(`dof-${m}`), seen = p => ovrNow(p) + (r() * 2 - 1) * sp;
     const XI = squadOf(me()).filter(p => ft.has(p.id)), G = ['DEF', 'MID', 'FWD'].map(g => [g, XI.filter(p => GROUP[p.prim] === g)]).filter(x => x[1].length).map(([g, L]) => [g, L.reduce((t, p) => t + seen(p), 0) / L.length]).sort((a, b) => a[1] - b[1])[0];
     if (G){ const have = new Set((S.short || []).map(x => x.id)), L = (D.players.concat(D.pool || [])).filter(p => p.club !== me() && C.has(p.club) && GROUP[p.prim] === G[0] && p.age <= 29 && !have.has(p.id) && askingPrice(p) <= S.fin.budget).map(p => [p, seen(p)]).filter(x => x[1] > G[1] + 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
-      if (L.length && (S.short || []).filter(x => x.dof).length < 6){ S.short = S.short || []; for (const p of L) S.short.push({ id: p.id, d: S.date, dof: 1 }); news('club', 'Recruitment', `${esc(d.n)} thinks your ${({ DEF: 'defence', MID: 'midfield', FWD: 'attack' })[G[0]]} needs strengthening and has put ${L.map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span> (${esc(club(p.club).name)}, ${cash(askingPrice(p))})`).join(', ')} on your short list.`); } } }
+      if (L.length && (S.short || []).filter(x => x.dof).length < 6){ S.short = S.short || []; for (const p of L) S.short.push({ id: p.id, d: S.date, dof: 1 }); news(SR, 'Recruitment', `${esc(d.n)} thinks your ${({ DEF: 'defence', MID: 'midfield', FWD: 'attack' })[G[0]]} needs strengthening and has put ${L.map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span> (${esc(club(p.club).name)}, ${cash(askingPrice(p))})`).join(', ')} on your short list.`, { do: [['Take them off', 'shortOff', L.map(p => p.id)]], go: [{ l: 'The Short List', v: { s: 'find', tab: 'short' } }] }); } } }
 }
 /* ---- sponsors: the shirt (the club's real sponsor, on a deal the game invents), the sleeve and the stadium's name.
    When a slot is free (or a deal runs out in the summer) three companies (invented) make offers: so much a season, for
@@ -9268,10 +9301,10 @@ function scoutChoice(k){
   return [{ reg: 'C:' + cont[0], foc: 'young' }, `go round ${cont[1]} for young talent`];
 }
 function scoutSend(k, sc, why, who){ S.scouts = S.scouts || [null, null]; S.scouts[k] = { ...sc, from: S.date }; (S.scHist = S.scHist || []).push({ d: S.date, key: sc.reg || ('c' + sc.c) }); S.scHist = S.scHist.slice(-24);
-  if (who !== false) news('scout', `${scName(k)}: a new assignment`, `${scName(k)} will ${why}${who && who.role !== 'scout' ? ` (${esc(who.n)}'s choice)` : ''}.`); }
+  if (who !== false) news(SR, `${scName(k)}: a new assignment`, `${scName(k)} will ${why}${who && who.role !== 'scout' ? ` (${esc(who.n)}'s choice)` : ''}.`, { do: [['Send him elsewhere', 'scRecall', k]], go: [{ l: 'To Scouting', v: { s: 'find', tab: 'scout' } }] }); }
 function scoutsOwnWay(who){
   S.scouts = S.scouts || [null, null];
-  for (const k of [0, 1]){ const sc = S.scouts[k]; if (sc && (sc.c || sc.reg || sc.next || sc.pl)) continue; const [c, why] = scoutChoice(k); scoutSend(k, c, why, who); }
+  for (const k of [0, 1]){ const sc = S.scouts[k]; if (sc && (sc.c || sc.reg || sc.next || sc.pl)) continue; if ((S.scHold || {})[k] && S.scHold[k] > S.date) continue; const [c, why] = scoutChoice(k); scoutSend(k, c, why, who); }
 }
 // the owner-manager puts his own money into the club: the bank and the transfer budget
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-oinj]'); if (!b || b.disabled || !S || S.mode !== 'owner') return;
