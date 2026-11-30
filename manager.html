@@ -6422,12 +6422,21 @@ function dealHTML(p){
   const d = dealOf(p.id), A = dealAgents();
   if (d){ const x = dealMan(d); return `<div class="ptitle">In your staff's hands</div><p>${esc(x ? x.n : 'Your staff')} is doing this deal for you, up to ${cash(d.max)} in fee: ${esc(d.note || (windowOpen() ? 'the first offer goes in tomorrow' : 'the first offer goes in when the window opens'))}.</p><div class="tools"><button class="btn sm" id="dealoff">Take it over myself</button></div>`; }
   if (!A.length) return '';
-  const ask = askingPrice(p);
+  const ask = askingPrice(p), [rx, rf, rw] = dealRec(p), FS = [[1, 'Up to his asking price'], [1.15, 'Up to 15% more'], [1.3, 'Up to 30% more']];
   return `<div class="ptitle">Or hand it to your staff</div><p class="small dim">They make the offers, haggle with ${esc(club(p.club).name)} and agree his contract; you can step in at any time. Best for a straightforward deal.</p>
-    <div class="tools"><select class="dd" id="dealby">${A.map(x => `<option value="${x.id}">${esc(x.n)} (${ROLE_SHORT[x.role] || x.role}; judging ${x.ju}, man management ${x.mm})</option>`).join('')}</select>
-    <select class="dd" id="dealmax">${[[1, 'Up to his asking price'], [1.15, 'Up to 15% more'], [1.3, 'Up to 30% more']].map(([f, n]) => `<option value="${f}">${n}: ${cash(roundFee(ask * f))}</option>`).join('')}</select>
+    <p class="small">Recommended: <b>${esc(rx.n)}</b> (${rx.role === 'dof' ? 'he knows the market best' : 'the best judge of a player and of a deal on your staff'}), ${FS.find(f => f[0] === rf)[1].toLowerCase()}: ${rw}.</p>
+    <div class="tools"><select class="dd" id="dealby">${A.map(x => `<option value="${x.id}" ${x === rx ? 'selected' : ''}>${esc(x.n)} (${ROLE_SHORT[x.role] || x.role}; judging ${x.ju}, man management ${x.mm})${x === rx ? ', recommended' : ''}</option>`).join('')}</select>
+    <select class="dd" id="dealmax">${FS.map(([f, n]) => `<option value="${f}" ${f === rf ? 'selected' : ''}>${n}: ${cash(roundFee(ask * f))}${f === rf ? ', recommended' : ''}</option>`).join('')}</select>
     <button class="btn sm y" id="dealgo">Let him do it</button></div>`;
 }
+// who should do it (the best judge, a director of football a little ahead), and how far over the asking price: a man his
+// club is selling needs nothing extra, one of their best a good deal more
+function dealRec(p){
+  const A = dealAgents(), rx = A.map(x => [x, (x.ju || 10) * .65 + (x.mm || 10) * .35 + (x.role === 'dof' ? 1.5 : 0)]).sort((a, b) => b[1] - a[1])[0][0];
+  const st = aiList(p), r = squadRank(p);
+  const rf = st === 'tl' || st === 'loan' ? 1 : r < 6 ? 1.3 : r < 13 ? 1.15 : 1;
+  const rw = rf === 1 ? (st === 'tl' ? `${club(p.club).name} have put him on the transfer list` : 'he is not a regular for them') : rf === 1.15 ? 'he is a regular for them' : 'he is one of their best men';
+  return [rx, rf, rw]; }
 function dealStart(p, by, max, why){ S.deal = S.deal || {}; const x = (S.staff || []).find(y => y.id === by); if (!x) return;
   S.deal[p.id] = { by, max, d: S.date, why: why || 'you' };
   news('club', `${x.n} goes after ${p.n}`, `${esc(x.n)} will try to sign <span class="lk" data-lp="${p.id}">${esc(p.n)}</span> from ${esc(club(p.club).name)}, up to ${cash(max)} in fee${why === 'auto' ? ': he thinks he would improve the side' : ''}. You can take the deal over on his Transfer screen at any time.`, { id: p.id }); }
@@ -6457,12 +6466,13 @@ function dealTick(){
       else { b.st = 'off'; dealEnd(p, `The deal for <b>${esc(p.n)}</b> fell through at the last: the money (fee, agent and signing-on) is not in the budget.`); } } }
 }
 // who would improve the side: a man the staff know, better than the starters of his line, within the budget
-function dealTargets(n, known0){
+function dealTargets(n, known0, seen){
+  const ov = seen || ovrNow;
   const sq = squadOf(me()).filter(p => !onLoan(p)), budget = S.fin.budget;
   const lv = g => { const L = sq.filter(p => (g === 'GK' ? p.prim === 'GK' : GROUP[p.prim] === g)).map(ovrNow).sort((a, b) => b - a), k = g === 'GK' ? 1 : g === 'DEF' ? 4 : g === 'MID' ? 4 : 2; return L.length ? L.slice(0, k).reduce((t, v) => t + v, 0) / Math.min(k, L.length) : 40; };
   const LV = { GK: lv('GK'), DEF: lv('DEF'), MID: lv('MID'), FWD: lv('FWD') };
   return [...P.values()].filter(p => p && p.club && p.club !== me() && C.has(p.club) && !onLoan(p) && !FAP.has(p.id) && (!known0 || known(p)) && p.age <= 31 && !dealOf(p.id) && askingPrice(p) <= budget && !(S.bidBan || {})[p.id])
-    .map(p => { const g = p.prim === 'GK' ? 'GK' : GROUP[p.prim]; return [p, ovrNow(p) - LV[g] - askingPrice(p) / 4e7 - Math.max(0, p.age - 28) * .4]; })
+    .map(p => { const g = p.prim === 'GK' ? 'GK' : GROUP[p.prim]; return [p, ov(p) - LV[g] - askingPrice(p) / 4e7 - Math.max(0, p.age - 28) * .4]; })
     .filter(x => x[1] >= 1.5).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
 }
 // the monthly word from the scouts: the men they know who would improve the side, and what they would cost
@@ -6471,13 +6481,15 @@ function recMonth(){
   const L = dealTargets(3, true); if (!L.length) return; const who = (scStaff()[0] || {}).n || ((S.staff || []).find(x => x.role === 'ass') || {}).n || 'Your scouts';
   S.recs = L.map(p => p.id);
   news('staff', 'Scouts recommend', `${esc(who)} thinks these would improve the side and are within the budget: ${L.map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span> (${cmPos(p.pos, p)}, ${p.age}, ${esc(club(p.club).name)}, about ${cash(askingPrice(p))})`).join('; ')}. On a player's Transfer screen you can make an offer or hand the deal to your staff.`); }
-// signings delegated (Responsibilities): in a window, each week, the best man from your short list or the scouts'
-// recommendations, while fewer than two of his deals are running
+// signings delegated (Responsibilities): in a window, each week, the man he judges best for the side (short list or not),
+// while fewer than two of his deals are running
 function buyWeek(x){
   if (!windowOpen() || (S.buyW && daysBetween(S.buyW, S.date) < 7)) return; S.buyW = S.date;
   if (Object.values(S.deal || {}).filter(d => d.why === 'auto').length >= 2) return;
-  const pool = new Set([...(S.short || []).map(y => y.id), ...(S.recs || [])]), T = dealTargets(40, false).filter(p => pool.has(p.id) || known(p));
-  const p = T[0]; if (!p) return; const staff = (S.staff || []).find(y => y.n === x.n && ['dof', 'ass'].includes(y.role)) || dealAgents()[0]; if (!staff) return;
+  // his own judgement, the short list or not: the better judge, the nearer he sees a man's real level
+  const staff = (S.staff || []).find(y => y.n === x.n && ['dof', 'ass'].includes(y.role)) || dealAgents()[0]; if (!staff) return;
+  const sp = Math.max(1, (20 - (staff.ju || 10)) / 2.5), seen = p => ovrNow(p) + (rng(`buyj-${staff.id}-${p.id}-${S.season}`)() * 2 - 1) * sp;
+  const T = dealTargets(60, false, seen), p = T[0]; if (!p) return;
   dealStart(p, staff.id, Math.min(S.fin.budget, roundFee(askingPrice(p) * 1.15)), 'auto');
 }
 function transferTick(){
@@ -8610,11 +8622,11 @@ function mentSuggest(){
 }
 function mentHTML(){
   const L = (S.ment || []).filter(x => P.get(x.m) && P.get(x.y)), pl = p => `<span class="lk" data-lp="${p.id}">${esc(cmName(p.n))}</span>`, a = assOf();
-  const sug = V.msug ? mentSuggest() : null, ys = mentees().filter(p => !L.some(x => x.y === p.id)), ms = mentors().filter(m => L.filter(x => x.m === m.id).length < 2);
+  const sug = mentSuggest(), ys = mentees().filter(p => !L.some(x => x.y === p.id)), ms = mentors().filter(m => L.filter(x => x.m === m.id).length < 2);
   return `<div class="ptitle">Mentoring</div><p class="small dim">An experienced player (26 or older) can take one or two youngsters (21 or under) under his wing: they pick up what he does better in their own role, and in time maybe his way of playing. An unhappy mentor is a bad influence. Up to ${MENT_MAX} pairs.</p>
     ${L.length ? `<table><thead><tr><th>Mentor</th><th>Youngster</th><th>Since</th><th class="r"></th></tr></thead><tbody>${L.map(x => { const m = P.get(x.m), y = P.get(x.y); return `<tr><td>${pl(m)} <span class="small dim">${cmPos(m.pos, m)}, ${m.age}</span>${ps(m.id).mor < 45 ? ' <span class="small" style="color:var(--loss)">unhappy</span>' : ''}</td><td>${pl(y)} <span class="small dim">${cmPos(y.pos, y)}, ${y.age}</span></td><td class="small">${shortDate(x.d)} <span class="dim">(${x.w} wk)</span></td><td class="r"><button class="btn sm" data-ment-off="${x.y}">End</button></td></tr>`; }).join('')}</tbody></table>` : '<p class="dim">No pairs yet.</p>'}
-    ${ys.length && ms.length && L.length < MENT_MAX ? `<div class="tools" style="margin-top:8px"><select class="dd" id="mtm">${ms.map(m => `<option value="${m.id}">${esc(cmName(m.n))} (${cmPos(m.pos, m)}, ${m.age})</option>`).join('')}</select><span class="small dim">mentors</span><select class="dd" id="mty">${ys.map(y => `<option value="${y.id}">${esc(cmName(y.n))} (${cmPos(y.pos, y)}, ${y.age})</option>`).join('')}</select><button class="btn sm y" id="mtgo">Pair them</button>${a ? `<button class="btn sm" id="mtask">Ask ${esc(surname(a.n))}</button>` : ''}</div>` : ''}
-    ${sug ? (sug.length ? `<div class="small" style="margin-top:8px">${a ? esc(a.n) : 'Your assistant'} suggests:</div><table><tbody>${sug.map(x => `<tr><td>${pl(x.m)} <span class="small dim">${cmPos(x.m.pos, x.m)}</span> → ${pl(x.y)} <span class="small dim">${cmPos(x.y.pos, x.y)}, ${x.y.age}</span></td><td class="r"><button class="btn sm" data-ment="${x.m.id}|${x.y.id}">Pair</button></td></tr>`).join('')}</tbody></table>` : '<p class="small dim">Your assistant sees no good pair just now.</p>') : ''}`;
+    ${ys.length && ms.length && L.length < MENT_MAX ? `<div class="tools" style="margin-top:8px"><select class="dd" id="mtm">${ms.map(m => `<option value="${m.id}">${esc(cmName(m.n))} (${cmPos(m.pos, m)}, ${m.age})</option>`).join('')}</select><span class="small dim">mentors</span><select class="dd" id="mty">${ys.map(y => `<option value="${y.id}">${esc(cmName(y.n))} (${cmPos(y.pos, y)}, ${y.age})</option>`).join('')}</select><button class="btn sm y" id="mtgo">Pair them</button></div>` : ''}
+    ${sug ? (sug.length ? `<div class="small" style="margin-top:8px">Recommended by ${a ? esc(a.n) : 'your assistant'}:</div><table><tbody>${sug.map(x => `<tr><td>${pl(x.m)} <span class="small dim">${cmPos(x.m.pos, x.m)}</span> → ${pl(x.y)} <span class="small dim">${cmPos(x.y.pos, x.y)}, ${x.y.age}</span></td><td class="r"><button class="btn sm" data-ment="${x.m.id}|${x.y.id}">Pair</button></td></tr>`).join('')}</tbody></table>` : '<p class="small dim">Your assistant sees no good pair just now.</p>') : ''}`;
 }
 function mentWire(){
   document.querySelectorAll('[data-ment-off]').forEach(b => b.addEventListener('click', () => { S.ment = (S.ment || []).filter(x => x.y !== +b.dataset.mentOff); save(); view(); }));
@@ -8806,7 +8818,7 @@ const RESP_SEC = [
   ['Transfers and scouting', [
     ['scas', 'Scouting assignments', 'Keeps your two scouts busy: one looking for players ready for your side, one for young talent.', ['scout'], 'ju'],
     ['recruit', 'Recruitment', 'Each month, three targets for your weakest position on your short list.', ['dof'], 'ju'],
-    ['buy', 'Signings', 'In the windows he buys the men from your short list and the scouts\' recommendations who would improve the side, within the budget; you can still make offers yourself.', ['dof', 'ass'], 'ju'],
+    ['buy', 'Signings', 'In the windows he decides for himself whom to buy: the men he judges would improve the side, within the budget, short list or not; you can still make offers yourself.', ['dof', 'ass'], 'ju'],
     ['sell', 'Bids for fringe players', 'Answers bids for players outside your first team: a fair price, he sells.', ['dof'], 'mm'],
     ['loan', 'Loans for youngsters', 'Sends young players who are not playing out on loan, in the windows.', ['dof'], 'ju']]],
   ['Contracts', [
@@ -9042,9 +9054,11 @@ function scoutPicker(k, sc){
   else { const cid = path[2], c = club(cid), sq = (squadOf(cid) || []).slice().sort(byPosName);
     head = `<button class="btn sm y" data-scclub="${cid}" ${busy ? 'disabled' : ''}>Send him: watch ${esc(c.name)}, ${scoutDays()} days</button>`;
     list = sq.map(p => `<button data-scpl="${p.id}" ${busy ? 'disabled' : ''}><span><b>${flag(p.nat)}${esc(cmName(p.n))}</b><small class="dim">${cmPos(p.pos, p)} · ${p.age} · ${S.kn && S.kn[p.id] ? 'known' : `watch him, ${Math.ceil(scoutDays() / 2)} days`}</small></span></button>`).join(''); }
-  return `<div class="ptitle">Where to send him</div><p class="small">${crumbH}</p><div class="tools" style="margin:6px 0 10px">${head}</div><div class="clubs">${list}</div>`;
+  const sug = busy ? null : scoutChoice(k), sugH = sug ? `<div class="negres" style="margin:6px 0 10px"><span class="small">Recommended: ${esc(scName(k))} would ${sug[1]}.</span> <button class="btn sm y" id="scsug">Send him there</button></div>` : '';
+  return `<div class="ptitle">Where to send him</div>${sugH}<p class="small">${crumbH}</p><div class="tools" style="margin:6px 0 10px">${head}</div><div class="clubs">${list}</div>`;
 }
 function scoutWire(k){
+  const sg = $('#scsug'); if (sg) sg.addEventListener('click', () => { const [c, why] = scoutChoice(k); scoutSend(k, c, why, false); save(); toast(`${scName(k)} will ${why.replace(/<[^>]+>/g, '')}.`); view(); });
   document.querySelectorAll('[data-scw]').forEach(b => b.addEventListener('click', () => { V = { ...V, scw: JSON.parse(b.dataset.scw) }; view(); }));
   document.querySelectorAll('[data-scarea]').forEach(b => b.addEventListener('click', () => { S.scouts[k] = { reg: b.dataset.scarea, foc: V.scfoc || 'young', from: S.date }; save(); toast(`${scName(k)} sets off.`); view(); }));
   document.querySelectorAll('[data-scclub]').forEach(b => b.addEventListener('click', () => { const cid = +b.dataset.scclub; if (S.scouts.some(x => x && x.c === cid)){ toast('A scout is watching them already.'); return; } S.scouts[k] = { c: cid, from: S.date }; save(); toast(`${scName(k)} is on his way to ${club(cid).name}.`); view(); }));
@@ -9230,31 +9244,34 @@ const pWord = w => ['', 'Very impatient', 'Impatient', 'Patient enough', 'Patien
    the most men he does not know who would improve your weakest line and are within your means. The second looks for
    young talent: the country with the best youngsters he does not know, not one he covered in the last six months
    (a continent, if no country has enough). Each choice is in the news ---- */
-function scoutsOwnWay(who){
-  S.scouts = S.scouts || [null, null]; const q0 = club(me()).q, seenC = new Set(S.seen || []), budget = Math.max(2e6, S.fin.budget);
+function scoutChoice(k){
+  const seenC = new Set(S.seen || []), budget = Math.max(2e6, S.fin.budget);
   const unk = p => p && p.club && p.club !== me() && C.has(p.club) && !onLoan(p) && !known(p);
   const all = [...P.values()].filter(unk), ctryP = p => clubCountry(club(p.club));
   const recent = (S.scHist || []).filter(x => daysBetween(x.d, S.date) < 180).map(x => x.key);
-  const send = (k, sc, why) => { S.scouts[k] = { ...sc, from: S.date }; (S.scHist = S.scHist || []).push({ d: S.date, key: sc.reg || ('c' + sc.c) }); S.scHist = S.scHist.slice(-24);
-    news('scout', `${scName(k)}: a new assignment`, `${why}${who && who.role !== 'scout' ? ` (${esc(who.n)}'s choice)` : ''}.`); };
-  for (const k of [0, 1]){ const sc = S.scouts[k]; if (sc && (sc.c || sc.reg || sc.next || sc.pl)) continue;
-    if (k === 0){
-      // a coming opponent nobody has watched
-      const fx = fixtureRows(me()).filter(x => x.date >= day(S.date, 14) && x.date <= day(S.date, 30)).map(x => x.m && (x.m.h === me() ? x.m.a : x.m.h)).find(id => id && C.has(id) && !seenC.has(id) && !(S.scouts || []).some(y => y && y.c === id));
-      if (fx && S.mask){ send(0, { c: fx }, `${scName(0)} goes to watch ${esc(club(fx).name)}, whom we meet soon: their players will be known to you in full`); continue; }
-      // the weakest line, then the country with the most men for it
-      const XI = squadOf(me()).filter(p => !onLoan(p)).sort((a, b) => ovrNow(b) - ovrNow(a)).slice(0, 14), G = ['DEF', 'MID', 'FWD'].map(g => [g, XI.filter(p => GROUP[p.prim] === g)]).filter(x => x[1].length).map(([g, L]) => [g, L.reduce((t, p) => t + ovrNow(p), 0) / L.length]).sort((a, b) => a[1] - b[1])[0];
-      const by = {}; for (const p of all) if (G && GROUP[p.prim] === G[0] && p.age >= 21 && p.age <= 30 && ovrNow(p) >= G[1] + 1 && askingPrice(p) <= budget){ const c = ctryP(p); if (c) by[c] = (by[c] || 0) + 1; }
-      const best = Object.entries(by).filter(([c]) => !recent.includes('N:' + c)).sort((a, b) => b[1] - a[1])[0];
-      if (best){ send(0, { reg: 'N:' + best[0], foc: 'now' }, `${scName(0)} goes to ${esc(best[0])} for men ready for your side: your ${({ DEF: 'defence', MID: 'midfield', FWD: 'attack' })[G[0]]} is the weakest line, and ${best[0]} has ${best[1]} who would improve it`); continue; }
-      send(0, { reg: 'W', foc: 'now' }, `${scName(0)} goes round the world for men ready for your side`); continue; }
-    // young talent: the country with the best youngsters he does not know
-    const sc0 = p => ovrNow(p) + (21 - p.age) * 1.6, by = {};
-    for (const p of all) if (p.age <= 21){ const c = ctryP(p); if (c) (by[c] = by[c] || []).push(sc0(p)); }
-    const val = L => L.sort((a, b) => b - a).slice(0, 5).reduce((t, v) => t + v, 0) / 5, cand = Object.entries(by).filter(([c, L]) => L.length >= 5 && !recent.includes('N:' + c)).map(([c, L]) => [c, val(L)]).sort((a, b) => b[1] - a[1]);
-    if (cand.length){ send(1, { reg: 'N:' + cand[0][0], foc: 'young' }, `${scName(1)} goes to ${esc(cand[0][0])} for young talent: the best youngsters we do not know yet are there`); continue; }
-    const cont = CONT.find(([c]) => !recent.includes('C:' + c)) || CONT[0];
-    send(1, { reg: 'C:' + cont[0], foc: 'young' }, `${scName(1)} goes round ${cont[1]} for young talent`); }
+  if (k === 0){
+    // a coming opponent nobody has watched
+    const fx = fixtureRows(me()).filter(x => x.date >= day(S.date, 14) && x.date <= day(S.date, 30)).map(x => x.m && (x.m.h === me() ? x.m.a : x.m.h)).find(id => id && C.has(id) && !seenC.has(id) && !(S.scouts || []).some(y => y && y.c === id));
+    if (fx && S.mask) return [{ c: fx }, `watch ${esc(club(fx).name)}, whom we meet soon: their players will be known to you in full`];
+    // the weakest line, then the country with the most men for it
+    const XI = squadOf(me()).filter(p => !onLoan(p)).sort((a, b) => ovrNow(b) - ovrNow(a)).slice(0, 14), G = ['DEF', 'MID', 'FWD'].map(g => [g, XI.filter(p => GROUP[p.prim] === g)]).filter(x => x[1].length).map(([g, L]) => [g, L.reduce((t, p) => t + ovrNow(p), 0) / L.length]).sort((a, b) => a[1] - b[1])[0];
+    const by = {}; for (const p of all) if (G && GROUP[p.prim] === G[0] && p.age >= 21 && p.age <= 30 && ovrNow(p) >= G[1] + 1 && askingPrice(p) <= budget){ const c = ctryP(p); if (c) by[c] = (by[c] || 0) + 1; }
+    const best = Object.entries(by).filter(([c]) => !recent.includes('N:' + c)).sort((a, b) => b[1] - a[1])[0];
+    if (best) return [{ reg: 'N:' + best[0], foc: 'now' }, `go to ${esc(best[0])} for men ready for your side: your ${({ DEF: 'defence', MID: 'midfield', FWD: 'attack' })[G[0]]} is the weakest line, and ${best[0]} has ${best[1]} who would improve it`];
+    return [{ reg: 'W', foc: 'now' }, 'go round the world for men ready for your side']; }
+  // young talent: the country with the best youngsters he does not know
+  const sc0 = p => ovrNow(p) + (21 - p.age) * 1.6, by = {};
+  for (const p of all) if (p.age <= 21){ const c = ctryP(p); if (c) (by[c] = by[c] || []).push(sc0(p)); }
+  const val = L => L.sort((a, b) => b - a).slice(0, 5).reduce((t, v) => t + v, 0) / 5, cand = Object.entries(by).filter(([c, L]) => L.length >= 5 && !recent.includes('N:' + c)).map(([c, L]) => [c, val(L)]).sort((a, b) => b[1] - a[1]);
+  if (cand.length) return [{ reg: 'N:' + cand[0][0], foc: 'young' }, `go to ${esc(cand[0][0])} for young talent: the best youngsters we do not know yet are there`];
+  const cont = CONT.find(([c]) => !recent.includes('C:' + c)) || CONT[0];
+  return [{ reg: 'C:' + cont[0], foc: 'young' }, `go round ${cont[1]} for young talent`];
+}
+function scoutSend(k, sc, why, who){ S.scouts = S.scouts || [null, null]; S.scouts[k] = { ...sc, from: S.date }; (S.scHist = S.scHist || []).push({ d: S.date, key: sc.reg || ('c' + sc.c) }); S.scHist = S.scHist.slice(-24);
+  if (who !== false) news('scout', `${scName(k)}: a new assignment`, `${scName(k)} will ${why}${who && who.role !== 'scout' ? ` (${esc(who.n)}'s choice)` : ''}.`); }
+function scoutsOwnWay(who){
+  S.scouts = S.scouts || [null, null];
+  for (const k of [0, 1]){ const sc = S.scouts[k]; if (sc && (sc.c || sc.reg || sc.next || sc.pl)) continue; const [c, why] = scoutChoice(k); scoutSend(k, c, why, who); }
 }
 // the owner-manager puts his own money into the club: the bank and the transfer budget
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-oinj]'); if (!b || b.disabled || !S || S.mode !== 'owner') return;
