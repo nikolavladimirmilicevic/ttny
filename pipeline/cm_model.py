@@ -1961,9 +1961,10 @@ def build_europe(world, out_players, clubs, kits, alias, today, people=None, oth
                              **{k: p[k] for k in ('bd', 'ht', 'ft', 'cy') if p.get(k)}})
             ovrs.append(ovr)
         c['q'] = round(statistics.mean(sorted(ovrs, reverse=True)[:14]), 1)
-    # the league's clubs that began in a qualifying round, with the round (Wikipedia's entry lists): the game starts them there
-    entry = [{'id': e['id'], 'k': e['k'], 'r': e['r']} for e in src.get('entry') or []]
-    return {'season': src.get('season'), 'comps': comps, 'clubs': eclubs, 'players': eplayers, **({'entry': entry} if entry else {})}
+    # the qualifying phase as it really began (Wikipedia's entry lists of the three cups): the game replays it from there
+    q = src.get('qual') or {}
+    qual = {'entrants': [{k: e[k] for k in ('k', 'r', 'p', 'id')} for e in q.get('entrants') or []], 'lpb': q.get('lpb') or {}} if q.get('entrants') else None
+    return {'season': src.get('season'), 'comps': comps, 'clubs': eclubs, 'players': eplayers, **({'qual': qual} if qual else {})}
 
 
 # ---- the Club World Cup (every four years) and the UEFA Super Cup's honours (pipeline/tm_cwc.json) ----

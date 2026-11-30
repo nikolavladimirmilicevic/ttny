@@ -3162,42 +3162,57 @@ function scrFreeAgents(){
 function euCon(){ if (!D.eu) return; for (const p of D.eu.players) if (!S.con[p.id]) S.con[p.id] = contractFor(p); }
 function shuffleR(L, r){ for (let i = L.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; }
 // the clubs of each cup this season
+/* ---- who plays in Europe. The first season: the real entry lists of all three cups (Wikipedia): the clubs straight
+   into each league phase and every club of the qualifying phase, in the round and path it entered (Crvena Zvezda in the
+   Champions League second qualifying round, champions path), whatever became of it; the league-phase places that
+   qualifying filled are held by their real holders until the summer's ties decide who takes them. Later seasons: the
+   game's leagues by their tables and access lists (LG_RULES), every other country by the first season's places, its
+   clubs by strength with a little luck each year ---- */
+const EUQ_GAME = () => new Set(Object.keys(D.lgs || {}).concat(['ENG']));
 function euEntrants(){
-  const E = D.eu, yrs = S.season - (E.season || D.season);
-  if (yrs === 0){ const out0 = Object.fromEntries(E.comps.map(c => [c.k, c.teams.filter(id => C.has(id) && (LG.has(id) || EU.has(id) || leagueOf(id)))])), quals = [];
-    // the real entry rounds (Wikipedia): the league's clubs that started the summer in a qualifying round start there
-    // again, whatever became of them (Crvena Zvezda in the Champions League second qualifying round, not in the
-    // Conference League they fell to). Each takes the place of the weakest foreign club of its cup, which takes its old
-    // place, if it had one, or drops out
-    const ENT = (E.entry || []).filter(e => C.has(e.id) && out0[e.k]);
-    if (ENT.length){ const eIds = new Set(ENT.map(e => e.id)), moves = [];
-      for (const e of ENT){ const cur = EU_KEYS.find(k => (out0[k] || []).includes(e.id));
-        if (cur !== e.k){ const cand = out0[e.k].filter(x => EU.has(x) && !eIds.has(x) && !moves.some(m => m[1] === x)).sort((a, b) => club(a).q - club(b).q)[0];
-          if (cand){ out0[e.k] = out0[e.k].map(x => x === cand ? e.id : x); if (cur) out0[cur] = out0[cur].map(x => x === e.id ? cand : x); moves.push([e.k, cand, e.id, cur || null]); } else continue; }
-        const rr = EUQ_S.indexOf(e.r); if (rr >= 0) quals.push({ id: e.id, k: e.k, r: rr }); }
-      out0.quals = quals; out0.moves = moves; return out0; }
-    // each league's clubs in each cup, strongest first (the places as the table would have given them), into the rounds of its access list
-    for (const k of Object.keys(D.lgs)){ const mine = new Set(topOf(k)), QR = (LG_RULES[k] || LG_RULES.ENG).qual || {};
-      for (const ck of EU_KEYS) (out0[ck] || []).filter(id => mine.has(id)).sort((a, b) => club(b).q - club(a).q).forEach((id, i) => { const rr = EUQ_S.indexOf((QR[ck] || [])[i]); if (rr >= 0) quals.push({ id, k: ck, r: rr }); }); }
-    out0.quals = quals; return out0; }
+  const E = D.eu, yrs = S.season - (E.season || D.season), Qd = E.qual || null, ok = id => C.has(id);
+  const bucketSizes = Qd ? Object.fromEntries(Object.entries(Qd.lpb).map(([b, L]) => [b, L.length])) : {};
+  if (yrs === 0){
+    const out0 = Object.fromEntries(E.comps.map(c => [c.k, c.teams.filter(ok)]));
+    if (!Qd){ out0.entrants = []; out0.holders = {}; return out0; }
+    out0.entrants = Qd.entrants.filter(e => ok(e.id)).map(e => ({ id: e.id, k: e.k, r: EUQ_S.indexOf(e.r), p: e.p === 'CH' ? 'CH' : 'MP' }));
+    out0.holders = Object.fromEntries(Object.entries(Qd.lpb).map(([b, L]) => [b, L.filter(id => out0[b.split('|')[0]].includes(id))]));
+    return out0; }
   const pv = (S.past || [])[(S.past || []).length - 1]; if (!pv) return null;
-  const out = { ucl: [], uel: [], uecl: [] }, quals = [];
-  // each league's places by its own quota (England: five, three with the FA Cup winner, the League Cup winner; France:
-  // four, two with the Coupe de France winner, one; Italy: the same with the Coppa Italia winner)
+  const out = { ucl: [], uel: [], uecl: [] }, entrants = [], taken = new Set();
+  // the game's leagues: each by its own quota; the places its access list sends to a qualifying round go there
   const lgs = [[pv.home || 'ENG', { table: pv.table, cup: pv.cup, lc: pv.lc }], ...Object.entries(pv.aw || {})];
-  for (const [k, f] of lgs){ const q = (LG_RULES[k] || LG_RULES.ENG).quota, order = (f.table || []).map(x => x[0]).filter(id => C.has(id)), taken = new Set(order.slice(0, q.ucl));
-    out.ucl.push(...order.slice(0, q.ucl)); const uel = [];
-    if (f.cup && order.includes(f.cup) && !taken.has(f.cup)){ uel.push(f.cup); taken.add(f.cup); }
-    for (const id of order){ if (uel.length >= q.uel + 1) break; if (!taken.has(id)){ uel.push(id); taken.add(id); } }
-    out.uel.push(...uel);
-    const lc = f.lc && order.includes(f.lc) && !taken.has(f.lc) ? f.lc : order.find(id => !taken.has(id)); if (lc){ out.uecl.push(lc); taken.add(lc); }
-    const QR = (LG_RULES[k] || LG_RULES.ENG).qual || {}, mine2 = { ucl: order.slice(0, q.ucl), uel, uecl: lc ? [lc] : [] };
-    for (const ck of EU_KEYS) (mine2[ck] || []).forEach((id, i) => { const rr = EUQ_S.indexOf((QR[ck] || [])[i]); if (rr >= 0) quals.push({ id, k: ck, r: rr }); }); }
-  // the foreign clubs: each cup's own, sorted by strength with a little luck each season, then shared out
-  const r = rng(`eu-q-${S.seed}-${S.season}`), pool = [];
-  for (const c of E.comps) pool.push(...c.teams.filter(id => EU.has(id)).map(id => ({ id, v: club(id).q + (r() - .5) * 4 })).sort((a, b) => b.v - a.v).map(x => x.id));
-  for (const k of EU_KEYS){ const need = 36 - out[k].length; out[k].push(...pool.splice(0, need)); }
-  out.quals = quals;
+  for (const [k, f] of lgs){ const R = LG_RULES[k] || LG_RULES.ENG, q = R.quota, order = (f.table || []).map(x => x[0]).filter(ok), tk = new Set(order.slice(0, q.ucl));
+    const ucl = order.slice(0, q.ucl), uel = [];
+    if (f.cup && order.includes(f.cup) && !tk.has(f.cup)){ uel.push(f.cup); tk.add(f.cup); }
+    for (const id of order){ if (uel.length >= q.uel + 1) break; if (!tk.has(id)){ uel.push(id); tk.add(id); } }
+    const uecl = []; const lc = f.lc && order.includes(f.lc) && !tk.has(f.lc) ? f.lc : null; if (lc){ uecl.push(lc); tk.add(lc); }
+    for (const id of order){ if (uecl.length >= (q.uecl || 1)) break; if (!tk.has(id)){ uecl.push(id); tk.add(id); } }
+    const QR = R.qual || {};
+    for (const [ck, L] of [['ucl', ucl], ['uel', uel], ['uecl', uecl]]) L.forEach((id, i) => { taken.add(id); const rr = EUQ_S.indexOf((QR[ck] || [])[i]);
+      if (rr >= 0) entrants.push({ id, k: ck, r: rr, p: ck === 'ucl' && i === 0 ? 'CH' : 'MP' }); else out[ck].push(id); }); }
+  // every other country: the first season's places (straight into a league phase or into a qualifying round), its
+  // clubs strongest first, with a little luck
+  if (Qd){ const game = EUQ_GAME(), r = rng(`eu-q-${S.seed}-${S.season}`), ctry = id => club(id).ctry;
+    const hold = new Set(Object.values(Qd.lpb).flat()), qset = new Set(Qd.entrants.map(e => e.id));
+    const slots = [];
+    E.comps.forEach((c, ci) => c.teams.filter(id => ok(id) && !hold.has(id) && !qset.has(id) && !game.has(ctry(id))).forEach(id => slots.push({ c: ctry(id), k: c.k, r: -1, p: 'LP', pr: ci * 10 })));
+    Qd.entrants.filter(e => ok(e.id) && !game.has(ctry(e.id))).forEach(e => slots.push({ c: ctry(e.id), k: e.k, r: EUQ_S.indexOf(e.r), p: e.p === 'CH' ? 'CH' : 'MP', pr: EU_KEYS.indexOf(e.k) * 10 + 5 - EUQ_S.indexOf(e.r) + (e.p === 'CH' ? 0 : .5) }));
+    const by = {}; for (const s of slots) (by[s.c] = by[s.c] || []).push(s);
+    for (const [cc, L] of Object.entries(by)){
+      const pool = everyClub().filter(x => x.ctry === cc && !taken.has(x.id) && ok(x.id) && (squadOf(x.id) || []).length >= 11).map(x => ({ id: x.id, v: (x.q || 60) + (r() - .5) * 5 })).sort((a, b) => b.v - a.v);
+      L.sort((a, b) => a.pr - b.pr).forEach((s, i) => { const x = pool[i]; if (!x) return; taken.add(x.id); if (s.r < 0) out[s.k].push(x.id); else entrants.push({ id: x.id, k: s.k, r: s.r, p: s.p }); }); } }
+  // the league-phase places qualifying will fill: held for now by the strongest entrants of the rounds that feed them
+  const holders = {};
+  for (const [b, n] of Object.entries(bucketSizes)){ const k = b.split('|')[0], src = b.split('|')[1].slice(2).split('.')[0];
+    const cand = entrants.filter(e => e.k === src && !out[k].includes(e.id) && !Object.values(holders).flat().includes(e.id)).sort((a, b2) => club(b2.id).q - club(a.id).q).slice(0, n).map(e => e.id);
+    holders[b] = cand; out[k].push(...cand); }
+  // 36 a league phase: the weakest straight entrants make way, or the strongest clubs left fill it
+  for (const k of EU_KEYS){ const H = new Set(Object.entries(holders).filter(([b]) => b.startsWith(k + '|')).flatMap(([, L]) => L));
+    while (out[k].length > 36){ const L = out[k].filter(id => !H.has(id)).sort((a, b) => club(a).q - club(b).q); out[k].splice(out[k].indexOf(L[0]), 1); }
+    if (out[k].length < 36){ const inAll = new Set([...EU_KEYS.flatMap(x => out[x]), ...entrants.map(e => e.id)]);
+      out[k].push(...[...EU].filter(id => !inAll.has(id) && ok(id)).sort((a, b) => club(b).q - club(a).q).slice(0, 36 - out[k].length)); } }
+  out.entrants = entrants; out.holders = holders;
   return out;
 }
 // a fresh league phase: matchdays as in the data's first season (52 weeks on); each club meets different opponents,
@@ -3230,64 +3245,75 @@ function euSetup(){
   const yrs = S.season - (D.eu.season || D.season);
   S.eu = { s: S.season, c: {} };
   for (const cp of D.eu.comps){ const k = cp.k, teams = ent[k] || []; if (teams.length < 16) continue;
-    // the real schedule; a club moved by its entry round plays the fixtures of the club whose place it took
-    const sub = Object.fromEntries((ent.moves || []).flatMap(([mk, cand, id, cur]) => [...(mk === k ? [[cand, id]] : []), ...(cur === k ? [[id, cand]] : [])]));
-    const fx = yrs === 0 ? cp.fx.map(([d, h, a]) => [d, sub[h] || h, sub[a] || a]).filter(([, h, a]) => teams.includes(h) && teams.includes(a)) : euDraw(k, teams, cp.fx, yrs);
+    const fx = yrs === 0 ? cp.fx.filter(([, h, a]) => teams.includes(h) && teams.includes(a)) : euDraw(k, teams, cp.fx, yrs);
     const mds = euMatchdays(fx), mdOf = d => mds.findIndex(L => L.includes(d)) + 1, by = {};
     for (const [d, h, a] of fx) (by[d] = by[d] || []).push({ h, a });
     S.eu.c[k] = { k, teams, tab: Object.fromEntries(teams.map(id => [id, { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 }])), days: Object.keys(by).sort().map(d => ({ d, md: mdOf(d), m: by[d], res: null })),
       cur: 0, ko: null, win: null, yrs, mds: mds.length };
   }
-  euFixRounds(); euqInit(ent.quals);
-  const mine = EU_KEYS.find(k => S.eu.c[k] && S.eu.c[k].teams.includes(me())), myQ = (ent.quals || []).find(q => q.id === me());
-  if (myQ) news('comp', `${EU_NAME[myQ.k]} qualifying`, `${esc(club(me()).name)} start in the ${EU_NAME[myQ.k]} ${EUQ_R[myQ.r]}. Win every round and the league phase is yours; lose and the European season goes on in a smaller cup, or ends.`);
+  euFixRounds(); euqInit(ent.entrants, ent.holders);
+  const held = new Set(Object.values(ent.holders || {}).flat()), myQ = (ent.entrants || []).find(q => q.id === me());
+  const mine = !myQ && !held.has(me()) && EU_KEYS.find(k => S.eu.c[k] && S.eu.c[k].teams.includes(me()));
+  if (myQ) news('comp', `${EU_NAME[myQ.k]} qualifying`, `${esc(club(me()).name)} start in the ${EU_NAME[myQ.k]} ${EUQ_R[myQ.r]}${myQ.k === 'ucl' ? (myQ.p === 'CH' ? ', champions path' : ', league path') : ''}. Win every round and the league phase is yours; a tie lost in the Champions League or the Europa League sends you down a cup, as UEFA's access list has it.`);
   else if (mine){ S.fin.tv += EU_PRIZE[mine].start; S.fin.bal += EU_PRIZE[mine].start;
     news('comp', `Into the ${EU_NAME[mine]}`, `${esc(club(me()).name)} are in this season's ${EU_NAME[mine]}: ${S.eu.c[mine].mds} games in the league phase, the first on ${fmtDate(S.eu.c[mine].days.find(d => d.m.some(m => m.h === me() || m.a === me())).d, true)}. Taking part is worth ${cash(EU_PRIZE[mine].start)} to the club.`); }
 }
-/* ---- European qualifying (from the game's second season; the first season's league phases are the real ones). Each
-   league's places that UEFA's access list sends to a qualifying round (LG_RULES qual: England's League Cup winner to the
-   Conference League play-off round; France's fourth to the Champions League third qualifying round; Serbia's champions
-   to the Champions League second qualifying round, its Europa League clubs to the first, its Conference League club to
-   the second) start there, two legs a round in July and August: Q1, Q2, Q3, play-off (Champions League on Tuesdays,
-   the others on Thursdays). The club holds its league-phase place while it wins; the play-off won, it is in. A tie lost:
-   the opponent takes its place and it drops into the opponent's own cup (a Champions League qualifier's opponents come
-   from the Europa League, a Europa League qualifier's from the Conference League: losers go down a cup, as in the real
-   access list); a Conference League qualifier who loses is out. ---- */
+/* ---- European qualifying, as UEFA's access list has it: four rounds (Q1, Q2, Q3, play-off), two legs each in July and
+   August (Champions League on Tuesdays, the others on Thursdays), the Champions League and the Conference League in two
+   paths (champions; league or main), each round drawn once the round before is over (seeded by strength, two clubs of
+   one country kept apart). Winners go on; the beaten go down a cup where the access list sends them (a Champions League
+   Q2 loser into the Europa League Q3, a Europa League play-off loser into the Conference League league phase), or out.
+   The last round's winners and losers take the league-phase places that were waiting for them ---- */
 const EUQ_R = ['first qualifying round', 'second qualifying round', 'third qualifying round', 'play-off round'], EUQ_S = ['Q1', 'Q2', 'Q3', 'PO'];
 const euqDate = (k, r, leg) => day(monOn(`${S.season}-07-04`), 14 * r + 7 * leg + (k === 'ucl' ? 1 : 3));
 const euCompOf = id => euOn() ? EU_KEYS.find(k => S.eu.c[k] && S.eu.c[k].teams.includes(id)) || null : null;
-function euSwap(k, out, inn){ const c = S.eu.c[k]; if (!c) return; c.teams = c.teams.map(x => x === out ? inn : x); if (c.tab[out]){ c.tab[inn] = c.tab[out]; delete c.tab[out]; }
-  for (const d of c.days) for (const m of d.m){ if (m.h === out) m.h = inn; if (m.a === out) m.a = inn; } }
-// an opponent for a round: from the cup below (or, for the Conference League, from clubs in no cup), of another country,
-// not met yet this summer; stronger the later the round
-function euqOpp(k, r, a){
-  const Q = S.euq, lower = { ucl: 'uel', uel: 'uecl', uecl: null }[k], inComp = id => !!euCompOf(id), cA = ctryOf(a), used = new Set(Q.used);
-  const ok = id => id !== a && ctryOf(id) !== cA && !used.has(id) && club(id).q && !(club(id).ctry && !/^[A-Z]{3}$/.test(club(id).ctry)) && !((D.cwc && D.cwc.clubs) || []).some(c => c.id === id);   // European clubs only (the Club World Cup's others are not)
-  let pool = lower && S.eu.c[lower] ? S.eu.c[lower].teams.filter(id => EU.has(id) && ok(id)) : [];
-  // clubs in no cup: never from a top division the game plays (those leagues' places are their own)
-  const top = new Set([...LG, ...awayKs().flatMap(k2 => topOf(k2))]);
-  pool.push(...[...EU].filter(id => !inComp(id) && !top.has(id) && ok(id)));
-  // no foreign club left: a club from below the top divisions
-  if (!pool.length) pool = everyClub().map(c => c.id).filter(id => !inComp(id) && !top.has(id) && ok(id));
-  if (!pool.length) return null;
-  const tgt = club(a).q + [-5, -3, -1, 1][r] + (rng(`euq-${S.seed}-${S.season}-${a}-${r}`)() - .5) * 4, near = pool.sort((x, y) => Math.abs(club(x).q - tgt) - Math.abs(club(y).q - tgt)).slice(0, 3);
-  return near[Math.floor(rng(`euqo-${S.seed}-${S.season}-${a}-${r}`)() * near.length)];
+function euSwap(k, out, inn){ euRemap(k, { [out]: inn }); }
+// every club of a cup replaced at once (a map old -> new), its table and its fixtures with it
+function euRemap(k, map){ const c = S.eu.c[k]; if (!c) return; const f = id => map[id] != null ? map[id] : id;
+  c.teams = c.teams.map(f); const tab = {}; for (const [id, v] of Object.entries(c.tab)) tab[f(+id)] = v; c.tab = tab;
+  for (const d of c.days) for (const m of d.m){ m.h = f(m.h); m.a = f(m.a); } }
+// where a round's winners (w) and losers (l) go: a round of a cup ('uel.2.MP': the Europa League Q3, main path) or a
+// league-phase place ('LP:uel|l:ucl.PO.CH'); nothing: out
+const EUQ_RULE = {
+  'ucl.0.CH': { w: 'ucl.1.CH', l: 'uecl.1.CH' }, 'ucl.1.CH': { w: 'ucl.2.CH', l: 'uel.2.CH' }, 'ucl.1.MP': { w: 'ucl.2.MP', l: 'uel.2.MP' },
+  'ucl.2.CH': { w: 'ucl.3.CH', l: 'uel.3.MP' }, 'ucl.2.MP': { w: 'ucl.3.MP', l: 'LP:uel|l:ucl.Q3.MP' },
+  'ucl.3.CH': { w: 'LP:ucl|w:ucl.PO.CH', l: 'LP:uel|l:ucl.PO.CH' }, 'ucl.3.MP': { w: 'LP:ucl|w:ucl.PO.MP', l: 'LP:uel|l:ucl.PO.MP' },
+  'uel.0.MP': { w: 'uel.1.MP', l: 'uecl.1.MP' }, 'uel.1.MP': { w: 'uel.2.MP', l: 'uecl.2.MP' }, 'uel.2.CH': { w: 'uel.3.MP', l: 'uecl.3.CH' },
+  'uel.2.MP': { w: 'uel.3.MP', l: 'uecl.3.MP' }, 'uel.3.MP': { w: 'LP:uel|w:uel.PO.MP', l: 'LP:uecl|l:uel.PO.MP' },
+  'uecl.0.MP': { w: 'uecl.1.MP' }, 'uecl.1.CH': { w: 'uecl.2.CH' }, 'uecl.1.MP': { w: 'uecl.2.MP' }, 'uecl.2.CH': { w: 'uecl.3.CH' }, 'uecl.2.MP': { w: 'uecl.3.MP' },
+  'uecl.3.CH': { w: 'LP:uecl|w:uecl.PO.CH' }, 'uecl.3.MP': { w: 'LP:uecl|w:uecl.PO.MP' } };
+// two of the Champions League Q1 losers go straight to the Conference League Q3 (the access list's rebalancing)
+const EUQ_BYES = { 'uecl.1.CH': 2 };
+const euqPath = (k, p) => p === 'CH' ? 'champions path' : k === 'ucl' ? 'league path' : 'main path';
+const euqName = key => { const [k, r, p] = key.split('.'); return `${EU_NAME[k]} ${EUQ_S[+r]}${k !== 'uel' || p === 'CH' ? ` (${euqPath(k, p)})` : ''}`; };
+function euqInit(entrants, holders){
+  S.euq = { s: S.season, pools: {}, ties: [], fx: [], drawn: [false, false, false, false], lpb: {}, holders: holders || {}, fin: false, used: [] };
+  for (const e of entrants || []) (S.euq.pools[`${e.k}.${e.r}.${e.p}`] = S.euq.pools[`${e.k}.${e.r}.${e.p}`] || []).push(e.id);
+  if (!(entrants || []).length){ S.euq.fin = true; return; }
+  euqDraw(0);
 }
-function euqTie(k, r, a){
-  const Q = S.euq, b = euqOpp(k, r, a);
-  if (!b){ if (r < 3) return euqTie(k, r + 1, a); return; }   // nobody to play: through
-  Q.used.push(b); const i = Q.ties.length, aHome1 = rng(`euqh-${S.seed}-${a}-${r}`)() < .5;
-  Q.ties.push({ k, r, a, b, l1: null, l2: null, w: null });
+function euqRoute(dest, id){ const Q = S.euq; if (!dest) return; if (dest.startsWith('LP:')){ const b = dest.slice(3); (Q.lpb[b] = Q.lpb[b] || []).push(id); return; } (Q.pools[dest] = Q.pools[dest] || []).push(id); }
+function euqDraw(R){
+  const Q = S.euq; Q.drawn[R] = true; const r = rng(`euqd-${S.seed}-${S.season}-${R}`);
+  for (const key of Object.keys(Q.pools).filter(x => +x.split('.')[1] === R).sort()){
+    const [k, , p] = key.split('.'); let L = [...new Set(Q.pools[key])].filter(id => C.has(id)); const rule = EUQ_RULE[key] || {};
+    // byes: the access list's (drawn), then, with an odd number, the strongest
+    for (let i = 0; i < (EUQ_BYES[key] || 0) && L.length > 2; i++){ const j = Math.floor(r() * L.length), id = L.splice(j, 1)[0]; euqRoute(`${k}.${R + 1}.${p}`, id); }
+    L.sort((a, b) => club(b).q - club(a).q);
+    if (L.length % 2) euqRoute(rule.w, L.shift());
+    const half = L.length / 2, seeded = shuffleR(L.slice(0, half), r), uns = shuffleR(L.slice(half), r);
+    for (const a of seeded){ let j = uns.findIndex(b => ctryOf(b) !== ctryOf(a)); if (j < 0) j = 0; const b = uns.splice(j, 1)[0]; euqTie(k, R, p, key, a, b, r); } }
+}
+function euqTie(k, R, p, key, a, b, r){
+  const Q = S.euq, i = Q.ties.length, aHome1 = r() < .5;
+  Q.ties.push({ k, r: R, p, key, a, b, l1: null, l2: null, w: null });
   const [h1, a1] = aHome1 ? [a, b] : [b, a];
-  Q.fx.push({ d: euqDate(k, r, 0), h: h1, a: a1, tie: i, leg: 0, res: null }, { d: euqDate(k, r, 1), h: a1, a: h1, tie: i, leg: 1, res: null });
-  if (a === me() || b === me()) news('comp', `${EU_NAME[k]}: ${EUQ_R[r]}`, `${esc(club(me()).name)} will play ${esc(club(a === me() ? b : a).name)} (${esc(ctryName(club(a === me() ? b : a)) || '')}) in the ${EUQ_R[r]}, the first leg on ${fmtDate(euqDate(k, r, 0), true)}${h1 === me() ? ' at home' : ' away'}.`);
-}
-function euqInit(quals){
-  S.euq = { s: S.season, ties: [], fx: [], used: [] };
-  for (const q of quals || []) euqTie(q.k, q.r, q.id);
+  Q.fx.push({ d: euqDate(k, R, 0), h: h1, a: a1, tie: i, leg: 0, res: null }, { d: euqDate(k, R, 1), h: a1, a: h1, tie: i, leg: 1, res: null });
+  if (a === me() || b === me()){ const o = a === me() ? b : a;
+    news('comp', `${euqName(key)}: the draw`, `${esc(club(me()).name)} will play ${esc(club(o).name)} (${esc(ctryName(club(o)) || '')}) in the ${EU_NAME[k]} ${EUQ_R[R]}, the first leg on ${fmtDate(euqDate(k, R, 0), true)}${h1 === me() ? ' at home' : ' away'}.`); }
 }
 const euqEvents = () => { const Q = S.euq; if (!Q || Q.s !== S.season) return []; const f = Q.fx.filter(x => !x.res).sort((a, b) => a.d < b.d ? -1 : 1)[0]; return f ? [{ k: 'euq', date: f.d }] : []; };
-const euqLabel = f => { const t = S.euq.ties[f.tie]; return `${EU_NAME[t.k]} ${EUQ_R[t.r]}, ${f.leg ? '2nd' : '1st'} leg`; };
+const euqLabel = f => { const t = S.euq.ties[f.tie]; return `${euqName(t.key || `${t.k}.${t.r}.${t.p || 'MP'}`)}, ${f.leg ? '2nd' : '1st'} leg`; };
 const euqOptsF = f => { const t = S.euq.ties[f.tie]; if (!f.leg) return { noPens: true }; const l1 = t.l1; return { agg: [l1.h === f.h ? l1.s[0] : l1.s[1], l1.h === f.h ? l1.s[1] : l1.s[0]] }; };
 // the day's qualifying matches: yours live (myM), the league's clubs in full, the rest from strength; then each tie decided
 function finishEUQ(myM){
@@ -3306,27 +3332,50 @@ function finishEUQ(myM){
     else { t.l2 = { h: f.h, a: f.a, s: x.s }; const ga = (t.l1.h === t.a ? t.l1.s[0] : t.l1.s[1]) + (f.h === t.a ? x.s[0] : x.s[1]), gb = (t.l1.h === t.b ? t.l1.s[0] : t.l1.s[1]) + (f.h === t.b ? x.s[0] : x.s[1]);
       t.agg = [ga, gb]; t.p = ga === gb ? x.p : null; t.w = ga > gb ? t.a : gb > ga ? t.b : x.p ? (x.p[0] > x.p[1] ? f.h : f.a) : t.a; euqDone(t); }
   }
+  euqNext();
   for (const [x, label] of mine) afterMatchday([x], 'eu', label);
 }
+// a round over everywhere: the next one drawn; the play-offs over: the league phases filled
+function euqNext(){ const Q = S.euq; if (!Q || Q.fin || !Q.drawn) return;
+  for (let R = 0; R < 4; R++){ if (!Q.drawn[R]) return; if (Q.ties.some(t => t.r === R && !t.w)) return; if (R < 3 && !Q.drawn[R + 1]){ euqDraw(R + 1); return euqNext(); } }
+  euqFinal(); }
 function euqDone(t){
-  const a = t.a, nm = esc(club(a).name), ours = a === me();
-  if (t.w === a){
-    if (t.r < 3){ euqTie(t.k, t.r + 1, a); return; }
-    if (ours){ const pr = EU_PRIZE[t.k].start; S.fin.tv += pr; S.fin.bal += pr; S.conf = Math.min(100, S.conf + 3); }
-    news(ours ? 'club' : 'comp', `${club(a).name} reach the ${EU_NAME[t.k]}`, `${nm} beat ${esc(club(t.b).name)} ${t.agg[0]}-${t.agg[1]} on aggregate${t.p ? ' (on penalties)' : ''} and are in the ${EU_NAME[t.k]} league phase.${ours ? ` That is worth ${cash(EU_PRIZE[t.k].start)} to the club.` : ''}`);
-    return;
-  }
-  // beaten: the opponent takes the place; the club drops into the opponent's cup, or is out
-  const kb = euCompOf(t.b); euSwap(t.k, a, t.b); if (kb) euSwap(kb, t.b, a); euFixRounds();
-  if (ours && kb){ const pr = EU_PRIZE[kb].start; S.fin.tv += pr; S.fin.bal += pr; }
-  if (ours) S.conf = Math.max(0, S.conf - (t.k === 'ucl' ? 6 : 3));
-  news(ours ? 'club' : 'comp', `${club(a).name} out of ${EU_NAME[t.k]} qualifying`, `${nm} lost to ${esc(club(t.b).name)} ${t.agg[0]}-${t.agg[1]} on aggregate${t.p ? ' on penalties' : ''} in the ${EUQ_R[t.r]}. ${kb ? `They drop into the ${EU_NAME[kb]} league phase.` : 'That is the end of their European season.'}`);
+  if (!t.key) return;   // a tie of an older save's qualifying
+  const w = t.w, l = w === t.a ? t.b : t.a, rule = EUQ_RULE[t.key] || {}, game = id => id === me() || LG.has(id) || !!leagueOf(id);
+  euqRoute(rule.w, w); euqRoute(rule.l, l);
+  const where = dest => !dest ? 'That is the end of their European season.' : dest.startsWith('LP:') ? `They are in the ${EU_NAME[dest.slice(3).split('|')[0]]} league phase.` : `They go into the ${euqName(dest)}.`;
+  const sc = `${t.agg[0]}-${t.agg[1]} on aggregate${t.p ? ', on penalties' : ''}`;
+  if (game(l)){ const ours = l === me(); if (ours) S.conf = Math.max(0, S.conf - (t.k === 'ucl' ? 6 : 3));
+    news(ours ? 'club' : 'comp', `${club(l).name} out of the ${euqName(t.key)}`, `${esc(club(l).name)} lost to ${esc(club(w).name)} (${sc}${l === t.a ? '' : ' to them'}). ${where(rule.l)}`); }
+  if (game(w) && rule.w && rule.w.startsWith('LP:')) news(w === me() ? 'club' : 'comp', `${club(w).name} reach the ${EU_NAME[rule.w.slice(3).split('|')[0]]}`, `${esc(club(w).name)} beat ${esc(club(l).name)} and are in the league phase.`);
 }
-// the qualifying ties of the summer, for the cups' screens and the match's Table tab
-function euqHTML(k){
+// the league-phase places: each kept by its holder if he came that way, the rest to those who did (all at once)
+function euqFinal(){
+  const Q = S.euq; Q.fin = true; const maps = {}, placed = new Set();
+  for (const [b, H0] of Object.entries(Q.holders)){ const k = b.split('|')[0], W = Q.lpb[b] || [], H = H0.slice(), map = (maps[k] = maps[k] || {});
+    const keep = new Set(H.filter(id => W.includes(id))), free = H.filter(id => !keep.has(id)), come = W.filter(id => !keep.has(id));
+    keep.forEach(id => placed.add(id));
+    free.forEach((id, i) => { const n = come[i]; if (n != null){ map[id] = n; placed.add(n); } }); }
+  // a place nobody earned (a round short of clubs): its holder keeps it unless he is placed elsewhere; then the strongest club in no cup
+  for (const [b, H0] of Object.entries(Q.holders)){ const k = b.split('|')[0], map = maps[k] || {};
+    for (const id of H0) if (map[id] == null && !(Q.lpb[b] || []).includes(id) && placed.has(id)){ const all = new Set([...EU_KEYS.flatMap(x => (S.eu.c[x] || { teams: [] }).teams), ...placed]);
+      const sub = [...EU].filter(x => !all.has(x)).sort((a, c) => club(c).q - club(a).q)[0]; if (sub != null){ map[id] = sub; placed.add(sub); } } }
+  for (const [k, map] of Object.entries(maps)) euRemap(k, map);
+  euFixRounds();
+  const mine = euCompOf(me()); if (mine && Q.ties.some(t => t.a === me() || t.b === me())){ const pr = EU_PRIZE[mine].start; S.fin.tv += pr; S.fin.bal += pr;
+    news('club', `Into the ${EU_NAME[mine]}`, `${esc(club(me()).name)} are in the ${EU_NAME[mine]} league phase: ${S.eu.c[mine].mds} games, the first on ${fmtDate((S.eu.c[mine].days.find(d => d.m.some(m => m.h === me() || m.a === me())) || {}).d || S.date, true)}. Taking part is worth ${cash(pr)} to the club.`); }
+  news('comp', 'The European league phases are set', `Qualifying is over: ${EU_KEYS.filter(k => S.eu.c[k]).map(k => `${EU_NAME[k]}, ${S.eu.c[k].teams.length} clubs`).join('; ')}.`);
+}
+// the qualifying ties of the summer, for the cups' screens and the match's Table tab: all of a cup's (full), or only
+// those of the game's clubs
+function euqHTML(k, full){
   const Q = S.euq; if (!Q || Q.s !== S.season) return '';
-  const T = Q.ties.filter(t => !k || t.k === k); if (!T.length) return '';
-  return `<div class="ptitle">Qualifying</div><table class="ltab"><tbody>${T.map(t => `<tr class="${t.a === me() || t.b === me() ? 'me' : ''}"><td class="small dim">${esc(EU_NAME[t.k])}<br>${EUQ_S[t.r]}</td><td class="r">${crest(t.a)}<b>${esc(club(t.a).name)}</b></td><td class="c"><span class="pill">${t.l1 ? (t.agg ? `${t.agg[0]}-${t.agg[1]}` : `${t.l1.h === t.a ? t.l1.s[0] : t.l1.s[1]}-${t.l1.h === t.a ? t.l1.s[1] : t.l1.s[0]}`) : 'v'}</span>${t.p ? '<span class="small dim"> p</span>' : ''}</td><td>${crest(t.b)}${esc(club(t.b).name)}</td><td class="small ${t.w === t.a ? 'win' : t.w ? 'loss' : 'dim'}">${t.w ? (t.w === t.a ? 'through' : 'out') : ''}</td></tr>`).join('')}</tbody></table>`;
+  const game = id => id === me() || LG.has(id) || !!leagueOf(id);
+  const T = Q.ties.filter(t => (!k || t.k === k) && (full || game(t.a) || game(t.b))); if (!T.length) return '';
+  const row = t => { const sa = t.l1 ? (t.agg ? t.agg[0] : (t.l1.h === t.a ? t.l1.s[0] : t.l1.s[1])) : null, sb = t.l1 ? (t.agg ? t.agg[1] : (t.l1.h === t.a ? t.l1.s[1] : t.l1.s[0])) : null;
+    return `<tr class="${t.a === me() || t.b === me() ? 'me' : ''}"><td class="r">${t.w === t.a ? '<b>' : ''}<span class="lk" data-lc="${t.a}">${esc(club(t.a).name)}</span>${t.w === t.a ? '</b>' : ''} ${crest(t.a)}</td><td class="c"><span class="pill">${sa == null ? 'v' : `${sa}-${sb}`}</span>${t.p ? '<span class="small dim"> p</span>' : ''}</td><td>${crest(t.b)} ${t.w === t.b ? '<b>' : ''}<span class="lk" data-lc="${t.b}">${esc(club(t.b).name)}</span>${t.w === t.b ? '</b>' : ''}</td></tr>`; };
+  const keys = [...new Set(T.map(t => t.key))].sort((a, b) => (+a.split('.')[1] - +b.split('.')[1]) || EU_KEYS.indexOf(a.split('.')[0]) - EU_KEYS.indexOf(b.split('.')[0]) || a.localeCompare(b));
+  return keys.map(key => `<div class="ptitle">${esc(euqName(key))}</div><table class="ltab"><tbody>${T.filter(t => t.key === key).map(row).join('')}</tbody></table>`).join('');
 }
 
 /* ---- club friendlies: yours only. Before each season (from the second; the game starts in August) the board arranges
@@ -3712,7 +3761,7 @@ const LG_RULES = { ENG: { shield: 'Community Shield', shieldAt: 'Wembley Stadium
   // champions to the Champions League, the cup winners and the runners-up to the Europa League, the third to the Conference
   // League. Four go down and two come up, so the league shrinks to twelve for 2027/28; after that (no propositions yet) the
   // same shape on twelve: two down, two up, the split six and six
-  SRB: { shield: null, lc: false, cupAll: true, down: 2, size: 12, up: 2, quota: { ucl: 1, uel: 1, uecl: 1 }, qual: { ucl: ['Q2'], uel: ['Q1', 'Q1'], uecl: ['Q2'] },
+  SRB: { shield: null, lc: false, cupAll: true, down: 2, size: 12, up: 2, quota: { ucl: 1, uel: 0, uecl: 2 }, qual: { ucl: ['Q2'], uel: ['Q1'], uecl: ['Q2', 'Q2'] },
     split: { a: 6, pairs: { A: [[[6, 4], [5, 3], [1, 2]], [[2, 6], [3, 1], [4, 5]], [[6, 5], [1, 4], [2, 3]], [[3, 6], [4, 2], [5, 1]], [[1, 6], [2, 5], [3, 4]]],
       B: [[[7, 12], [8, 11], [9, 14], [10, 13]], [[14, 7], [11, 10], [12, 8], [13, 9]], [[7, 11], [10, 14], [8, 13], [9, 12]], [[10, 7], [8, 9], [12, 13], [14, 11]],
           [[7, 8], [9, 10], [11, 12], [13, 14]], [[13, 7], [9, 11], [14, 8], [10, 12]], [[7, 9], [11, 13], [8, 10], [12, 14]]] } } } };
@@ -5738,7 +5787,7 @@ function scrEU(){
       <table><tbody>${(d.res || d.m).map((x, i) => euRow(d.res ? x : { h: x.h, a: x.a, bg: 1 }, i)).join('')}</tbody></table>${d.res ? '<p class="small dim c">Matches of league clubs: click for the report.</p>' : ''}`;
     V.di = di; }
   if (tab === 'ko') body = euKoHTML(c, k);
-  if (tab === 'q') body = euqHTML(null) || '<p class="empty">No qualifying for the league\'s clubs this season.</p>';
+  if (tab === 'q') body = euqHTML(k, true) || '<p class="empty">No qualifying this season.</p>';
   frame({ title: EU_NAME[k], top: tops, topOn: k, bottom: [['table', 'League Phase'], ['days', 'Matches'], ['ko', 'Knockout'], ...(S.euq && S.euq.s === S.season && S.euq.ties.length ? [['q', 'Qualifying']] : [])], bottomOn: tab,
     onTab: t => { V = tops.some(x => x[0] === t) ? { s: 'eu', k: t } : { s: 'eu', k, tab: t }; view(); }, body: body + ((tab || 'table') === 'table' ? euqHTML(k) : '') });
   document.querySelectorAll('[data-di]').forEach(b => b.addEventListener('click', () => { V = { ...V, tab: 'days', di: +b.dataset.di }; view(); }));
