@@ -2526,6 +2526,7 @@ function events(){
 }
 function passDays(n){
   if (n <= 0) return;
+  for (const p of D.fa || []){ const q = S.pl[p.id]; if (q && q.injD) q.injD = Math.max(0, q.injD - n); }   // free agents heal too
   const f = S.train;
   for (const p of D.players){ const q = ps(p.id);
     const R = p.club === me() ? (p.prim === 'GK' ? trainReg().gk : trainReg().out) : null, ld = R ? Object.values(R).reduce((t, v) => t + v, 0) / Object.values(R).length : 0;
@@ -2953,7 +2954,7 @@ function faAttach(){
     D.faAll = L.map((f, i) => { const r = rng(`fa-${i}-${f.n}`), prim = T[f.pos] ? f.pos : 'CMF', ovr = Math.round(f.ovr), Lt = T[prim];
       if (f.a && f.r)   // modelled in the data as every other player
         return { id: -(8e6 + i), n: f.n, nat: f.nat || '', age: f.age, no: 0, club: 0, prim, pos: [prim], ht: f.ht, wt: f.wt, a: { ...f.a }, r: { ...f.r }, ovr: f.r[prim] || ovr,
-          val: +Math.max(.04, (f.eur || .05) / 1.17).toFixed(2), style: f.style, inj: 1 + Math.floor(r() * 3), ...(f.ft ? { ft: { left: 'L', right: 'R', both: 'B' }[f.ft] } : {}), fa: 1, last: f.last || null, lg: f.lg || '', since: f.since || null };
+          val: +Math.max(.04, (f.eur || .05) / 1.17).toFixed(2), style: f.style, inj: 1 + Math.floor(r() * 3), ...(f.ft ? { ft: { left: 'L', right: 'R', both: 'B' }[f.ft] } : {}), fa: 1, last: f.last || null, lg: f.lg || '', since: f.since || null, ...(f.outw ? { outw: f.outw } : {}) };
       let lo = 0, hi = Lt.length; while (lo < hi){ const m = (lo + hi) >> 1; if (Lt[m].ovr < ovr) lo = m + 1; else hi = m; }
       const t = Lt[clamp(lo + Math.floor((r() - .5) * 10), 0, Lt.length - 1)], d = t.ovr - ovr, a = {}, rr = {};
       for (const [k, v] of Object.entries(t.a)) a[k] = clamp(Math.round(v - d + (r() - .5) * 4), 35, 99);
@@ -2961,10 +2962,12 @@ function faAttach(){
       rr[prim] = ovr;
       return { id: -(8e6 + i), n: f.n, nat: f.nat || '', age: f.age, no: 0, club: 0, prim, pos: [prim], ht: f.ht || t.ht, wt: t.wt, a, r: rr, ovr,
         val: +Math.max(.04, (f.eur || .05) / 1.17).toFixed(2),   // Transfermarkt's euros in the game's pounds (EUR, 1.17)
-        style: t.style, inj: 1 + Math.floor(r() * 3), ...(f.ft ? { ft: { left: 'L', right: 'R', both: 'B' }[f.ft] } : {}), fa: 1, last: f.last || null, lg: f.lg || '', since: f.since || null }; });
+        style: t.style, inj: 1 + Math.floor(r() * 3), ...(f.ft ? { ft: { left: 'L', right: 'R', both: 'B' }[f.ft] } : {}), fa: 1, last: f.last || null, lg: f.lg || '', since: f.since || null, ...(f.outw ? { outw: f.outw } : {}) }; });
   }
   const out = new Set([...(S.faOut || []), ...(S.gen || []).map(x => x.id)]);
-  for (const p of D.faAll) if (!out.has(p.id)){ p.club = 0; D.fa.push(p); FAP.add(p.id); P.set(p.id, p); }
+  for (const p of D.faAll) if (!out.has(p.id)){ p.club = 0; D.fa.push(p); FAP.add(p.id); P.set(p.id, p);
+    // injured when Transfermarkt listed him (free_agents outw), with no date of return given: out about five months from the start
+    if (p.outw){ const q = ps(p.id); if (!q.faInj){ q.faInj = 1; q.injD = 150; } } }
 }
 // signed: a copy joins the game's own players (the data's stays as it was, for the next game)
 function faSign(p){
@@ -3427,7 +3430,7 @@ function finishCWC(myM, others){
 /* the FIFA Intercontinental Cup, every season (FIFA's 2025 regulations, art. 4): M1 the CAF club v the OFC club and M2
    the AFC club v the winner, at home grounds (the hosts change places each year); M3 the Concacaf club v the CONMEBOL
    club, M4 the winners of M3 and M2, M5 the final against last season's Champions League winners, at neutral grounds
-   in December. 2026: the first two matches' clubs and dates from Transfermarkt; the other clubs stand in from the Club
+   in December. 2026: the first two matches' clubs and dates from Transfermarkt, Toluca and Palmeiras (Libertadores winners, 28 November) in the Derby of the Americas; in later seasons the clubs stand in from the Club
    World Cup's clubs of their continent, picked each season with the stronger more likely. Level: penalties. */
 const FIC = 'Intercontinental Cup', FIC_STEP = ['First round', 'Second round', 'Derby of the Americas', 'Challenger Cup', 'Final'], FIC_PRIZE = { cup: 4.3e6, final: 2.1e6 };
 function ficSetup(){
@@ -3436,7 +3439,7 @@ function ficSetup(){
   const sh = d => day(d, 364 * yrs), r = rng(`fic-${S.seed}-${S.season}`);
   const pick = conf => { const L = (D.cwc.clubs || []).filter(c => c.conf === conf && C.has(c.id)); if (!L.length) return null; const w = L.map(c => Math.exp((c.q - 70) / 3)); let x = r() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < L.length; i++){ x -= w[i]; if (x <= 0) return L[i].id; } return L[L.length - 1].id; };
   const real = yrs === 0 ? I['2026'] : null;
-  const afc = (real && fullId(real.m1[1])) || pick('AFC'), ofc = (real && fullId(real.m1[2])) || pick('OFC'), caf = (real && fullId(real.m2[1])) || pick('CAF'), cmc = (real && fullId(real.concacaf)) || pick('Concacaf'), csm = pick('CONMEBOL');
+  const afc = (real && fullId(real.m1[1])) || pick('AFC'), ofc = (real && fullId(real.m1[2])) || pick('OFC'), caf = (real && fullId(real.m2[1])) || pick('CAF'), cmc = (real && fullId(real.concacaf)) || pick('Concacaf'), csm = (real && fullId(real.conmebol)) || pick('CONMEBOL');
   const pv = (S.past || [])[(S.past || []).length - 1], uefa = yrs === 0 ? fullId(((D.eu.comps.find(c => c.k === 'ucl')) || {}).champion) : pv && pv.eu && pv.eu.ucl;
   if (![afc, ofc, caf, cmc, csm, uefa].every(Boolean)) return;
   const even = yrs % 2 === 0, d0 = I.dates;   // 2026: the AFC club hosts the first round (Transfermarkt); the CAF club the year after, and so on
