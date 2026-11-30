@@ -856,7 +856,7 @@ const capMsg = c => posCap(c) === 1 ? `There is already a ${c}.` : `No more than
    not registered in is used only when no squad member can fill it (injuries, bans). */
 // the matchday squad: eleven and nine substitutes, five of whom may come on (Premier League Rule L.29)
 let BENCH = 9;
-const isWeak = (p, code) => { if (!p.pc) return code !== p.prim; const i = p.pos.indexOf(code); return i < 0 || p.pc[i] <= Math.max(...p.pc) / 2; };
+const isWeak = (p, code) => { if (typeof posLearn === 'function' && S && S.pl && posLearn(p, code) >= 1) return false; if (!p.pc) return code !== p.prim; const i = p.pos.indexOf(code); return i < 0 || p.pc[i] <= Math.max(...p.pc) / 2; };
 function fitTier(p, code){ const r = p.pos.indexOf(code); if (r < 0) return -1; if (code === p.prim) return 0; return isWeak(p, code) ? 1 + Math.min(r, 5) : 1; }
 const canPlay = (p, code) => !!p && (p.pos.includes(code) || (typeof posLearn === 'function' && S && posLearn(p, code) >= 1));
 const FIT_BASE = 12, FIT_BIG = Math.pow(FIT_BASE, 8), FIT_OUT = FIT_BIG * 4;
@@ -5630,7 +5630,7 @@ function scrPlayer(){
   const mine = p.club === me(), t = S.tac[me()], pickedXI = mine && t.xi.includes(p.id), pickedB = mine && t.bench.includes(p.id);
   frame(ofClub(p.club, { nav: playerNav(p), short: esc(p.n), title: `${p.no ? p.no + '. ' : ''}${esc(p.n)} <span class="bclub">(${p.club === 0 ? 'Free agent' : `<a class="bclk" data-lc="${p.club}" href="#" title="Open ${esc(fullName(p.club))}">${esc(fullName(p.club))}</a>`})</span>`,
     act: mine ? `<button class="btn sm" id="promo">${firstTeam(me()).has(p.id) ? 'Move to Reserves' : 'Promote to First Team'}</button><button class="btn sm y" id="pick">${pickedXI ? 'Drop from the side' : pickedB ? 'Off the bench' : 'Select'}</button>` : `<button class="btn sm" id="slb">${(S.short || []).some(x => x.id === p.id) ? 'On Short List ✓' : 'Add to Short List'}</button>`,
-    top: [['profile', 'Profile'], ...(mine && !onLoan(p) ? [['talk', 'Talk']] : []), ['inj', 'Injuries &amp; Bans'], ['con', 'Contract'], ['tr', 'Transfer'], ['rep', 'Report'], ...(mine && !onLoan(p) ? [['dev', 'Development']] : []), ['hist', 'History'], ...(ntWorld().includes(ntName(p.nat)) ? [['int', 'International']] : [])], topOn: tab,
+    top: [['profile', 'Profile'], ...(mine && !onLoan(p) ? [['talk', 'Talk']] : []), ['inj', 'Injuries &amp; Bans'], ['con', 'Contract'], ['tr', 'Transfer'], ['rep', 'Report'], ['pos', 'Positions'], ...(mine && !onLoan(p) ? [['dev', 'Development']] : []), ['hist', 'History'], ...(ntWorld().includes(ntName(p.nat)) ? [['int', 'International']] : [])], topOn: tab,
     onTab: k => { V = { ...V, tab: k, relc: null, say: null, nsay: null, ow: null, oy: null, orl: null, ocl: null, tcl: null, ob: null, rebid: 0, cd: null, cnr: null, sneg: null, sd: null, ssay: null }; view(); }, body,
     next: at >= 0 && at < list.length - 1 ? () => { V = { ...V, id: list[at + 1] }; view(); } : null }));
   const pk = $('#pick'); if (pk) pk.addEventListener('click', () => { toggleSel(p.id); view(); });
@@ -6603,7 +6603,7 @@ function ppAdd(a, b, v){ if (!a || !b || a.id === b.id) return; S.pp = S.pp || {
 const friendsOf = (p, L) => (L || squadOf(p.club)).filter(x => x.id !== p.id && ppOf(p, x) >= 4);
 const foesOf = (p, L) => (L || squadOf(p.club)).filter(x => x.id !== p.id && ppOf(p, x) <= -3);
 // the clubs he played for: his club before (from the data) and the moves in this game
-function pastClubs(p){ const L = [...new Set(spells(p).map(x => tmName(x[0])))]; if (p.fr && !L.includes(tmName(p.fr))) L.push(tmName(p.fr)); for (const t of (S.transfers || []).filter(x => x.id === p.id)) if (t.from && !L.includes(t.from)) L.push(t.from); return L.filter(n => n !== club(p.club).name); }
+function pastClubs(p){ const L0 = [...new Set(spells(p).map(x => tmName(x[0])))], seenF = new Set(), L = L0.filter(n => { const f = fold(n).replace(/[^a-z0-9]/g, ''); if (seenF.has(f)) return false; seenF.add(f); return true; }); if (p.fr && !L.includes(tmName(p.fr))) L.push(tmName(p.fr)); for (const t of (S.transfers || []).filter(x => x.id === p.id)) if (t.from && !L.includes(t.from)) L.push(t.from); const ff = n => fold(n).replace(/[^a-z0-9]/g, ''); return L.filter((n, i) => n !== club(p.club).name && L.findIndex(m => ff(m) === ff(n)) === i); }
 // on the pitch: friends together a little better, men at odds a little worse (every side, so it evens out)
 function bondMul(side, x){ const on = side.on.filter(y => !y.off), key = on.map(y => y.id).join(',');
   if (side._bk !== key){ side._bk = key; side._bm = {}; for (const a of on){ let f = 0, e = 0; for (const b of on){ if (a === b) continue; const v = ppOf(a.p, b.p); if (v >= 4) f++; else if (v <= -3) e++; } side._bm[a.id] = 1 + clamp(Math.min(f, 3) * .004 - e * .008, -.02, .012); } }
@@ -6808,8 +6808,9 @@ function staffMonth(){
 const POS_NEAR = { CB: ['LB', 'RB', 'DMF'], LB: ['CB', 'LMF', 'RB'], RB: ['CB', 'RMF', 'LB'], DMF: ['CB', 'CMF'], CMF: ['DMF', 'AMF', 'LMF', 'RMF'], LMF: ['LB', 'CMF', 'LWF', 'RMF'], RMF: ['RB', 'CMF', 'RWF', 'LMF'],
   AMF: ['CMF', 'SS', 'LWF', 'RWF'], LWF: ['LMF', 'AMF', 'CF', 'RWF'], RWF: ['RMF', 'AMF', 'CF', 'LWF'], SS: ['AMF', 'CF'], CF: ['SS', 'LWF', 'RWF'], GK: [] };
 const posLearn = (p, pos) => (((S && S.pl[p.id]) || {}).pl || {})[pos] || 0;
-const posOwn = (p, pos) => p.pos.includes(pos) || posLearn(p, pos) >= 1;
-const posCanLearn = (p, pos) => pos !== 'SS' && !p.pos.includes(pos) && (pos === 'GK') === (p.prim === 'GK');
+// a weak position of his own (tertiary) can be improved too: once learnt it counts as a full one
+const posOwn = (p, pos) => (p.pos.includes(pos) && !isWeak(p, pos)) || posLearn(p, pos) >= 1;
+const posCanLearn = (p, pos) => pos !== 'SS' && !(p.pos.includes(pos) && !isWeak(p, pos)) && (pos === 'GK') === (p.prim === 'GK');
 function posRate(p, pos){ const ag = p.age <= 21 ? 1.5 : p.age <= 24 ? 1.2 : p.age <= 28 ? 1 : p.age <= 31 ? .7 : .45, near = p.pos.some(x => (POS_NEAR[x] || []).includes(pos)) ? 1 : .55, co = staffBest('coach', 'co');
   return .025 * ag * near * (co ? .8 + co.co / 50 : .8); }
 function posWeek(){
@@ -6830,7 +6831,7 @@ function posWeek(){
 }
 function posTrainHTML(p){
   if (p.club !== me()) return '';
-  const cur = (S.posT || {})[p.id], L = Object.keys(POSXY).filter(x => posCanLearn(p, x)), prog = Object.entries((((S.pl[p.id]) || {}).pl) || {}).filter(([, v]) => v > 0);
+  const cur = (S.posT || {})[p.id], L = POS_SEQ.filter(x => posCanLearn(p, x)), prog = Object.entries((((S.pl[p.id]) || {}).pl) || {}).filter(([, v]) => v > 0);
   return `<div class="ptitle">Learning a new position</div><p class="small dim">The coaches can teach him a position in training; playing him there teaches him too, and faster. The young learn quickest, a neighbouring position comes easier than a far one.</p>
     <div class="tools"><select class="dd" data-posl="${p.id}"><option value="">No position training</option>${L.map(x => `<option value="${x}" ${cur === x ? 'selected' : ''} ${posOwn(p, x) ? 'disabled' : ''}>${cmPos([x])}${posOwn(p, x) ? ' (learnt)' : ''}</option>`).join('')}</select>${whoDoes('postr') !== 'me' ? '<span class="small dim">Your coaches choose this for the squad (Responsibilities).</span>' : ''}</div>
     ${prog.length ? `<table class="ltab"><tbody>${prog.map(([k, v]) => `<tr><td>${cmPos([k])}</td><td style="width:60%"><div class="pbar"><i style="width:${Math.round(v * 100)}%;background:${v >= 1 ? 'var(--win)' : 'var(--gold)'}"></i></div></td><td class="r small">${v >= 1 ? 'Learnt' : posWord(p, k)}</td></tr>`).join('')}</tbody></table>` : ''}`;
