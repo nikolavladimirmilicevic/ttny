@@ -1925,6 +1925,24 @@ def build_europe(world, out_players, clubs, kits, alias, today, people=None, oth
                            'q': q, 'eu': key, '_rows': rows})
         fx = [[d, nm2id[h], nm2id[a]] for d, h, a in cp.get('fx', []) if h in nm2id and a in nm2id]
         comps.append({'k': key, 'name': cp['name'], 'champion': cp.get('champion'), 'teams': sorted(ids), 'fx': fx, **({'final': src['final'][key]} if (src.get('final') or {}).get(key) else {})})
+    # clubs that only play the qualifying rounds and that the game has from nowhere but a Transfermarkt squad page
+    # (tm_europe.json qual.add): that squad; their level that of their country's clubs in the draft game (Elo), set by
+    # their value against the country's (a club worth half as much a little weaker)
+    for ad in ((src.get('qual') or {}).get('add') or []):
+        full = ad['full']
+        if full not in TMS or not vfit or ad['id'] in done:
+            continue
+        sq = from_tm(full, [], False)
+        if len(sq) < 14:
+            continue
+        fv = {p['id']: sum(cf * v for cf, v in zip(vfit[1], vfit[0](p.get('eur') or .1, min(p['age'], 33), p['prim'] == 'GK'))) for p in sq}
+        top = statistics.mean(sorted(fv.values(), reverse=True)[:14])
+        rows = [(p, max(-16, fv[p['id']] - top), random.Random(p['id'])) for p in sq]
+        mates = [q_of(c['elo']) + EU_LEAGUE_ADJ.get(c.get('ctry'), -5) for c in world['clubs'] if c.get('ctry') == ad['ctry'] and c.get('elo')]
+        q0 = (statistics.mean(mates) if mates else 64.0) + 1.5 * math.log(max(.5, TMS[full].get('value') or 5) / 10)
+        done.add(ad['id'])
+        eclubs.append({'id': ad['id'], 'name': ad['name'], 'full': full, 'ctry': ad['ctry'], 'kit': kits.get(ad['name']) or kits.get(full) or ['#3A3F55', '#FFFFFF'],
+                       'q': round(q0, 1), 'eu': 'q', '_rows': rows, **({'coach': ad['coach']} if ad.get('coach') else {})})
     # strength for a club without an Elo: below the weakest of its cup
     for c in eclubs:
         if c['q'] is None:
