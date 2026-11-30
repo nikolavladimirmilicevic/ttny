@@ -858,3 +858,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Menu: Options is a gear next to the search magnifier, no longer in the Club section. Club section reads My Club and Other Clubs. Team opens straight on the squad (Squad first, then Overview, Tactics & Training). Matches: Intercontinental before Internationals.
 
 - The away side never wears the home side's colours outside the live match either: the match preview (both likely sides), the match report and national-team fixtures use the away side's change colours when the two kits are alike.
+
+- Nationalities: every one in the new-game list has a flag and a continent (Tonga and Cook Islands flags added from flag-icons, MIT); spelling variants merged into one entry (China PR, Curacao, St. Kitts and Nevis, St. Lucia, Cape Verde Islands, Cote D'Ivoire, Bosnia & Herzegovina). Flags sit on the text's centre line everywhere.
