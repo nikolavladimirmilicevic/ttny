@@ -825,3 +825,6 @@ With these five, all twenty Premier League clubs have their real backroom staff 
 
 ### Transfermarkt staff pages of all 20 Serie A clubs, 30.11.2026
 Every Serie A club now has its real backroom staff (9 to 19 names) and board as they are today. In Italy the presidente heads the club and Transfermarkt's "Chairman" is the man who runs it (amministratore delegato), so there the president is the board's president (Marotta, Scaroni, Percassi, Commisso, Saputo, De Laurentiis, Lotito) and the chairman counts as chief executive where the club has none (Carnevali, Calvelli, Fenucci). New roles read: secretary, secretary general, technical director (lower case), president and members of the administrative or supervisory board. Coaches were all right already.
+
+### Transfermarkt staff pages of all 20 LaLiga clubs, 30.11.2026
+Every LaLiga club now has its real backroom staff (6 to 18 names) and board as they are today (Real Madrid, Barcelona, Athletic and Espanyol from the attached pages, the other sixteen from the pages pasted into the message). The president is the club's presidente (Pérez, Laporta, Cerezo, Roig, Haro, del Nido Carrasco); a "Sporting CEO" is not the chief executive (Espanyol's chief executive is Monchi). Valencia and Deportivo list only an owner or no board, so they have none in the game. Coaches were all right already.
