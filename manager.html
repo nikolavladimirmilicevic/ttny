@@ -3165,6 +3165,17 @@ function shuffleR(L, r){ for (let i = L.length - 1; i > 0; i--){ const j = Math.
 function euEntrants(){
   const E = D.eu, yrs = S.season - (E.season || D.season);
   if (yrs === 0){ const out0 = Object.fromEntries(E.comps.map(c => [c.k, c.teams.filter(id => C.has(id) && (LG.has(id) || EU.has(id) || leagueOf(id)))])), quals = [];
+    // the real entry rounds (Wikipedia): the league's clubs that started the summer in a qualifying round start there
+    // again, whatever became of them (Crvena Zvezda in the Champions League second qualifying round, not in the
+    // Conference League they fell to). Each takes the place of the weakest foreign club of its cup, which takes its old
+    // place, if it had one, or drops out
+    const ENT = (E.entry || []).filter(e => C.has(e.id) && out0[e.k]);
+    if (ENT.length){ const eIds = new Set(ENT.map(e => e.id)), moves = [];
+      for (const e of ENT){ const cur = EU_KEYS.find(k => (out0[k] || []).includes(e.id));
+        if (cur !== e.k){ const cand = out0[e.k].filter(x => EU.has(x) && !eIds.has(x) && !moves.some(m => m[1] === x)).sort((a, b) => club(a).q - club(b).q)[0];
+          if (cand){ out0[e.k] = out0[e.k].map(x => x === cand ? e.id : x); if (cur) out0[cur] = out0[cur].map(x => x === e.id ? cand : x); moves.push([e.k, cand, e.id, cur || null]); } else continue; }
+        const rr = EUQ_S.indexOf(e.r); if (rr >= 0) quals.push({ id: e.id, k: e.k, r: rr }); }
+      out0.quals = quals; out0.moves = moves; return out0; }
     // each league's clubs in each cup, strongest first (the places as the table would have given them), into the rounds of its access list
     for (const k of Object.keys(D.lgs)){ const mine = new Set(topOf(k)), QR = (LG_RULES[k] || LG_RULES.ENG).qual || {};
       for (const ck of EU_KEYS) (out0[ck] || []).filter(id => mine.has(id)).sort((a, b) => club(b).q - club(a).q).forEach((id, i) => { const rr = EUQ_S.indexOf((QR[ck] || [])[i]); if (rr >= 0) quals.push({ id, k: ck, r: rr }); }); }
@@ -3219,7 +3230,9 @@ function euSetup(){
   const yrs = S.season - (D.eu.season || D.season);
   S.eu = { s: S.season, c: {} };
   for (const cp of D.eu.comps){ const k = cp.k, teams = ent[k] || []; if (teams.length < 16) continue;
-    const fx = yrs === 0 ? cp.fx.filter(([, h, a]) => teams.includes(h) && teams.includes(a)) : euDraw(k, teams, cp.fx, yrs);
+    // the real schedule; a club moved by its entry round plays the fixtures of the club whose place it took
+    const sub = Object.fromEntries((ent.moves || []).flatMap(([mk, cand, id, cur]) => [...(mk === k ? [[cand, id]] : []), ...(cur === k ? [[id, cand]] : [])]));
+    const fx = yrs === 0 ? cp.fx.map(([d, h, a]) => [d, sub[h] || h, sub[a] || a]).filter(([, h, a]) => teams.includes(h) && teams.includes(a)) : euDraw(k, teams, cp.fx, yrs);
     const mds = euMatchdays(fx), mdOf = d => mds.findIndex(L => L.includes(d)) + 1, by = {};
     for (const [d, h, a] of fx) (by[d] = by[d] || []).push({ h, a });
     S.eu.c[k] = { k, teams, tab: Object.fromEntries(teams.map(id => [id, { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 }])), days: Object.keys(by).sort().map(d => ({ d, md: mdOf(d), m: by[d], res: null })),
