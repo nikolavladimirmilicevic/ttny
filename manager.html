@@ -2774,7 +2774,7 @@ function passDays(n){
   transferTick();
   try { promTick(); sqPromTick(); relTick(); visEnsure(); } catch (e) { console.warn(e); }
   try { cgTick(); fanTick(); affTick(); agTick(); respTick(); dofTick(); delegTick(); frTick(); stTick(); deadlineTick(); buildTick(); trialTick(); } catch (e) { console.warn(e); }
-  contractWarn();
+  contractWarn(); try { capTick(); } catch (e) { console.warn(e); }
   if (!S.mstat || S.mstat.m !== S.date.slice(0, 7)) monthAwards();
   intlTick(); ntTick();
   try { pressTick(); } catch (e) { console.warn(e); }
@@ -9046,7 +9046,8 @@ const RESP_SEC = [
     ['oi', 'Opposition instructions', 'Before each game he sets how to treat their dangerous men.', ['ana', 'ass'], 'ju'],
     ['setp', 'Set-piece routines', 'He sets the corner, free-kick and defending routines to suit your side.', ['spc', 'coach', 'ass'], 'co'],
     ['rest', 'Resting tired players', 'On match day he swaps tired or at-risk starters for fresh men who play the same position.', ['sci', 'phys', 'ass'], { sci: 'ph', phys: 'ph', ass: 'ju' }],
-    ['frd', 'Friendlies', 'In pre-season he arranges friendlies on the free days.', ['ass'], 'ju']]],
+    ['frd', 'Friendlies', 'In pre-season he arranges friendlies on the free days.', ['ass'], 'ju'],
+    ['capt', 'Captains', 'When the captain or the vice-captain leaves, he names a new one from the senior men the others listen to.', ['ass'], 'mm']]],
   ['Training', [
     ['tprog', 'Training programme', 'Each week he picks the programme for the fixtures ahead: sharpness in a busy run, fitness in a break.', ['ass', 'coach'], 'co'],
     ['itr', 'Individual training', 'He gives each young player a focus to work on.', ['coach', 'ass'], 'co'],
@@ -9078,10 +9079,10 @@ const whoDoes = k => { const v = (S.resp || {})[k] || 'me'; if (v === 'me') retu
 const respAss = k => whoDoes(k) === 'ass';
 const RESP_PRE = [
   ['me', 'Hands-on', 'You do everything yourself, down to the friendlies.', []],
-  ['boss', 'Manager', 'You run the side and the market; your staff look after the details.', ['setp', 'itr', 'postr', 'resv', 'ment', 'rest', 'frd', 'scas', 'yc', 'press', 'hire']],
+  ['boss', 'Manager', 'You run the side and the market; your staff look after the details.', ['setp', 'itr', 'postr', 'resv', 'ment', 'rest', 'frd', 'capt', 'scas', 'yc', 'press', 'hire']],
   ['coach', 'Head coach', 'You run the side and the training; your staff run the market, the contracts and the media.', ['press', 'frd', 'scas', 'recruit', 'buy', 'sell', 'loan', 'con', 'yc', 'hire']],
   ['match', 'Matchday', 'You pick the side, the tactics and the team talks; your staff do everything else.', RESP_ALL.map(x => x[0]).filter(k => k !== 'talk')],
-  ['dir', 'Director', 'You run the market and the contracts; your staff run the matches and the training.', ['talk', 'oi', 'setp', 'rest', 'frd', 'tprog', 'itr', 'postr', 'resv', 'ment', 'press', 'scas', 'yc', 'hire']]];
+  ['dir', 'Director', 'You run the market and the contracts; your staff run the matches and the training.', ['talk', 'oi', 'setp', 'rest', 'frd', 'capt', 'tprog', 'itr', 'postr', 'resv', 'ment', 'press', 'scas', 'yc', 'hire']]];
 function respPreset(id){ const P0 = RESP_PRE.find(x => x[0] === id); if (!P0) return; S.resp = {}; for (const it of RESP_ALL){ const r = P0[3].includes(it[0]) ? respRec(it) : null; S.resp[it[0]] = r && r.v >= 9 ? r.role : 'me'; } S.respPre = id; }
 
 /* ---- your first days in a new job: a guided list of what a manager does on arriving at a club (the board, the squad,
@@ -9200,6 +9201,10 @@ const NDO = {
   loanBack: id => { const p = P.get(id), ln = p && (S.loans || {})[id]; if (!ln) return 'He is not out on loan.'; if (!windowOpen()) return 'A loan can be cut short only while a transfer window is open.'; delete S.loans[id]; moveP(p, me(), 0, 'Loan recall'); return `${p.n} is back.`; },
   shortOff: ids => { S.short = (S.short || []).filter(x => !ids.includes(x.id)); return 'They are off the short list.'; },
   sellStop: i => { const o = (S.offers || [])[i]; if (!o || o.st !== 'open') return 'Too late: the deal is done or gone.'; o.agD = null; o.mine = 1; return 'The sale is stopped: the bid is yours to answer on his Transfer screen.'; },
+  capSet: a => { S.capt = S.capt || {}; const set = (k, id) => { const p = P.get(id); if (!p || p.club !== me()) return false; const o = k === 'c' ? 'v' : 'c'; if (S.capt[o] === id) S.capt[o] = null; S.capt[k] = id; ps(id).mor = clamp(ps(id).mor + (k === 'c' ? 6 : 4), 15, 100); return true; };
+    const ok = a[0] === 'cv' ? set('c', a[1]) && set('v', a[2]) : set(a[0], a[1]); const t = S.tac[me()]; if (t) t.set = { ...(t.set || {}), cap: setPieces(me(), t.xi).cap };
+    return ok ? (a[0] === 'cv' ? `${P.get(a[1]).n} is captain, ${P.get(a[2]).n} his deputy.` : `${P.get(a[1]).n} is ${a[0] === 'c' ? 'captain' : 'vice-captain'}.`) : 'He is no longer here: choose in the Dressing room.'; },
+  capUndo: prev => { S.capt = { c: null, v: null }; const t = S.tac[me()]; if (t) t.set = { ...(t.set || {}), cap: setPieces(me(), t.xi).cap }; go({ s: 'club', cid: me(), tab: 'dress' }); return 'The armbands are free again: choose the captain and his deputy here.'; },
   ycUndo: ids => { if (S.yc) S.yc.ok = (S.yc.ok || []).filter(id => !ids.includes(id)); return 'The offers are withdrawn: the choice is yours.'; },
 };
 const SR = 'staff', goTr = { l: 'To Training', v: { s: 'club', cid: me(), tab: 'training' } };
@@ -9712,6 +9717,30 @@ function clubStaff(cid, o){
   frame(o);
   const g = $('#stgo'); if (g) g.addEventListener('click', () => go({ s: 'find', tab: 'staff' }));
 }
+// the captains: who the staff would give the armband to (senior men the others listen to, and regulars)
+function capRank(){ const ft = firstTeam(me()), sc = p => A(p, 'ld') + p.age + (ft.has(p.id) ? 15 : 0); return squadOf(me()).filter(p => !onLoan(p)).sort((a, b) => sc(b) - sc(a)); }
+// when the captain or his deputy leaves (sold, released, loaned out, retired): a reminder with the staff's pick, or the assistant names one
+function capTick(){
+  if (!me() || !S.capt) return; const sq = new Set(squadOf(me()).filter(p => !onLoan(p)).map(p => p.id));
+  const gone = ['c', 'v'].filter(k => S.capt[k] && !sq.has(S.capt[k])); if (!gone.length) return;
+  const prev = { ...S.capt }, who = gone.map(k => { const p = P.get(prev[k]); return `${p ? esc(p.n) : 'He'} (${k === 'c' ? 'captain' : 'vice-captain'})`; });
+  for (const k of gone) S.capt[k] = null;
+  const R = capRank(), recC = !S.capt.c ? (S.capt.v && sq.has(S.capt.v) ? P.get(S.capt.v) : R[0]) : null;
+  const recV = !S.capt.v || recC === P.get(S.capt.v) ? R.find(p => p !== recC && p.id !== S.capt.c) : null;
+  const pl = p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`, why = p => `${p.age}, leadership ${A(p, 'ld') >= 80 ? 'a natural leader' : A(p, 'ld') >= 65 ? 'good' : 'ordinary'}`;
+  const recTxt = [recC ? `${pl(recC)} as captain (${why(recC)})` : '', recV ? `${pl(recV)} as vice-captain (${why(recV)})` : ''].filter(Boolean).join(' and ');
+  const goD = [{ l: 'Dressing room', v: { s: 'club', cid: me(), tab: 'dress' } }];
+  if (respAss('capt')){
+    if (recC){ if (S.capt.v === recC.id) S.capt.v = null; S.capt.c = recC.id; ps(recC.id).mor = clamp(ps(recC.id).mor + 6, 15, 100); }
+    if (recV && recV.id !== S.capt.c){ S.capt.v = recV.id; ps(recV.id).mor = clamp(ps(recV.id).mor + 4, 15, 100); }
+    const t = S.tac[me()]; if (t) t.set = { ...(t.set || {}), cap: setPieces(me(), t.xi).cap };
+    news('staff', 'New captain' + (recC && recV ? 's' : ''), `${who.join(' and ')} ${gone.length > 1 ? 'have' : 'has'} left the squad, so your assistant has named ${recTxt || 'nobody yet'}: the senior men the others listen to, and regulars. Change it in the Dressing room whenever you like, or undo it here.`, { do: [['Undo, I will choose', 'capUndo', prev]], go: goD });
+  } else {
+    const d0 = []; if (recC) d0.push([`Make ${recC.n} captain`, 'capSet', ['c', recC.id]]); if (recV) d0.push([`Make ${recV.n} vice-captain`, 'capSet', ['v', recV.id]]);
+    if (recC && recV) d0.unshift(['Take both recommendations', 'capSet', ['cv', recC.id, recV.id]]);
+    news('club', !S.capt.c ? 'You need a new captain' : 'You need a new vice-captain', `${who.join(' and ')} ${gone.length > 1 ? 'are' : 'is'} no longer in the squad, so the armband ${!S.capt.c ? 'has no owner: until you name one, your coach picks a captain for each game' : 'has no deputy'}. Your assistant recommends ${recTxt || 'nobody yet'}. Pick in the Dressing room, or take his advice here. You can also hand this job to him (Responsibilities: Captains).`, { do: d0, go: goD });
+  }
+}
 function clubDressing(cid, o){
   const sq = squadOf(me()).filter(p => !onLoan(p)), L = (S.prom || []).filter(x => P.get(x.id) && P.get(x.id).club === me());
   const lowM = sq.slice().sort((a, b) => ps(a.id).mor - ps(b.id).mor).slice(0, 8), avgM = sq.length ? sq.reduce((t, p) => t + ps(p.id).mor, 0) / sq.length : 65;
@@ -9719,7 +9748,7 @@ function clubDressing(cid, o){
   const pl = p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`;
   // the club captain and his deputy, whatever the match: the captain leads whenever he plays, the vice-captain when he does not
   const cp = S.capt || {}, capSel = (id, k) => `<select class="dd" data-capt="${k}"><option value="">${k === 'c' ? 'Your coach picks for each game' : 'None'}</option>${sq.slice().sort((a, b) => b.age - a.age).map(p => `<option value="${p.id}" ${p.id === id ? 'selected' : ''}>${esc(p.n)} (${p.age}, leadership ${A(p, 'ld') >= 80 ? 'a natural leader' : A(p, 'ld') >= 65 ? 'good' : 'ordinary'})</option>`).join('')}</select>`;
-  const capRec = sq.slice().sort((a, b) => (A(b, 'ld') + b.age + (firstTeam(me()).has(b.id) ? 15 : 0)) - (A(a, 'ld') + a.age + (firstTeam(me()).has(a.id) ? 15 : 0)));
+  const capRec = capRank();
   o.body = `<div class="ovgrid">
     <div class="ovc"><div class="ovh"><span>Captains</span></div><dl class="kv"><dt>Captain</dt><dd>${capSel(cp.c, 'c')}</dd><dt>Vice-captain</dt><dd>${capSel(cp.v, 'v')}</dd></dl>${capRec[0] ? `<p class="small">Recommended: <span class="lk" data-lp="${capRec[0].id}">${esc(capRec[0].n)}</span> as captain${capRec[1] ? `, <span class="lk" data-lp="${capRec[1].id}">${esc(capRec[1].n)}</span> as his deputy` : ''}: the senior men the others listen to, and regulars.</p>` : ''}</div>
     <div class="ovc"><div class="ovh"><span>Your word</span></div><dl class="kv"><dt>In the dressing room</dt><dd><b>${credWord()}</b></dd><dt>Promises kept</dt><dd>${S.kept || 0}</dd><dt>Promises broken</dt><dd>${S.trust ? `<span style="color:var(--loss)">${S.trust}</span>` : 0}</dd><dt>Squad morale</dt><dd>${morWord(avgM)}</dd></dl></div>
