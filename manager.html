@@ -698,7 +698,7 @@ input[type=range],input[type=checkbox],input[type=radio]{accent-color:var(--text
 .qsn{font-size:12px;color:var(--muted);margin:8px 4px}
 .pane .bigcr{display:none}
 .pastl{font-weight:400;margin-top:3px}
-.sqr[data-spl]{cursor:pointer}.sqr[data-spl]:hover{background:var(--panel-2)}.spcard{max-width:620px}.spcols{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;max-height:55vh;overflow:auto}.mdlb h3{color:var(--text)}
+.sqr[data-spl]{cursor:pointer}.sqr[data-spl]:hover{background:var(--panel-2)}.spcard{max-width:860px}.spcols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 16px;max-height:55vh;overflow:auto}.mdlb h3{color:var(--text)}
 .banner{grid-template-columns:minmax(80px,1fr) minmax(0,auto) minmax(80px,1fr)}.banner h1{text-align:center;font-size:27px;white-space:normal}.banner .act{justify-self:end}.banner .bcr{justify-self:start}
 @media(max-width:700px){.banner h1{font-size:21px}}
 </style>
@@ -5524,8 +5524,9 @@ function playerCard(p, q, con, born){
   const gkF = k => GK_KEYS.includes(k) === (p.prim === 'GK') ? 0 : 1;
   const rows = Object.keys(ATTR_NAME).map(k => { const v = A(p, k), d = q.d[k] || 0;
     return [TT(ATTR_NAME[k]), `${kn ? arrow(recentD(p, k)) + ' ' : ''}<span class="${vcls(v)}">${showA(p, v, k)}</span>`, gkF(k)]; });
-  if (p.inj) rows.push(['Injury Resistance', `<span class="${vcls([90, 75, 55][p.inj - 1])}">${4 - p.inj}</span>`, 0]);
-  rows.sort((x, y) => x[2] - y[2] || x[0].localeCompare(y[0]));
+  // PES's injury resistance makes the 39th (three even columns): his proneness to injury on the same scale
+  { const v = [88, 72, 56][(p.inj || 2) - 1]; rows.push([TT('Injury resistance'), `<span class="${vcls(v)}">${v}</span>`, 0]); }
+  rows.sort((x, y) => x[0].replace(/<[^>]+>/g, '').localeCompare(y[0].replace(/<[^>]+>/g, '')));   // every attribute, a goalkeeper's too, alphabetical
   const tail = [['Height', p.ht ? p.ht + ' cm' : '-'], ['Weight', p.wt ? p.wt + ' kg' : '-'], ...(p.ft ? [['Preferred Foot', { L: 'Left', R: 'Right', B: 'Either' }[p.ft]]] : []), ['Playing Style', esc(p.style || '-')], ['Personality', known(p) || p.club === me() ? persWord(p) : '<span class="msk" title="Not known yet">?</span>'], ...(p.prim !== 'GK' ? [['Traits', known(p) || p.club === me() ? (traitsOf(p).map(k => TRAITS[k].n).join('; ') || 'None') : '<span class="msk" title="Not known yet">?</span>']] : []), ...(() => { const x = (S.ment || []).find(z => z.y === p.id), L = (S.ment || []).filter(z => z.m === p.id); return x && P.get(x.m) ? [['Mentor', esc(cmName(P.get(x.m).n))]] : L.length ? [['Mentoring', L.map(z => P.get(z.y) ? esc(cmName(P.get(z.y).n)) : '').join(', ')]] : []; })(), ['Morale', morWord(q.mor)], ['Condition', Math.round(q.cond) + '%']].map(([n, v]) => [n, `<span class="org">${v}</span>`]);
   const per = Math.ceil(rows.length / 3), crow = ([n, v]) => `<div class="crow"><span>${n}</span><b>${v}</b></div>`;
   const col = i => `<div>${rows.slice(i * per, (i + 1) * per).map(crow).join('')}</div>`;
@@ -5573,7 +5574,7 @@ function scrPlayer(){
   const p = P.get(V.id); if (!p){ V = { s: 'news' }; view(); return; }
   const q = ps(p.id), con = S.con[p.id], tab = V.tab || 'profile', b = p.bd || null;
   const born = (() => { const y = new Date(S.date + 'T12:00:00Z').getUTCFullYear(); return b ? `Born ${shortDate(b)} (Age ${p.age})` : `Age ${p.age}`; })();
-  const keys = Object.keys(ATTR_NAME).filter(k => p.prim === 'GK' || !GK_KEYS.includes(k)).sort((a, b) => ATTR_NAME[a].localeCompare(ATTR_NAME[b]));
+  const keys = Object.keys(ATTR_NAME).sort((a, b) => ATTR_NAME[a].localeCompare(ATTR_NAME[b]));
   const third = Math.ceil(keys.length / 3), col = L => L.map(k => { const v = A(p, k), d = q.d[k] || 0; return `<div class="arow"><span>${esc(ATTR_NAME[k])}</span><span>${known(p) ? arrow(recentD(p, k)) : ''} <span class="av ${vcls(v)}">${showA(p, v, k)}</span></span></div>`; }).join('');
   const posList = ['GK', 'CB', 'LB', 'RB', 'DMF', 'CMF', 'LMF', 'RMF', 'AMF', 'LWF', 'RWF', 'CF'];
   let body;
@@ -5932,14 +5933,14 @@ function renderFlow(F){
 // a player of the side you are looking at before taking control: his card (all of it known, as he would be yours)
 const byPosName = (a, b) => (POS_ORDER.indexOf(a.prim) - POS_ORDER.indexOf(b.prim)) || cmName(a.n).localeCompare(cmName(b.n));
 function setupPlayer(p){
-  if (!p) return; const ks = p.prim === 'GK' ? [...GK_KEYS.filter(k => ATTR_NAME[k]), ...Object.keys(ATTR_NAME).filter(k => !GK_KEYS.includes(k))] : Object.keys(ATTR_NAME).filter(k => !GK_KEYS.includes(k)), per = Math.ceil(ks.length / 2);
-  const row = k => { const v = A(p, k); return `<div class="crow"><span>${ATTR_NAME[k]}</span><b class="${vcls(v)}">${v}</b></div>`; };
+  if (!p) return; const iv = [88, 72, 56][(p.inj || 2) - 1], ks = [...Object.keys(ATTR_NAME), 'inj'].sort((a, b) => (ATTR_NAME[a] || 'Injury resistance').localeCompare(ATTR_NAME[b] || 'Injury resistance')), per = Math.ceil(ks.length / 3);
+  const row = k => { const v = k === 'inj' ? iv : A(p, k); return `<div class="crow"><span>${ATTR_NAME[k] || 'Injury resistance'}</span><b class="${vcls(v)}">${v}</b></div>`; };
   const ft = { L: 'Left', R: 'Right', B: 'Either' }[p.ft] || '';
   const w = document.createElement('div'); w.className = 'mdl';
   w.innerHTML = `<div class="mdlb spcard" role="dialog" aria-modal="true"><h3>${p.no ? p.no + '. ' : ''}${esc(p.n)}</h3>
     <p>${flag(p.nat)}${esc(p.nat || '')} · ${cmPos(p.pos, p)} · age ${p.age}${p.ht ? ` · ${p.ht} cm` : ''}${ft ? ` · ${ft} foot` : ''}${p.style ? ` · ${esc(p.style)}` : ''} · value ${cash(p.val * 1e6)}</p>
     ${(() => { try { const L = pastClubs(p); return L.length ? `<p class="small dim">Has played for ${L.map(esc).join(', ')}.</p>` : ''; } catch (e) { return ''; } })()}
-    <div class="spcols"><div>${ks.slice(0, per).map(row).join('')}</div><div>${ks.slice(per).map(row).join('')}</div></div>
+    <div class="spcols"><div>${ks.slice(0, per).map(row).join('')}</div><div>${ks.slice(per, 2 * per).map(row).join('')}</div><div>${ks.slice(2 * per).map(row).join('')}</div></div>
     <div class="tools" style="justify-content:flex-end;margin-top:12px"><button class="btn y" data-x>Close</button></div></div>`;
   document.body.appendChild(w); const close = () => w.remove();
   w.addEventListener('click', e => { if (e.target === w || e.target.closest('[data-x]')) close(); });
