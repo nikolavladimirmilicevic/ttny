@@ -1141,6 +1141,15 @@ def apply_staff_api(out, coaches, fx, lu, today):
                 d, n = last_lu[tid]   # the line-up's short name ('A. Slot') to the full one where the list has him
                 full = next((k['n'] for k in x.get('c') or [] if same(sur(k['n']), sur(n))), None)
                 cands.append((d, full or n))
+            if c.get('vacant'):   # nobody in post: only a new man (not the one who left) fills the job
+                cands = [t for t in cands[1:] if t[1] and not same(sur(t[1]), sur(c.get('gone') or ''))]
+                gone = c.pop('gone', None)
+                if not cands:
+                    c['coach'] = None
+                    continue
+                c.pop('vacant', None)
+            else:
+                c.pop('gone', None)
             d, n = max(cands, key=lambda t: t[0] or '')
             if n and (not c.get('coach') or (d and not same(sur(n), sur(c.get('coach'))) and d > (best[0] or ''))):
                 c['coach'] = n; c.pop('coach_until', None) if n != tm.get('n') else None
@@ -1266,6 +1275,8 @@ def apply_market(cmd):
         by = {c['name']: c for c in groups.get(k, [])}
         for name, coach in sc.items():
             if name in by:
+                if coach is None and by[name].get('coach'):
+                    by[name]['gone'] = by[name]['coach']   # who left: the API's line-ups still name him for a while
                 by[name]['coach'] = coach
                 by[name].pop('coach_until', None)
                 if coach is None:
