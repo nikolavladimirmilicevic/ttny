@@ -10,16 +10,24 @@ balance) and by his age (pace fades after 28, stamina after 31), with a small fi
 import datetime, html, json, math, os, random, re, statistics
 from statistics import NormalDist
 
+# the union of PES 2021's attributes and CM 01/02's, duplicates merged (Speed/Pace, Jump/Jumping, Physical contact/
+# Strength, Ball winning/Tackling, Offensive awareness/Off the ball, Defensive awareness/Positioning, Low pass/Passing,
+# Place kicking/Set pieces, Ball control/Technique, GK catching/Handling, GK reflexes/Reflexes): the first 25 keep the
+# PES keys the learned shapes use, the 13 after them are CM's that PES lacks (made from the rest, see derive_more)
 ATTRS = [
-    ('oa', 'Offensive awareness'), ('bc', 'Ball control'), ('dr', 'Dribbling'), ('tp', 'Tight possession'),
-    ('lp', 'Low pass'), ('lf', 'Lofted pass'), ('fi', 'Finishing'), ('he', 'Heading'), ('pk', 'Place kicking'),
-    ('cu', 'Curl'), ('sp', 'Speed'), ('ac', 'Acceleration'), ('kp', 'Kicking power'), ('ju', 'Jump'),
-    ('pc', 'Physical contact'), ('ba', 'Balance'), ('st', 'Stamina'), ('da', 'Defensive awareness'),
-    ('bw', 'Ball winning'), ('ag', 'Aggression'), ('ga', 'GK awareness'), ('gc', 'GK catching'),
-    ('gl', 'GK clearing'), ('gr', 'GK reflexes'), ('gh', 'GK reach')]
+    ('oa', 'Off the ball'), ('bc', 'Technique'), ('dr', 'Dribbling'), ('tp', 'Close control'),
+    ('lp', 'Passing'), ('lf', 'Long passing'), ('fi', 'Finishing'), ('he', 'Heading'), ('pk', 'Set pieces'),
+    ('cu', 'Curl'), ('sp', 'Pace'), ('ac', 'Acceleration'), ('kp', 'Shot power'), ('ju', 'Jumping'),
+    ('pc', 'Strength'), ('ba', 'Balance'), ('st', 'Stamina'), ('da', 'Positioning'),
+    ('bw', 'Tackling'), ('ag', 'Aggression'), ('ga', 'Command'), ('gc', 'Handling'),
+    ('gl', 'Punching'), ('gr', 'Reflexes'), ('gh', 'Reach'),
+    ('ls', 'Long shots'), ('cr', 'Crossing'), ('mk', 'Marking'), ('ay', 'Agility'),
+    ('an', 'Anticipation'), ('bv', 'Bravery'), ('cv', 'Creativity'), ('de', 'Decisions'), ('dt', 'Determination'),
+    ('fl', 'Flair'), ('ld', 'Leadership'), ('tw', 'Teamwork'), ('wr', 'Work rate')]
 KEYS = [k for k, _ in ATTRS]
-OUT = KEYS[:20]
-GKA = KEYS[20:]
+GKA = ['ga', 'gc', 'gl', 'gr', 'gh']
+OUT = [k for k in KEYS[:20]]
+MORE = KEYS[25:]
 
 # each position's profile: how far each outfield attribute sits from the overall
 _P = {
@@ -489,6 +497,48 @@ def api_positions(prim, w, gc):
     return pl, sh
 
 
+# how much each position's rating owes to the CM attributes (a fifth of it; the rest is the PES formula)
+NEWW = {'CF': {'ls': 1, 'an': 2, 'de': 1, 'fl': 1, 'bv': 1, 'ay': 1}, 'SS': {'ls': 1, 'cv': 2, 'an': 1, 'fl': 2, 'de': 1, 'ay': 1},
+        'WF': {'cr': 2, 'fl': 2, 'ay': 2, 'an': 1, 'de': 1}, 'AMF': {'cv': 3, 'de': 2, 'fl': 1, 'ls': 1, 'an': 1},
+        'WM': {'cr': 3, 'wr': 2, 'tw': 1, 'de': 1, 'cv': 1}, 'CMF': {'de': 2, 'tw': 2, 'wr': 2, 'cv': 1, 'an': 1},
+        'DMF': {'mk': 1, 'an': 2, 'de': 2, 'tw': 2, 'wr': 1, 'bv': 1}, 'CB': {'mk': 3, 'an': 2, 'bv': 2, 'de': 1, 'ld': 1},
+        'FB': {'cr': 2, 'mk': 2, 'wr': 2, 'an': 1, 'tw': 1}, 'GK': {'an': 2, 'de': 2, 'ld': 1, 'bv': 1}}
+
+
+def ext_rating(a, pos):
+    w = NEWW[_GROUP[pos]]
+    return .8 * pos_rating(a, pos) + .2 * sum(a.get(k, 60) * x for k, x in w.items()) / sum(w.values())
+
+
+def derive_more(a, pos, o, age, ht, z, rnd):
+    """The CM attributes PES has no counterpart for, from the PES ones beside them, his position, age and height and his
+    season's numbers (z), with a fixed draw per player: technique-like ones (long shots, crossing, marking, agility) from
+    their nearest PES attributes; the mental ones from how he reads the game (positioning, off the ball, passing) and from
+    experience (age), the rest round his overall."""
+    g = _GROUP[pos]; gk = g == 'GK'; age = age or 26; ht = ht or 180
+    wide = g in ('WF', 'WM', 'FB'); att = g in ('CF', 'SS', 'WF', 'AMF'); mid = g in ('AMF', 'WM', 'CMF', 'DMF'); back = g in ('CB', 'FB', 'DMF')
+    exp = max(-6, min(6, (age - 24) * .7)) if age <= 33 else 6 - (age - 33) * .5
+    n = lambda sd=3: rnd.gauss(0, sd)
+    r = {}
+    r['ls'] = .45 * a['kp'] + .35 * a['fi'] + .2 * a['cu'] + 1.5 * z('sh90') + n()
+    r['cr'] = .5 * a['lf'] + .3 * a['cu'] + .2 * a['dr'] + (4 if wide else -4) + 1.5 * z('kp90') + n()
+    r['mk'] = .6 * a['da'] + .25 * a['bw'] + .15 * a['pc'] + 1 * z('int90') + n()
+    r['ay'] = .4 * a['ba'] + .3 * a['ac'] + .3 * a['dr'] - (ht - 180) * .3 + n()
+    ref = o
+    r['an'] = (.6 * a['ga'] + .4 * o if gk else (.7 * a['da'] + .3 * o if back else .75 * a['oa'] + .25 * o if att else .35 * a['da'] + .35 * a['oa'] + .3 * o)) + exp + n()
+    r['bv'] = (.5 * a['gc'] + .5 * o if gk else .4 * a['ag'] + .3 * a['pc'] + .3 * a['he']) + 1.5 * z('duw') + n(4)
+    r['cv'] = (.4 * a['lp'] + .3 * a['lf'] + .3 * a['bc']) + (3 if att or mid else -6) + 2 * z('kp90') + n()
+    r['de'] = (.5 * ref + .5 * (.6 * a['ga'] + .4 * o) if gk else .35 * a['lp'] + .35 * (a['da'] if back else a['oa']) + .3 * o) + exp + n()
+    r['dt'] = ref - 2 + exp * .4 + n(5)
+    r['fl'] = (.4 * a['dr'] + .3 * a['cu'] + .3 * a['tp']) + (4 if att else -3) - max(0, age - 27) * .5 + 1 * z('drs90') + n(4)
+    r['ld'] = ref - 8 + (age - 24) * 1.1 + (3 if g in ('CB', 'GK', 'DMF') else 0) + n(5)
+    r['tw'] = ref - 3 + (3 if mid or g == 'FB' else 0) + .3 * (a['st'] - o) + n(4)
+    r['wr'] = .5 * a['st'] + .3 * a['ag'] + .2 * o + (3 if mid or g == 'FB' else -2 if g in ('CF', 'GK') else 0) + 1 * z('def90') + n()
+    for k, v in r.items():
+        a[k] = v
+    return a
+
+
 def make_attrs(pid, pos, pos_list, o, ht, wt, age, z, rnd, p=None):
     """A player's attributes and his rating in every position: the learned shape of his position at his overall (height,
     weight, age), moved by his season's numbers where there are any (z), his PES character traits by his API id, and each
@@ -526,9 +576,10 @@ def make_attrs(pid, pos, pos_list, o, ht, wt, age, z, rnd, p=None):
             a[k] = clip(a[k] + shift)
     # (with the learned shapes, attributes already sit around his overall as they do at that level; the rating
     # formula, linear, runs a little low for the very best, so other positions are rated against his own)
-    base = pos_rating({k: clip(v) for k, v in a.items()}, pos)
+    derive_more(a, pos, o, age, ht, z, random.Random(f'more-{pid}'))
+    base = ext_rating({k: clip(v) for k, v in a.items()}, pos)
     a = {k: int(round(clip(a[k]))) for k in KEYS}
-    ratings = {q: int(round(clip(o + pos_rating(a, q) - base + (0 if q in pos_list else -3 if _GROUP[q] == g else -6)))) for q in POSITIONS}
+    ratings = {q: int(round(clip(o + ext_rating(a, q) - base + (0 if q in pos_list else -3 if _GROUP[q] == g else -6)))) for q in POSITIONS}
     ratings[pos] = int(round(o))
     style = (style_pick if style_pick and style_pick != '---' else None) or _style(a, pos)
     return a, ratings, style

@@ -717,8 +717,8 @@ const ATTR_NAME = {};
 const GROUP = { GK: 'GK', CB: 'DEF', LB: 'DEF', RB: 'DEF', DMF: 'MID', CMF: 'MID', LMF: 'MID', RMF: 'MID', AMF: 'MID', LWF: 'FWD', RWF: 'FWD', SS: 'FWD', CF: 'FWD' };
 const ROLE = { GK: 'GK', CB: 'CB', LB: 'FB', RB: 'FB', DMF: 'DM', CMF: 'CM', LMF: 'WM', RMF: 'WM', AMF: 'AM', LWF: 'W', RWF: 'W', SS: 'ST', CF: 'ST' };
 // the attributes behind each role's rating (so that training moves a player's overall)
-const KEYS_OF = { GK: ['ga', 'gr', 'gc', 'gh', 'gl'], CB: ['da', 'bw', 'he', 'pc', 'ju'], FB: ['da', 'bw', 'sp', 'st', 'lp'], DM: ['da', 'bw', 'lp', 'pc', 'st'], CM: ['lp', 'lf', 'bc', 'st', 'tp'],
-  WM: ['lp', 'lf', 'dr', 'sp', 'st'], AM: ['lp', 'bc', 'tp', 'oa', 'dr'], W: ['dr', 'sp', 'ac', 'oa', 'bc'], ST: ['oa', 'fi', 'bc', 'he', 'kp'] };
+const KEYS_OF = { GK: ['ga', 'gr', 'gc', 'gh', 'gl', 'an', 'de'], CB: ['da', 'bw', 'he', 'pc', 'ju', 'mk', 'an', 'bv'], FB: ['da', 'bw', 'sp', 'st', 'lp', 'cr', 'mk', 'wr'], DM: ['da', 'bw', 'lp', 'pc', 'st', 'an', 'de', 'tw'], CM: ['lp', 'lf', 'bc', 'st', 'tp', 'de', 'tw', 'wr'],
+  WM: ['lp', 'lf', 'dr', 'sp', 'st', 'cr', 'wr'], AM: ['lp', 'bc', 'tp', 'oa', 'dr', 'cv', 'de', 'fl'], W: ['dr', 'sp', 'ac', 'oa', 'bc', 'cr', 'fl', 'ay'], ST: ['oa', 'fi', 'bc', 'he', 'kp', 'an', 'ls', 'de'] };
 const GK_KEYS = ['ga', 'gc', 'gl', 'gr', 'gh'];
 // clubs that came from Transfermarkt pages carry ids of our own; their crests use the API-Football team id
 const CREST_ID = { 991594: 68, 991674: 1335, 991161: 1379, 991263: 1355, 990967: 1837 };   // Bolton, Charlton, Lincoln, Portsmouth, Wrexham
@@ -930,7 +930,7 @@ const ps = id => S.pl[id] || (S.pl[id] = { cond: 100, mor: 65, injD: 0, light: 0
 const onLoan = p => !!(p && p.lo && S && S.season === D.season);
 const avail = id => { const x = ps(id); if (CTX) return !x.injD; return !x.injD && !x.sus && !onLoan(P.get(id)) && !(x.away && S && S.date <= x.away); };
 // a player's attribute: the data's value, this game's small shake at the start (r), and how he has grown since (d)
-const A = (p, k) => { const q = S && S.pl[p.id]; return clamp(Math.round(((p.a && p.a[k]) || 50) + ((q && q.r && q.r[k]) || 0) + ((q && q.d[k]) || 0)), 1, 99); };
+const A = (p, k) => { if (p.a && p.a.an == null) fillMore(p); const q = S && S.pl[p.id]; return clamp(Math.round(((p.a && p.a[k]) || 50) + ((q && q.r && q.r[k]) || 0) + ((q && q.d[k]) || 0)), 1, 99); };
 // how an attribute moved lately: its shown value now against the one a month or two ago (snapshots taken on the 1st)
 const recentD = (p, k) => { const q = S && S.pl[p.id]; if (!q || !q.d) return 0; const was = (q.dp || {})[k] || 0, now = (q.d[k] || 0) + ((q.r && q.r[k]) || 0), base = (p.a && p.a[k]) || 50;
   return clamp(Math.round(base + now), 1, 99) - clamp(Math.round(base + was), 1, 99); };
@@ -2211,6 +2211,7 @@ function eff(side, x){
   if (side.cid === me() && S.meetMod && S.meetMod.d === S.date) v *= 1 + S.meetMod.v;   // the last team meeting
   if (S.prep && S.prep.k === 'danger' && S.prep.d === S.date && side.cid === S.prep.opp && x.id === S.prep.pid) v *= S.prep.fit ? .92 : .95;   // studied all week
   if (side.vsMe && S.oi && S.oi[side.cid]){ const o = S.oi[side.cid][x.id]; if (o) v *= oiMul(x.p, o); }   // your opposition instructions on him
+  v *= 1 + (A(x.p, 'wr') - 70) / 1200;   // a hard worker covers more ground (and tires sooner: see the energy)
   return v;
 }
 function units(side, M){
@@ -2220,12 +2221,14 @@ function units(side, M){
   const fw = by(['ST', 'W', 'AM']), mid = by(['CM', 'DM', 'AM', 'WM']), df = by(['CB', 'FB', 'DM']), gk = by(['GK'])[0];
   const t = side.t, men = t.men - 2, wet = M.wk === 2 ? 2.2 : (M.wk === 1 || M.wk === 6) ? 1.2 : 0, wind = M.wk === 3;
   const u = {
-    att: avg(fw.length ? fw : mid, x => .32 * A(x.p, 'oa') + .24 * A(x.p, 'fi') + .2 * A(x.p, 'dr') + .12 * A(x.p, 'sp') + .12 * A(x.p, 'bc')),
-    cre: avg(mid, x => .38 * A(x.p, 'lp') + .18 * A(x.p, 'lf') + .22 * A(x.p, 'bc') + .22 * A(x.p, 'tp')),
-    mid: avg(mid, x => .3 * A(x.p, 'lp') + .2 * A(x.p, 'bc') + .25 * A(x.p, 'st') + .25 * A(x.p, 'bw')),
-    def: avg(df, x => .34 * A(x.p, 'da') + .3 * A(x.p, 'bw') + .14 * A(x.p, 'pc') + .12 * A(x.p, 'he') + .1 * A(x.p, 'sp')),
-    gk: gk ? (.3 * A(gk.p, 'ga') + .35 * A(gk.p, 'gr') + .2 * A(gk.p, 'gc') + .15 * A(gk.p, 'gh')) * eff(side, gk) : 40,
-    air: avg(fw.length ? fw : mid, x => .5 * A(x.p, 'he') + .3 * A(x.p, 'ju') + .2 * A(x.p, 'pc')),
+    // PES's attributes and CM's together: reading the game (anticipation, decisions), flair, creativity, marking and
+    // the rest share each unit with the attributes they sit beside
+    att: avg(fw.length ? fw : mid, x => .25 * A(x.p, 'oa') + .2 * A(x.p, 'fi') + .14 * A(x.p, 'dr') + .1 * A(x.p, 'sp') + .1 * A(x.p, 'bc') + .08 * A(x.p, 'an') + .05 * A(x.p, 'fl') + .04 * A(x.p, 'de') + .04 * A(x.p, 'ay')),
+    cre: avg(mid, x => .3 * A(x.p, 'lp') + .14 * A(x.p, 'lf') + .16 * A(x.p, 'bc') + .14 * A(x.p, 'tp') + .14 * A(x.p, 'cv') + .07 * A(x.p, 'de') + .05 * A(x.p, 'fl')),
+    mid: avg(mid, x => .24 * A(x.p, 'lp') + .16 * A(x.p, 'bc') + .2 * A(x.p, 'st') + .18 * A(x.p, 'bw') + .1 * A(x.p, 'wr') + .07 * A(x.p, 'tw') + .05 * A(x.p, 'de')),
+    def: avg(df, x => .26 * A(x.p, 'da') + .22 * A(x.p, 'bw') + .12 * A(x.p, 'pc') + .1 * A(x.p, 'he') + .08 * A(x.p, 'sp') + .12 * A(x.p, 'mk') + .1 * A(x.p, 'an')),
+    gk: gk ? (.27 * A(gk.p, 'ga') + .33 * A(gk.p, 'gr') + .18 * A(gk.p, 'gc') + .14 * A(gk.p, 'gh') + .04 * A(gk.p, 'gl') + .04 * A(gk.p, 'de')) * eff(side, gk) : 40,
+    air: avg(fw.length ? fw : mid, x => .45 * A(x.p, 'he') + .25 * A(x.p, 'ju') + .15 * A(x.p, 'pc') + .15 * A(x.p, 'bv')),
   };
   u.att += men * 2.2; u.cre += men * .8; u.def -= men * 2;
   // passing: short needs good passers and a dry pitch; direct and long go round the midfield, and suffer in wind
@@ -2238,7 +2241,7 @@ function units(side, M){
   if (t.press) u.mid += 2;
   if (t.mbb){ u.def += 3; u.att -= 3; u.cre -= 1; }
   // in possession: width and tempo; out of possession: the defensive line (1 is the default for each)
-  const wide = by(['W', 'WM', 'FB']), wq = wide.length ? wide.reduce((s0, x) => s0 + A(x.p, 'lf') + A(x.p, 'sp'), 0) / wide.length / 2 : 65;
+  const wide = by(['W', 'WM', 'FB']), wq = wide.length ? wide.reduce((s0, x) => s0 + A(x.p, 'cr') + A(x.p, 'sp'), 0) / wide.length / 2 : 65;
   if (t.width === 2){ u.cre += .4 + (wq - 70) / 15; u.air += 1; u.mid -= .6; } else if (t.width === 0){ u.mid += 1; u.cre -= .4; u.def += .4; }
   if (t.tempo === 2){ u.att += 1; u.cre += .3; u.mid -= .8; } else if (t.tempo === 0){ u.mid += 1; u.att -= .8; }
   if (t.line === 2){ const oth = M && M.H ? (side === M.H ? M.A : M.H) : null, fw0 = oth ? oth.on.filter(x => ['ST', 'W'].includes(ROLE[x.pos])) : [], osp = fw0.length ? fw0.reduce((s0, x) => s0 + A(x.p, 'sp'), 0) / fw0.length : 70;   // a high line against quick forwards is a risk
@@ -2249,7 +2252,7 @@ function units(side, M){
   for (const x of side.on){ const run = piOf(t, x.id, 'runs', 1), tb = piOf(t, x.id, 'tb', 1), cl = piOf(t, x.id, 'close', t.press ? 2 : 1);
     u.att += (run - 1) * .35; u.def -= (run - 1) * .25 * (['CB', 'FB', 'DM'].includes(ROLE[x.pos]) ? 1.4 : .4);
     if (piOf(t, x.id, 'free', 0)) u.cre += (A(x.p, 'lp') + A(x.p, 'oa') - 140) / 25;
-    if (piOf(t, x.id, 'mark', 0)) u.def += (A(x.p, 'da') - 70) / 40;
+    if (piOf(t, x.id, 'mark', 0)) u.def += (A(x.p, 'mk') - 70) / 40;
     u.cre += (tb - 1) * .3; u.mid += (cl - 1) * .25; }
   if (wet) u.att -= wet * .6;
   const n = side.on.length; if (n < 11){ const k = (11 - n) * 3.2; u.att -= k; u.mid -= k; u.def -= k; }
@@ -2258,6 +2261,12 @@ function units(side, M){
   if (pp){ const k = pp.fit ? 1.5 : 1; if (pp.k === 'shape') u.def += k; if (pp.k === 'att'){ u.att += .7 * k; u.cre += .5 * k; } if (pp.k === 'sp'){ u.air += 2 * k; u.att += .4 * k; u.def += .4 * k; } }
   if (side.home){ u.att += 1.6; u.mid += 1.2; u.def += 1.0; }
   roleFx(side, u);   // the players' roles and duties
+  // the captain's leadership and the side's teamwork lift every unit a little; determination counts when behind late on
+  { const capP = P.get((t.set || {}).cap), cap = capP && side.on.some(x => x.id === capP.id) ? A(capP, 'ld') : 65, tw = side.on.reduce((s0, x) => s0 + A(x.p, 'tw'), 0) / Math.max(1, side.on.length);
+    let k = (cap - 70) / 900 + (tw - 70) / 700;
+    const oth = M && M.H ? (side === M.H ? M.A : M.H) : null;
+    if (oth && (M.min || 0) >= 60 && (side.goals || 0) < (oth.goals || 0)){ const dt = side.on.reduce((s0, x) => s0 + A(x.p, 'dt'), 0) / Math.max(1, side.on.length); k += (dt - 70) / 500; }
+    for (const key of ['att', 'cre', 'mid', 'def']) u[key] *= 1 + k; }
   return u;
 }
 const logit = x => 1 / (1 + Math.exp(-x));
@@ -2348,7 +2357,7 @@ function goal(M, S1, S2, x, how, assist){
 function shot(M, S1, S2, u1, u2, kind, forced){
   const x = forced && S1.on.includes(forced) ? forced : kind === 'head' ? who(S1, 'head', 'he') : kind === 'far' ? who(S1, 'shot', 'kp') : who(S1, 'shot', 'fi');
   const gk = S2.on.find(y => y.pos === 'GK');
-  const skill = kind === 'head' ? .55 * A(x.p, 'he') + .25 * A(x.p, 'ju') + .2 * A(x.p, 'oa') : kind === 'fk' ? .7 * A(x.p, 'pk') + .3 * A(x.p, 'cu') : kind === 'far' ? .5 * A(x.p, 'kp') + .3 * A(x.p, 'fi') + .2 * A(x.p, 'cu') : .5 * A(x.p, 'fi') + .25 * A(x.p, 'oa') + .15 * A(x.p, 'bc') + .1 * A(x.p, 'kp');
+  const skill = kind === 'head' ? .5 * A(x.p, 'he') + .2 * A(x.p, 'ju') + .15 * A(x.p, 'oa') + .15 * A(x.p, 'bv') : kind === 'fk' ? .7 * A(x.p, 'pk') + .3 * A(x.p, 'cu') : kind === 'far' ? .45 * A(x.p, 'ls') + .3 * A(x.p, 'kp') + .15 * A(x.p, 'cu') + .1 * A(x.p, 'fi') - 1.5 : .45 * A(x.p, 'fi') + .2 * A(x.p, 'oa') + .12 * A(x.p, 'bc') + .08 * A(x.p, 'kp') + .1 * A(x.p, 'de') + .05 * A(x.p, 'fl') - 3.2;   // the CM pair run a little higher than finishing: level with the old formula
   const keep = gk ? u2.gk : 35;
   const base = { open: .17, head: .12, fk: .07, far: .045, pen: .76, counter: .2, offside: .32 }[kind];
   const q = kind === 'pen' ? base * (0.8 + 0.2 * A(x.p, 'pk') / 75) * (1.08 - 0.08 * keep / 75)
@@ -2443,14 +2452,14 @@ function minute(M){
   att.pa += tries; att.pc += Math.round(tries * ok);
   // tiredness: stamina, pressing and closing down, the heat
   const heat = M.wk === 5 || M.wk === 4 ? 1.15 : 1;
-  for (const s of [H, Aw]) for (const y of s.on) y.e = Math.max(15, y.e - (y.pos === 'GK' ? .35 : 1) * (0.24 + (100 - y.st) / 100 * 0.44) * (1 + (s.t.press ? .25 : 0) + (piOf(s.t, y.id, 'close', 1) - 1) * .12) * heat);
+  for (const s of [H, Aw]) for (const y of s.on) y.e = Math.max(15, y.e - (y.pos === 'GK' ? .35 : 1) * (0.24 + (100 - y.st) / 100 * 0.44) * (.9 + A(y.p, 'wr') / 700) * (1 + (s.t.press ? .25 : 0) + (piOf(s.t, y.id, 'close', 1) - 1) * .12) * heat);
   let zone = 1;
   const r = Math.random();
   if (r < .5){
     zone = att === H ? 2 : 0;
     if (def.t.offside && Math.random() < .14){
       // the offside trap: it kills attacks against a line that reads it well, and lets a forward in when it fails
-      const line = def.on.filter(y => ['CB', 'FB'].includes(ROLE[y.pos])), read = line.length ? line.reduce((t, y) => t + A(y.p, 'da'), 0) / line.length : 60;
+      const line = def.on.filter(y => ['CB', 'FB'].includes(ROLE[y.pos])), read = line.length ? line.reduce((t, y) => t + (A(y.p, 'da') + A(y.p, 'an')) / 2, 0) / line.length : 60;
       const fw = who(att, 'shot', 'oa');
       if (Math.random() < .62 + (read - A(fw.p, 'oa')) / 60){ att.off++; if (M.live && Math.random() < .5) say(M, att, 'minor', T([`${nm(fw)} is caught offside. The trap works.`, `The line steps up and ${nm(fw)} is offside.`, `Flag up: ${nm(fw)} went too early.`, `${nm(fw)} is played offside by a well-drilled back line.`])); zone = 1; }
       else { say(M, att, '', T([`${nm(fw)} times his run and beats the offside trap!`, `${nm(fw)} stays onside and is through!`, `The trap fails and ${nm(fw)} is clean through!`, `${nm(fw)} beats the line, and it is one on one!`])); shot(M, att, def, u1, u2, 'offside', fw); }
@@ -2696,8 +2705,8 @@ const FOCUS = { General: null, Fitness: ['st', 'sp', 'ac', 'pc', 'ju', 'ba'], Ta
    of the work (None, Light, Medium, Intensive). The levels decide which attributes move and how fast; the physical
    load decides how fresh the players are on match days and how many knocks the sessions bring. Your coaches' quality
    (Staff) speeds it up. Growth by age as before: the young improve, after 30 the legs go first. */
-const TR_PARTS = { phys: ['Prep. Physics', ['sp', 'ac', 'st', 'pc', 'ju', 'ba']], tac: ['Tactics', ['oa', 'da', 'bw', 'ag']], kick: ['Kicking', ['fi', 'kp', 'cu', 'pk', 'lf']],
-  tech: ['Technique', ['bc', 'dr', 'tp', 'lp', 'he']], gk: ['Goalkeeping', GK_KEYS] };
+const TR_PARTS = { phys: ['Prep. Physics', ['sp', 'ac', 'st', 'pc', 'ju', 'ba', 'ay']], tac: ['Tactics', ['oa', 'da', 'bw', 'mk', 'an', 'de', 'tw', 'wr', 'ag']], kick: ['Kicking', ['fi', 'kp', 'ls', 'cu', 'pk', 'lf', 'cr']],
+  tech: ['Technique', ['bc', 'dr', 'tp', 'lp', 'he', 'cv', 'fl']], gk: ['Goalkeeping', GK_KEYS] };
 const TR_LEVELS = ['None', 'Light', 'Medium', 'Intensive'];
 function trainReg(){
   const f = S.train;
@@ -3978,17 +3987,14 @@ const shortDate = d => { const x = new Date(d + 'T12:00:00Z'); return `${x.getUT
 const cmName = n => { const p = String(n || '').trim().split(/\s+/); if (p.length < 2) return n; const s = surname(n), first = p[0]; return s === n ? n : `${s}, ${first[0]}`; };
 // positions the classic way: 'D/DM C', 'AM RLC', 'S C'
 const ZONE = { GK: ['GK', ''], CB: ['D', 'C'], LB: ['D', 'L'], RB: ['D', 'R'], DMF: ['DM', 'C'], CMF: ['M', 'C'], LMF: ['M', 'L'], RMF: ['M', 'R'], AMF: ['AM', 'C'], LWF: ['AM', 'L'], RWF: ['AM', 'R'], SS: ['F', 'C'], CF: ['S', 'C'] };
-// a player's positions the CM way (D C, DM/M C, AM RL...): his main position first, then the others he plays well, then
-// the ones he only covers; each of the last two from the goalkeeper to the striker
+// a player's positions, in PES's names: his main position first, then the ones he plays well, then those he only covers,
+// each of the last two from the goalkeeper to the striker
+const POS_SEQ = ['GK', 'CB', 'LB', 'RB', 'DMF', 'CMF', 'LMF', 'RMF', 'AMF', 'LWF', 'RWF', 'SS', 'CF'];
 function cmPos(list, p){
-  const fmt = L => { const z = {}; for (const q of L){ const [a, b] = ZONE[q] || []; if (!a) continue; (z[a] = z[a] || new Set()); if (b) z[a].add(b); }
-    const order = ['GK', 'D', 'DM', 'M', 'AM', 'F', 'S'], sides = s => ['R', 'L', 'C'].filter(x => s.has(x)).join(''), groups = [];
-    for (const k of order) if (z[k]){ const sd = sides(z[k]), last = groups[groups.length - 1]; if (last && last.sd === sd && k !== 'GK') last.z.push(k); else groups.push({ z: [k], sd }); }
-    return groups.map(g => g.z.join('/') + (g.sd ? ' ' + g.sd : '')).join(', '); };
-  const L = (list || []).filter(q => ZONE[q]); if (!L.length) return '';
-  const prim = p && p.prim && L.includes(p.prim) ? p.prim : L[0], sec = [], ter = [];
+  const L = (list || []).filter(q => POS_SEQ.includes(q)); if (!L.length) return '';
+  const prim = p && p.prim && L.includes(p.prim) ? p.prim : L[0], sec = [], ter = [], o = (a, b) => POS_SEQ.indexOf(a) - POS_SEQ.indexOf(b);
   for (const q of L) if (q !== prim) (p && p.pc && isWeak(p, q) ? ter : sec).push(q);
-  return [[prim], sec, ter].filter(x => x.length).map(fmt).join(', ');
+  return [prim, ...sec.sort(o), ...ter.sort(o)].join(', ');
 }
 const SPEEDS = [[1400, 'Very Slow'], [800, 'Slow'], [450, 'Medium'], [180, 'Fast'], [50, 'Very Fast']];
 const vcls = v => 'v' + Math.max(4, Math.min(9, Math.floor(v / 10)));
@@ -4346,6 +4352,17 @@ function frame(o){
   if (o.nav){ $('#bprev').addEventListener('click', () => go(o.nav.prev)); $('#bnext').addEventListener('click', () => go(o.nav.next)); }
 }
 const ofClub = (cid, more) => { const [k1, k2] = kitOf(cid); return Object.assign({ k1, k2, crest: cid }, more); };
+// a player whose attributes predate the CM ones (made in an older save): those filled in from his others, as the data does
+function fillMore(p){
+  const a = p && p.a; if (!a || a.an != null) return; const g = ROLE[p.prim] || 'CM', o = p.ovr || 65, v = k => a[k] || 60, gk = g === 'GK';
+  const att = ['ST', 'W', 'AM'].includes(g), back = ['CB', 'FB', 'DM'].includes(g), mid = ['AM', 'WM', 'CM', 'DM'].includes(g), wide = ['W', 'WM', 'FB'].includes(g), age = p.age || 26, ex = clamp((age - 24) * .7, -6, 6), ref = o;
+  const f = { ls: .45 * v('kp') + .35 * v('fi') + .2 * v('cu'), cr: .5 * v('lf') + .3 * v('cu') + .2 * v('dr') + (wide ? 4 : -4), mk: .6 * v('da') + .25 * v('bw') + .15 * v('pc'), ay: .4 * v('ba') + .3 * v('ac') + .3 * v('dr') - ((p.ht || 180) - 180) * .3,
+    an: (gk ? .6 * v('ga') + .4 * o : back ? .7 * v('da') + .3 * o : att ? .75 * v('oa') + .25 * o : .35 * v('da') + .35 * v('oa') + .3 * o) + ex, bv: gk ? .5 * v('gc') + .5 * o : .4 * v('ag') + .3 * v('pc') + .3 * v('he'),
+    cv: .4 * v('lp') + .3 * v('lf') + .3 * v('bc') + (att || mid ? 3 : -6), de: (gk ? .5 * ref + .5 * o : .35 * v('lp') + .35 * (back ? v('da') : v('oa')) + .3 * o) + ex, dt: ref - 2 + ex * .4,
+    fl: .4 * v('dr') + .3 * v('cu') + .3 * v('tp') + (att ? 4 : -3), ld: ref - 8 + (age - 24) * 1.1, tw: ref - 3 + (mid ? 3 : 0), wr: .5 * v('st') + .3 * v('ag') + .2 * o + (mid ? 3 : 0) };
+  const r = rng(`more-${p.id}`); for (const [k, x] of Object.entries(f)) a[k] = clamp(Math.round(x + (r() - .5) * 6), 35, 99);
+}
+
 function toastOK(t){ toast(t); }
 /* ---- the magnifier at the top of every screen: a small box, and as you type everything that answers to it: players,
    clubs, nations, managers, staff and board members, competitions. Each result opens its own screen ---- */
@@ -4644,7 +4661,7 @@ function clubSquad(cid, o){
   const formC = q => { const L5 = last5(q); return L5.length ? `<span class="sqf">${L5.map(v => `<i style="background:${rc(v)}" title="${v.toFixed(1)}"></i>`).join('')}</span><b style="color:${rc(form(q))}">${form(q).toFixed(1)}</b>` : '<span class="dim">-</span>'; };
   const nameTd = p => `<td class="sqn ${nameCls(p)}">${p.no ? `<span class="no">${p.no}</span>` : '<span class="no"></span>'}${flag(p.nat)}<b>${esc(cmName(p.n))}</b>${playerFlags(p)}</td>`;
   // the attributes in groups of three to six, so that the table fits the screen without scrolling sideways
-  const AGRP = [['att', 'Attacking', ['oa', 'fi', 'he', 'kp', 'cu', 'pk']], ['tec', 'Technique', ['bc', 'dr', 'tp', 'lp', 'lf']], ['phy', 'Physical', ['sp', 'ac', 'ba', 'ju', 'pc', 'st']], ['def', 'Defending', ['da', 'bw', 'ag']], ['gk', 'Goalkeeping', GK_KEYS]];
+  const AGRP = [['att', 'Attacking', ['oa', 'fi', 'ls', 'he', 'kp', 'cu', 'pk']], ['tec', 'Technique', ['bc', 'dr', 'tp', 'lp', 'lf', 'cr']], ['phy', 'Physical', ['sp', 'ac', 'ay', 'ba', 'ju', 'pc', 'st']], ['def', 'Defending', ['da', 'mk', 'bw', 'ag']], ['men', 'Mental', ['an', 'bv', 'cv', 'de', 'dt', 'fl', 'ld', 'tw', 'wr']], ['gk', 'Goalkeeping', GK_KEYS]];
   const ag = AGRP.find(g => g[0] === V.ag) || AGRP[0], AT = ag[2].filter(k => ATTR_NAME[k]);
   let head, row;
   if (view_ === 'gen'){ head = `${mine ? th('pick', 'XI') : ''}${th('name', 'Name')}${th('pos', 'Pos')}${th('age', 'Age', 'r h3')}${th('cond', 'Cond')}${th('mor', 'Morale', 'h2')}${th('form', 'Form', 'h3', 'Ratings in the last five games')}${th('apps', 'Apps', 'r h1')}${th('gls', 'Gls', 'r h2')}${th('ast', 'Ast', 'r h1')}${th('val', 'Value', 'r h2')}${th('con', 'Contract', 'r h1')}`;
@@ -5229,7 +5246,7 @@ const CAL_DEF = ['rec', 'train', 'train', 'tac', 'sp', 'train', 'rest'];
 function calWeek(){ const c = (S && S.train && S.train.cal) || CAL_DEF, o = { train: 0, tac: 0, sp: 0, rec: 0, rest: 0 }; for (const k of c) o[k]++; return o; }
 const calGrow = () => { const c = calWeek(); return clamp((c.train + .5 * c.tac + .3 * c.sp) / 3.8, .4, 1.35); };
 const calRec = () => { const c = calWeek(); return (c.rec * .6 + c.rest * .9 - 1.5) * .4; };
-const FOCI = { phys: ['Physical', ['sp', 'ac', 'st', 'pc']], tech: ['Technique', ['bc', 'dr', 'tp']], fin: ['Finishing', ['fi', 'oa', 'kp']], def: ['Defending', ['da', 'bw', 'pc']], pass: ['Passing', ['lp', 'lf', 'cu']], air: ['Aerial', ['he', 'ju']], set: ['Set pieces', ['pk', 'cu']], gk: ['Goalkeeping', GK_KEYS] };
+const FOCI = { phys: ['Physical', ['sp', 'ac', 'st', 'pc', 'ay']], tech: ['Technique', ['bc', 'dr', 'tp', 'fl']], fin: ['Finishing', ['fi', 'oa', 'kp', 'ls']], def: ['Defending', ['da', 'bw', 'pc', 'mk']], pass: ['Passing', ['lp', 'lf', 'cu', 'cr', 'cv']], air: ['Aerial', ['he', 'ju', 'bv']], read: ['Reading the game', ['an', 'de', 'tw', 'wr']], set: ['Set pieces', ['pk', 'cu']], gk: ['Goalkeeping', GK_KEYS] };
 const itrOf = id => (S.itr || {})[id] || {};
 function trWeekHTML(){
   const c = (S.train.cal || CAL_DEF), w = calWeek(), g = calGrow(), r = calRec();
@@ -5487,8 +5504,8 @@ const TT = t => String(t).replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/\bG
 const GROUPS = [['Attacking', ['oa', 'fi', 'kp']], ['Dribbling', ['bc', 'dr', 'tp', 'ba']], ['Defending', ['he', 'ju', 'da', 'bw', 'ag']], ['Passing', ['lp', 'lf', 'pk', 'cu']], ['Physicality', ['sp', 'ac', 'pc', 'st']], ['Goalkeeping', ['ga', 'gc', 'gl', 'gr', 'gh']]];
 const BARC = v => v >= 90 ? '#5CE39A' : v >= 80 ? '#A8E063' : v >= 70 ? '#F2D33D' : v >= 60 ? '#F2A65A' : '#E57A62';
 const HEX = p => p.prim === 'GK'
-  ? [['AWR', ['ga']], ['CAT', ['gc']], ['CLR', ['gl']], ['REF', ['gr']], ['REA', ['gh']], ['KIC', ['kp', 'lf']]]
-  : [['SPD', ['sp', 'ac']], ['SHO', ['fi', 'kp', 'oa']], ['PAS', ['lp', 'lf', 'cu']], ['DRI', ['bc', 'dr', 'tp', 'ba']], ['STR', ['pc', 'ju', 'st']], ['DEF', ['da', 'bw', 'ag']]];
+  ? [['COM', ['ga']], ['HAN', ['gc']], ['PUN', ['gl']], ['REF', ['gr']], ['REA', ['gh']], ['MEN', ['an', 'de', 'bv']]]
+  : [['PAC', ['sp', 'ac', 'ay']], ['SHO', ['fi', 'kp', 'ls', 'oa']], ['PAS', ['lp', 'lf', 'cr', 'cv']], ['DRI', ['bc', 'dr', 'tp', 'ba', 'fl']], ['PHY', ['pc', 'ju', 'st', 'wr']], ['DEF', ['da', 'mk', 'bw', 'an']]];
 function hexagon(p, kn){
   const R = 78, cx = 110, cy = 100, pt = (i, r) => [cx + r * Math.sin(i * Math.PI / 3), cy - r * Math.cos(i * Math.PI / 3)];
   const ring = f => Array.from({ length: 6 }, (_, i) => pt(i, R * f).join(',')).join(' '), H = HEX(p);
@@ -5945,7 +5962,7 @@ function startNewGame(){
 }
 
 /* ---- the squad's slots, as a strip of boxes above the list: the eleven places, then the substitutes ---- */
-const SLOT_CODE = { GK: 'GK', CB: 'DC', LB: 'DL', RB: 'DR', DMF: 'DM', CMF: 'MC', LMF: 'ML', RMF: 'MR', AMF: 'AMC', LWF: 'AML', RWF: 'AMR', SS: 'FC', CF: 'FC' };
+const SLOT_CODE = { GK: 'GK', CB: 'CB', LB: 'LB', RB: 'RB', DMF: 'DMF', CMF: 'CMF', LMF: 'LMF', RMF: 'RMF', AMF: 'AMF', LWF: 'LWF', RWF: 'RWF', SS: 'SS', CF: 'CF' };
 let TARGET = null;   // the place the next pick goes to, when one is chosen in the strip
 function slotStrip(){
   const t = S.tac[me()], slots = slotsOf(t);
