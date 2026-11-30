@@ -822,3 +822,6 @@ Staff: every club but Nice (its page had no staff) now has its real backroom sta
 
 ### Transfermarkt staff pages of Everton, Fulham, Ipswich, Coventry and Hull City, 30.11.2026
 With these five, all twenty Premier League clubs have their real backroom staff (14 to 23 names) and their board as they are today. New board roles read: members of the administrative board and board members (English and German labels) as board members. Coaches were right already.
+
+### Transfermarkt staff pages of all 20 Serie A clubs, 30.11.2026
+Every Serie A club now has its real backroom staff (9 to 19 names) and board as they are today. In Italy the presidente heads the club and Transfermarkt's "Chairman" is the man who runs it (amministratore delegato), so there the president is the board's president (Marotta, Scaroni, Percassi, Commisso, Saputo, De Laurentiis, Lotito) and the chairman counts as chief executive where the club has none (Carnevali, Calvelli, Fenucci). New roles read: secretary, secretary general, technical director (lower case), president and members of the administrative or supervisory board. Coaches were all right already.
