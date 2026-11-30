@@ -965,9 +965,19 @@ def unify(out, world, people, squads, lastseen, season, today):
         keep = {c['id'] for c in cl}
         out['world'] = {'clubs': cl, 'players': [x for x in wplayers if x['club'] in keep]}
         secs.append(out['world'])
-    def _keys(n):
+    def _keys(n, lookup=False):
+        n = n.replace('´', '').replace('’', '').replace("'", '')
+        for a_, b_ in (('ø', 'o'), ('Ø', 'O'), ('ð', 'd'), ('ł', 'l'), ('Ł', 'L'), ('ı', 'i'), ('æ', 'ae'), ('ß', 'ss'), ('đ', 'dj'), ('Đ', 'Dj')):
+            n = n.replace(a_, b_)   # letters with no accent to strip
         t = [w for w in _fold(n).replace('.', ' ').split() if w]
-        return {(t[0][0], w) for w in t[1:] if len(w) >= 3} | ({('', t[0])} if len(t) == 1 else set()) if t else set()
+        if not t:
+            return set()
+        k = {(t[0][0], w) for w in t[1:] if len(w) >= 3} | ({('', t[0])} if len(t) == 1 else set())
+        if len(t) >= 3:   # a surname written in two words or as one ('Rao-Lisoa', 'Raolisoa')
+            k.add((t[0][0], ''.join(t[1:])))
+        if lookup and len(t) == 2 and len(t[0]) >= 3:   # looking up a new man: his names the other way round too ('Wei Xiangxin', 'Xiangxin Wei')
+            k.add((t[1][0], t[0]))
+        return k
     # clubs from Transfermarkt pages with ids of our own (Serbia's, a few English and French): their API team (found by
     # name for the crest, cm.json 'crest') stands for them, and each of their men is matched by name to the API's player
     # on that team's squad, whose seasons and Draft rating he then gets
@@ -1009,9 +1019,18 @@ def unify(out, world, people, squads, lastseen, season, today):
     # the same man under another spelling ('V. Castellanos', 'Valentín Castellanos'; 'Edson Álvarez Velázquez'): a first
     # initial and a surname-like word in common at the club
     names = {}
+    # a man out on loan is known at the club he is on loan at too (Liverpool's N'Guessan on Brest's list)
+    cl_by = {}
+    for S_ in allsec:
+        for c in S_.get('clubs') or []:
+            for nm in (c.get('name'), c.get('full')):
+                if nm: cl_by.setdefault(_fold(nm), c['id'])
     for S_ in allsec:
         for x in S_.get('players') or []:
             for k in _keys(x['n']): names.setdefault((k, x['club']), x)
+            lid = cl_by.get(_fold(x.get('lo') or '')) if x.get('lo') else None
+            if lid:
+                for k in _keys(x['n']): names.setdefault((k, lid), x)
     def _fix(n):
         if n and any(ch in n for ch in 'ÃÄÅÐÑ'):
             try: return n.encode('latin-1').decode('utf-8')
@@ -1032,7 +1051,7 @@ def unify(out, world, people, squads, lastseen, season, today):
                 x['club'] = tid; x.pop('ac', None); x.pop('lo', None); x['jn'] = v['f']; moved += 1
                 continue
             e = people.get(str(pid)) or {}
-            if not e.get('n') or any((k, tid) in names for k in _keys(_fix(e['n']))): continue
+            if not e.get('n') or any((k, tid) in names for k in _keys(_fix(e['n']), lookup=True)): continue
             S1 = club_sec[tid]; w = wp.get(pid)
             s = _stats(e, season, tid); p = _per90(s) if s else None
             ls = (lastseen or {}).get(pid) or (lastseen or {}).get(str(pid)); gcx = (ls[2] if ls and len(ls) > 2 else None) or {}
