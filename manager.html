@@ -4225,7 +4225,9 @@ function autoSort(){
 }
 // the left menu: every screen and every tab, opening in a cascade (CM's menus without hunting for tabs on the page)
 let MITEMS = {}, MOB_OPEN = false, MRECENT = [];
-const MDEF = { news: { f: 'all' }, club: { tab: 'ov', team: 'first' }, comp: { tab: 'ov' }, find: { tab: 'search' }, managers: { tab: 'rep' }, manager: { tab: 'hist' }, nation: { tab: 'ov' } };
+const MDEF = { eu: { tab: 'table' }, transfers: { tab: 't' }, news: { f: 'all' }, club: { tab: 'ov', team: 'first' }, comp: { tab: 'ov' }, find: { tab: 'search' }, managers: { tab: 'rep' }, manager: { tab: 'hist' }, nation: { tab: 'ov' } };
+// the summer's qualifying still running: the European cups open on it
+const euqOnNow = () => !!(S && S.euq && S.euq.s === S.season && S.euq.ties && S.euq.ties.length && !S.euq.fin);
 const vEq = v => v && Object.keys(v).every(k => (V[k] != null ? V[k] : k === 'cid' && V.s === 'club' ? me() : (MDEF[V.s] || {})[k]) === v[k]);
 /* clubs of countries whose leagues are not in the game: Europe's (the European cups) and the rest of the world's (the
    Club World Cup); a country listed above, by code or by name, keeps its own */
@@ -4242,12 +4244,14 @@ function menuTree(o, unread){
   // your club in groups, as a week's work goes: the squad, the tactics and training, the games, the market, the club itself
   const ck = (cid, t, n) => ({ id: `c${cid}.${t}`, label: n, v: t === 'frd' ? { s: 'friendlies' } : t === 'tr' ? { s: 'transfers', tab: 't' } : t === 'fa' ? { s: 'transfers', tab: 'fa' } : t === 'squad' ? { ...cv(cid, 'squad'), team: 'first' } : t === 'res' ? { ...cv(cid, 'squad'), team: 'res' } : /^f:/.test(t) ? { s: 'find', tab: t.slice(2) } : t === 'resp' ? { s: 'resp' } : cv(cid, t) });
   const grp = (cid, g, n, L) => { const kids = L.map(([t, l]) => ck(cid, t, l)); return { id: `c${cid}.g.${g}`, label: n, v: kids[0].v, kids }; };
-  const myKids = cid => [ck(cid, 'ov', 'Overview'),
-    grp(cid, 'sq', 'Squad', [['squad', 'First Team'], ['res', 'Reserves'], ['plan', 'Squad Planner'], ['dress', 'Dressing Room'], ['dev', 'Development Centre'], ['med', 'Medical Centre']]),
+  // each group opens on the page you go to most: the first team, the tactics, the next match, the club's front page
+  const myKids = cid => [
+    grp(cid, 'sq', 'Squad', [['squad', 'First Team'], ['res', 'Reserves'], ['dev', 'Development Centre'], ['plan', 'Squad Planner'], ['dress', 'Dressing Room'], ['med', 'Medical Centre']]),
     grp(cid, 'tac', 'Tactics &amp; Training', [['tactics', 'Tactics'], ['training', 'Training'], ['trep', 'Team Report'], ['data', 'Data Hub']]),
-    grp(cid, 'm', 'Matches', [['next', 'Next Match'], ['last', 'Last Match'], ['fix', 'Fixtures'], ['frd', 'Friendlies']]),
-    grp(cid, 'tr', 'Transfers', [['tr', 'Transfers'], ['fa', 'Free Agents'], ['f:short', 'Short List'], ['f:scout', 'Scouting'], ['f:sc1', esc(scName(0))], ['f:sc2', esc(scName(1))]]),
-    grp(cid, 'cl', 'My Club', [['staff', 'Staff'], ['resp', 'Responsibilities'], ['f:staff', 'Hire &amp; Release Staff'], ['info', 'Finances &amp; Info'], ['board', 'Board'], ['hist', 'History']])];
+    grp(cid, 'm', 'Our Matches', [['next', 'Next Match'], ['last', 'Last Match'], ['fix', 'Fixtures'], ['frd', 'Friendlies']]),
+    ck(cid, 'f:short', 'Short List'), grp(cid, 'sc', 'Scouting', [['f:scout', 'Assignments'], ['f:sc1', esc(scName(0))], ['f:sc2', esc(scName(1))]]),
+    ck(cid, 'fa', 'Free Agents'), ck(cid, 'tr', 'Transfers'),
+    grp(cid, 'cl', 'My Club', [['ov', 'Overview'], ['info', 'Finances &amp; Info'], ['board', 'Board'], ['staff', 'Staff'], ['f:staff', 'Hire &amp; Release Staff'], ['resp', 'Responsibilities'], ['hist', 'History']])];
   const clubKids = cid => cid === mine ? myKids(cid) : ([['ov', 'Overview'], ['squad', 'Squad'], ['res', 'Reserves'], ['next', 'Next Match'], ['last', 'Last Match'], ['fix', 'Fixtures'], ['trep', 'Team Report'], ['staff', 'Staff'], ['hist', 'History'], ['info', 'General Info']])
     .map(([t, n]) => ck(cid, t, n));
   const otherKids = cid => [['ov', 'Overview'], ['squad', 'Squad'], ['hist', 'History'], ['info', 'General Info']].map(([t, n]) => ({ id: `c${cid}.${t}`, label: n, v: t === 'squad' ? { ...cv(cid, t), team: 'first' } : cv(cid, t) }));
@@ -4258,12 +4262,12 @@ function menuTree(o, unread){
       { id: 'home', label: 'Home', v: { s: 'home' } },
       { id: 'news', label: 'News', v: { s: 'news', f: 'all' }, kids: [['all', 'All'], ['staff', 'Staff Reports'], ['club', 'Club &amp; Board'], ['comp', 'Competitions'], ['inj', 'Injuries &amp; Bans'], ['social', 'Social']].map(([f, n]) => ({ id: 'n.' + f, label: n, v: { s: 'news', f } })) },
       { id: 'career', label: 'Career', v: { s: 'manager', tab: 'hist' }, kids: [
-        { id: 'k.hist', label: 'History', v: { s: 'manager', tab: 'hist' } }, { id: 'k.goals', label: 'Career Goals', v: { s: 'manager', tab: 'goals' } }, { id: 'k.con', label: 'Contract', v: { s: 'manager', tab: 'con' } }, { id: 'k.lic', label: 'Coaching Badges', v: { s: 'manager', tab: 'lic' } }, { id: 'k.rel', label: 'Relationships', v: { s: 'manager', tab: 'rel' } }, { id: 'k.wealth', label: 'Wealth', v: { s: 'manager', tab: 'wealth' } },
-        { id: 'k.jobs', label: 'Jobs', v: { s: 'managers', tab: 'jobs' } }, { id: 'k.rep', label: 'Manager Rankings', v: { s: 'managers', tab: 'rep' } }, { id: 'k.aw', label: 'Coach Awards', v: { s: 'managers', tab: 'aw' } },
-        { id: 'k.rev', label: 'Season Review', v: { s: 'review' } }, { id: 'k.hall', label: 'Hall of Fame', act: () => { SETUP_OPEN = true; SETUP = 'hall'; view(); } }] }] },
+        { id: 'k.hist', label: 'History', v: { s: 'manager', tab: 'hist' } }, { id: 'k.con', label: 'Contract', v: { s: 'manager', tab: 'con' } }, { id: 'k.goals', label: 'Career Goals', v: { s: 'manager', tab: 'goals' } }, { id: 'k.lic', label: 'Coaching Badges', v: { s: 'manager', tab: 'lic' } }, { id: 'k.rel', label: 'Relationships', v: { s: 'manager', tab: 'rel' } }, { id: 'k.wealth', label: 'Wealth', v: { s: 'manager', tab: 'wealth' } },
+        { id: 'k.rev', label: 'Season Review', v: { s: 'review' } }, { id: 'k.rep', label: 'Manager Rankings', v: { s: 'managers', tab: 'rep' } }, { id: 'k.aw', label: 'Coach Awards', v: { s: 'managers', tab: 'aw' } },
+        { id: 'k.jobs', label: 'Jobs', v: { s: 'managers', tab: 'jobs' } }, { id: 'k.hall', label: 'Hall of Fame', act: () => { SETUP_OPEN = true; SETUP = 'hall'; view(); } }] }] },
     ...(mine ? [{ id: 'my', cls: 'myclub', label: esc(club(mine).name), v: cv(mine, 'ov'), kids: clubKids(mine) }] : []),
-    { id: 'comp', label: 'Competitions', v: { s: 'comp', tab: 'ov' }, kids: [['ov', 'Overview'], ['table', 'Table'], ['fixtures', 'Fixtures'], ['results', 'Results'], ['pstats', 'Player Stats'], ['tstats', 'Team Stats'], ['cup', cupLabel], ...(S.lc ? [['lc', LC]] : []), ['awards', 'Awards'], ['refs', 'Referees']].map(([t, n]) => ({ id: 'cp.' + t, label: n, v: { s: 'comp', tab: t } })).concat([{ id: 'cp.rec', label: 'Records', v: { s: 'records' } }]).concat(awayKs().map(k => ({ id: 'aw.' + k, label: esc(D.lgs[k].league), v: { s: 'awl', k, tab: 'table' }, kids: [['table', 'Table'], ['fixtures', 'Fixtures'], ['results', 'Results']].map(([t, n]) => ({ id: `aw.${k}.${t}`, label: n, v: { s: 'awl', k, tab: t } })) }))) },
-    ...(euOn() ? [{ id: 'eu', label: 'Europe', v: { s: 'eu', k: euMine() }, kids: [...EU_KEYS.filter(k => S.eu.c[k]).map(k => ({ id: 'eu.' + k, label: EU_NAME[k], v: { s: 'eu', k }, kids: [['table', 'League Phase'], ['days', 'Matches'], ['ko', 'Knockout'], ...(S.euq && S.euq.s === S.season && S.euq.ties.length ? [['q', 'Qualifying']] : [])].map(([t, n]) => ({ id: `eu.${k}.${t}`, label: n, v: { s: 'eu', k, tab: t } })) })), ...(S.usc ? [{ id: 'eu.usc', label: USC, v: { s: 'eu', k: 'usc' } }] : [])] }] : []),
+    { id: 'comp', label: 'Competitions', v: { s: 'comp', tab: 'table' }, kids: [['table', 'Table'], ['fixtures', 'Fixtures'], ['results', 'Results'], ['ov', 'Overview'], ['pstats', 'Player Stats'], ['tstats', 'Team Stats'], ['cup', cupLabel], ...(S.lc ? [['lc', LC]] : []), ['awards', 'Awards'], ['refs', 'Referees']].map(([t, n]) => ({ id: 'cp.' + t, label: n, v: { s: 'comp', tab: t } })).concat([{ id: 'cp.rec', label: 'Records', v: { s: 'records' } }]).concat(awayKs().map(k => ({ id: 'aw.' + k, label: esc(D.lgs[k].league), v: { s: 'awl', k, tab: 'table' }, kids: [['table', 'Table'], ['fixtures', 'Fixtures'], ['results', 'Results']].map(([t, n]) => ({ id: `aw.${k}.${t}`, label: n, v: { s: 'awl', k, tab: t } })) }))) },
+    ...(euOn() ? [{ id: 'eu', label: 'Europe', v: { s: 'eu', k: euMine(), ...(euqOnNow() ? { tab: 'q' } : {}) }, kids: [...EU_KEYS.filter(k => S.eu.c[k]).map(k => ({ id: 'eu.' + k, label: EU_NAME[k], v: { s: 'eu', k, ...(euqOnNow() ? { tab: 'q' } : {}) }, kids: [...(S.euq && S.euq.s === S.season && S.euq.ties.length && !S.euq.fin ? [['q', 'Qualifying']] : []), ['table', 'League Phase'], ['days', 'Matches'], ['ko', 'Knockout'], ...(S.euq && S.euq.s === S.season && S.euq.ties.length && S.euq.fin ? [['q', 'Qualifying']] : [])].map(([t, n]) => ({ id: `eu.${k}.${t}`, label: n, v: { s: 'eu', k, tab: t } })) })), ...(S.usc ? [{ id: 'eu.usc', label: USC, v: { s: 'eu', k: 'usc' } }] : [])] }] : []),
     // the cups between the continents, apart from Europe's
     ...(S.fic || S.cwc ? [{ id: 'wd', label: 'Intercontinental', v: { s: 'eu', k: S.fic ? 'fic' : 'cwc' }, kids: [...(S.fic ? [{ id: 'eu.fic', label: FIC, v: { s: 'eu', k: 'fic' } }] : []), ...(S.cwc ? [{ id: 'eu.cwc', label: CWC, v: { s: 'eu', k: 'cwc' } }] : [])] }] : []),
     ...(S.nl ? [{ id: 'nt', label: 'Internationals', v: { s: 'nt' }, kids: [{ id: 'nt.job', label: S.ntJob ? `${S.ntJob.n} (your team)` : 'National team jobs', v: S.ntJob ? { s: 'nation', n: S.ntJob.n } : { s: 'ntjob' }, kids: S.ntJob ? [['ov', 'Overview'], ['squad', 'Squad'], ['next', 'Next Match'], ['fix', 'Fixtures'], ['hist', 'History'], ['info', 'Job'], ['players', 'Players in the Game']].map(([t, l]) => ({ id: 'nt.job.' + t, label: l, v: { s: 'nation', n: S.ntJob.n, tab: t } })) : [] }, { id: 'nt.nl', label: 'Nations League', v: { s: 'nt', tab: S.nl2 ? 'n2A' : 'A' }, kids: (S.nl2 ? [['n2A', `${nlName(S.nl2.s)}: League A`], ['n2B', `${nlName(S.nl2.s)}: League B`], ['n2C', `${nlName(S.nl2.s)}: League C`], ...(S.nl2.ko.length ? [['n2ko', `${nlName(S.nl2.s)}: Knockouts`]] : []), ['nl26', '2026/27']] : [['A', 'League A'], ['B', 'League B'], ['C', 'League C'], ['D', 'League D'], ...(S.nl.ko.length ? [['ko', 'Knockouts']] : [])]).map(([k, n]) => ({ id: 'nt.' + k, label: n, v: { s: 'nt', tab: k } })) }, ...(S.eq ? [{ id: 'nt.eq', label: 'EURO qualifying', v: { s: 'nt', tab: 'eq' } }] : []), ...(S.e28 ? [{ id: 'nt.e28', label: `EURO ${S.e28.E || 2028}`, v: { s: 'nt', tab: 'e28' } }] : []), ...(S.wq ? [{ id: 'nt.wq', label: `WC ${wqW()} qualifying`, v: { s: 'nt', tab: 'wq' } }] : []), ...(S.wc ? [{ id: 'nt.wc', label: `World Cup ${S.wc.W || 2030}`, v: { s: 'nt', tab: 'wc' } }] : []), { id: 'nt.fr', label: 'Friendlies', v: { s: 'nt', tab: 'fr' } }, { id: 'nt.hon', label: 'Honours', v: { s: 'nt', tab: 'hon' } }] }] : []),
@@ -4276,7 +4280,8 @@ function menuTree(o, unread){
       ...lgKs().map((k, i) => ({ id: 'clk.' + k, ...(i ? {} : { cls: 'msep' }), label: esc(D.lgs[k].country), v: k === HOME ? { s: 'clubs' } : { s: 'clubs', lg: k } })),
       ...(restClubs().eu.length ? [{ id: 'cleu', label: 'Rest of Europe', v: { s: 'clubs', lg: 'eu' } }] : []),
       ...(restClubs().w.length ? [{ id: 'clw', label: 'Rest of the World', v: { s: 'clubs', lg: 'w' } }] : [])])] },
-    { id: 'find', label: 'Search', v: { s: 'find', tab: 'search' }, kids: FIND_TABS.map(([t, n]) => ({ id: 'f.' + t, label: n, v: { s: 'find', tab: t } })) },
+    { id: 'fpl', label: 'Player Search', v: { s: 'find', tab: 'search' } },
+    { id: 'find', label: 'Other Searches', v: { s: 'find', tab: 'people' }, kids: FIND_TABS.filter(([t]) => t !== 'search').map(([t, n]) => ({ id: 'f.' + t, label: n, v: { s: 'find', tab: t } })) },
     { id: 'opt', label: 'Options', v: { s: 'options' } }];
   // the deepest item that is this screen; a screen the tree does not hold (a player, a comparison) gets its own entry
   let hit = null;
@@ -4298,8 +4303,10 @@ const inkKit = k => { const L = c => { try { const [r, g, b] = hexRGB(c); return
 function secNavHTML(o, unread){
   const { T, path, hit } = menuTree(o, unread); MITEMS = {};
   const byId = id => T.find(x => x.id === id), my = byId('my'), myK = id => my && (my.kids || []).find(x => x.id === `c${me()}.${id}`);
-  const SECS = [['Today', [...((byId('mgr') || {}).kids || [])]], ['Team', my ? [myK('g.sq'), myK('ov'), myK('g.tac')] : [byId('nt')]], ['Matches', [myK('g.m'), byId('comp'), byId('eu'), byId('wd'), ...(my ? [byId('nt')] : [])]],
-    ['Market', [myK('g.tr'), byId('find')]], ['Club', [myK('g.cl'), byId('clubs')]]].map(([n, L]) => [n, L.filter(Boolean)]);
+  // the sections and what each opens on (its first item): Today the front page, Team the first team, Matches your next
+  // match, Market the player search, Club your club's front page
+  const SECS = [['Today', [...((byId('mgr') || {}).kids || [])]], ['Team', my ? [myK('g.sq'), myK('g.tac')] : [byId('nt')]], ['Matches', [myK('g.m'), byId('comp'), byId('eu'), byId('wd'), ...(my ? [byId('nt')] : [])]],
+    ['Market', [byId('fpl'), myK('f:short'), myK('g.sc'), myK('fa'), myK('tr'), byId('find')]], ['Club', [myK('g.cl'), byId('clubs')]]].map(([n, L]) => [n, L.filter(Boolean)]);
   const reg = it => { MITEMS[it.id] = it; (it.kids || []).forEach(reg); }; T.forEach(reg);
   const inSec = L => L.some(it => path.has(it.id)), cur = SECS.findIndex(([, L]) => inSec(L));
   const leaf = it => it.v || it.act ? it : leaf((it.kids || [])[0] || it);
@@ -7913,7 +7920,7 @@ function scrScout(tab){
 // Search: players, staff, clubs, nations and competitions; then your short list, your scouts and the staff you hire
 // every club the game knows: the leagues and their second tiers, the European cups' and the Club World Cup's clubs
 const everyClub = () => [...C.values()].filter(c => c && c.id > 0 && c.name);
-const FIND_TABS = [['search', 'Players'], ['people', 'Staff'], ['fclubs', 'Clubs'], ['nations', 'Nations'], ['comps', 'Competitions']];
+const FIND_TABS = [['search', 'Players'], ['people', 'Staff &amp; Managers'], ['fclubs', 'Clubs'], ['nations', 'Nations'], ['comps', 'Competitions']];
 // the tabs above a Search screen: searching, scouting (your short list and your two scouts) or your own staff
 const findTitle = t => ['short', 'scout', 'sc1', 'sc2'].includes(t) ? (t === 'short' ? 'Short List' : 'Scouting') : t === 'staff' ? 'Your Staff' : 'Search';
 const findTabs = t => ['short', 'scout', 'sc1', 'sc2'].includes(t) ? [['short', 'Short List'], ['scout', 'Scouting'], ['sc1', esc(scName(0))], ['sc2', esc(scName(1))]] : t === 'staff' ? [['staff', 'Your Staff'], ['people', 'Find Staff']] : FIND_TABS;
@@ -8871,11 +8878,11 @@ function delegTick(){
   const wk = S.date.slice(0, 10); if (by('tprog') && (!S.tpW || daysBetween(S.tpW, S.date) >= 7)){ S.tpW = wk; const n7 = fixtureRows(me()).filter(x => x.date >= S.date && daysBetween(S.date, x.date) <= 7).length, n10 = fixtureRows(me()).filter(x => x.date >= S.date && daysBetween(S.date, x.date) <= 10).length;
     const young = squadOf(me()).filter(p => !onLoan(p)).reduce((s, p, i, a) => s + p.age / a.length, 0) < 24, id = n7 >= 2 ? 'sharp' : n10 === 0 ? 'fitness' : young ? 'dev' : 'balanced', x = TR_PRESETS.find(y => y[0] === id); if (x) S.train.reg = JSON.parse(JSON.stringify(x[3])); }
   // individual training, scouting assignments, youth contracts and the backroom: once a month or when it comes up
+  // individual training: every man up to 30 works on his weakest part, looked at again every three months
   if (by('itr') && S.itrM !== S.date.slice(0, 7)){ S.itrM = S.date.slice(0, 7); S.itr = S.itr || {};
-    for (const p of squadOf(me()).filter(p => p.age <= 24 && !onLoan(p) && !itrOf(p.id).f)){ const g = GROUP[p.prim], keys = g === 'GK' ? ['gk'] : g === 'DEF' ? ['def', 'air', 'phys'] : g === 'MID' ? ['pass', 'tech', 'phys'] : ['fin', 'tech', 'phys'];
+    for (const p of squadOf(me()).filter(p => p.age <= 30 && !onLoan(p) && (!itrOf(p.id).f || (itrOf(p.id).auto && daysBetween(itrOf(p.id).auto, S.date) >= 90)))){ (S.itr[p.id] = S.itr[p.id] || {}).auto = S.date; const g = GROUP[p.prim], keys = g === 'GK' ? ['gk'] : g === 'DEF' ? ['def', 'air', 'phys'] : g === 'MID' ? ['pass', 'tech', 'phys'] : ['fin', 'tech', 'phys'];
       const f = keys.map(k => [k, FOCI[k][1].reduce((s, a) => s + A(p, a), 0) / FOCI[k][1].length]).sort((a, b) => a[1] - b[1])[0][0]; (S.itr[p.id] = S.itr[p.id] || {}).f = f; } }
-  if (by('scas')){ S.scouts = S.scouts || [null, null]; const reg = REGIONS[Math.floor(daysBetween(`${S.season}-07-01`, S.date) / 30) % REGIONS.length];
-    for (const k of [0, 1]){ const sc = S.scouts[k]; if (sc && (sc.c || sc.reg || sc.next)) continue; const R = k === 0 ? REGIONS[(REGIONS.indexOf(reg) + 3) % REGIONS.length] : reg; S.scouts[k] = { reg: R[0], foc: k === 0 ? 'now' : 'young', from: S.date }; } }
+  if (by('scas')) scoutsOwnWay(by('scas'));
   if (S.yc && !S.yc.auto && by('yc')){ const h = by('yc'), sp = 3 + (20 - (h.ju || 10)) * .5, r = rng(`ycd-${S.seed}-${S.season}`), L = S.yc.ids.map(id => P.get(id)).filter(p => p && p.club === me() && !S.yc.ok.includes(p.id)).map(p => [p, youthProj(p) + (r() * 2 - 1) * sp]).sort((a, b) => b[1] - a[1]);
     const n = Math.max(0, (h.ju >= 15 ? 3 : 2) - S.yc.ok.length), got = L.slice(0, n).map(x => x[0]); for (const p of got) S.yc.ok.push(p.id); S.yc.auto = 1;
     if (got.length) news('club', 'Youth contracts offered', `${esc(h.n)} has offered youth contracts to ${got.map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`).join(', ')}.`); }
@@ -9140,6 +9147,37 @@ function ownerTakeover(force){
 function ownerMonth(){ ownerEnsure(); if (S.mode === 'owner') return; const p = .006 + ((S.debtM || 0) >= 3 ? .04 : 0); if (rng(`tk-${S.date}-${me()}`)() < p) ownerTakeover(false); }
 const wWord = w => ['', 'Hardly any money', 'Some money', 'Comfortable', 'Rich', 'Very rich'][w];
 const pWord = w => ['', 'Very impatient', 'Impatient', 'Patient enough', 'Patient', 'Very patient'][w];
+/* ---- your scouts' own choices (Responsibilities: scouting assignments). A free scout is never left idle. The first looks
+   after the first team: a coming opponent nobody has watched (a game two to four weeks off), else the country with
+   the most men he does not know who would improve your weakest line and are within your means. The second looks for
+   young talent: the country with the best youngsters he does not know, not one he covered in the last six months
+   (a continent, if no country has enough). Each choice is in the news ---- */
+function scoutsOwnWay(who){
+  S.scouts = S.scouts || [null, null]; const q0 = club(me()).q, seenC = new Set(S.seen || []), budget = Math.max(2e6, S.fin.budget);
+  const unk = p => p && p.club && p.club !== me() && C.has(p.club) && !onLoan(p) && !known(p);
+  const all = [...P.values()].filter(unk), ctryP = p => clubCountry(club(p.club));
+  const recent = (S.scHist || []).filter(x => daysBetween(x.d, S.date) < 180).map(x => x.key);
+  const send = (k, sc, why) => { S.scouts[k] = { ...sc, from: S.date }; (S.scHist = S.scHist || []).push({ d: S.date, key: sc.reg || ('c' + sc.c) }); S.scHist = S.scHist.slice(-24);
+    news('scout', `${scName(k)}: a new assignment`, `${why}${who && who.role !== 'scout' ? ` (${esc(who.n)}'s choice)` : ''}.`); };
+  for (const k of [0, 1]){ const sc = S.scouts[k]; if (sc && (sc.c || sc.reg || sc.next || sc.pl)) continue;
+    if (k === 0){
+      // a coming opponent nobody has watched
+      const fx = fixtureRows(me()).filter(x => x.date >= day(S.date, 14) && x.date <= day(S.date, 30)).map(x => x.m && (x.m.h === me() ? x.m.a : x.m.h)).find(id => id && C.has(id) && !seenC.has(id) && !(S.scouts || []).some(y => y && y.c === id));
+      if (fx && S.mask){ send(0, { c: fx }, `${scName(0)} goes to watch ${esc(club(fx).name)}, whom we meet soon: their players will be known to you in full`); continue; }
+      // the weakest line, then the country with the most men for it
+      const XI = squadOf(me()).filter(p => !onLoan(p)).sort((a, b) => ovrNow(b) - ovrNow(a)).slice(0, 14), G = ['DEF', 'MID', 'FWD'].map(g => [g, XI.filter(p => GROUP[p.prim] === g)]).filter(x => x[1].length).map(([g, L]) => [g, L.reduce((t, p) => t + ovrNow(p), 0) / L.length]).sort((a, b) => a[1] - b[1])[0];
+      const by = {}; for (const p of all) if (G && GROUP[p.prim] === G[0] && p.age >= 21 && p.age <= 30 && ovrNow(p) >= G[1] + 1 && askingPrice(p) <= budget){ const c = ctryP(p); if (c) by[c] = (by[c] || 0) + 1; }
+      const best = Object.entries(by).filter(([c]) => !recent.includes('N:' + c)).sort((a, b) => b[1] - a[1])[0];
+      if (best){ send(0, { reg: 'N:' + best[0], foc: 'now' }, `${scName(0)} goes to ${esc(best[0])} for men ready for your side: your ${({ DEF: 'defence', MID: 'midfield', FWD: 'attack' })[G[0]]} is the weakest line, and ${best[0]} has ${best[1]} who would improve it`); continue; }
+      send(0, { reg: 'W', foc: 'now' }, `${scName(0)} goes round the world for men ready for your side`); continue; }
+    // young talent: the country with the best youngsters he does not know
+    const sc0 = p => ovrNow(p) + (21 - p.age) * 1.6, by = {};
+    for (const p of all) if (p.age <= 21){ const c = ctryP(p); if (c) (by[c] = by[c] || []).push(sc0(p)); }
+    const val = L => L.sort((a, b) => b - a).slice(0, 5).reduce((t, v) => t + v, 0) / 5, cand = Object.entries(by).filter(([c, L]) => L.length >= 5 && !recent.includes('N:' + c)).map(([c, L]) => [c, val(L)]).sort((a, b) => b[1] - a[1]);
+    if (cand.length){ send(1, { reg: 'N:' + cand[0][0], foc: 'young' }, `${scName(1)} goes to ${esc(cand[0][0])} for young talent: the best youngsters we do not know yet are there`); continue; }
+    const cont = CONT.find(([c]) => !recent.includes('C:' + c)) || CONT[0];
+    send(1, { reg: 'C:' + cont[0], foc: 'young' }, `${scName(1)} goes round ${cont[1]} for young talent`); }
+}
 // the owner-manager puts his own money into the club: the bank and the transfer budget
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-oinj]'); if (!b || b.disabled || !S || S.mode !== 'owner') return;
   const a = +b.dataset.oinj; if ((S.mcash || 0) < a) return; S.mcash -= a; S.fin.bal += a; S.fin.budget += a;
