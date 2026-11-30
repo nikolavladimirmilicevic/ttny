@@ -754,6 +754,7 @@ span.flag{display:inline-flex;align-items:center;vertical-align:middle;line-heig
 @keyframes hflip{0%{background:var(--panel)}25%{background:#151515;color:#F3EFE6;transform:scale(1.06)}100%{background:var(--panel);transform:scale(1)}}
 @keyframes hpill{0%{transform:scale(2.4) rotate(-12deg);opacity:0}60%{transform:scale(.9)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.tcard,.dday.today.hflip,.dday.today.hflip .ampm{animation:none}}
+.tag.back{background:transparent;color:var(--win);border:1px solid var(--win);font-weight:700}
 </style>
 </head><body>
 <div id="app"><p class="loading">Loading…</p></div>
@@ -1069,6 +1070,14 @@ const capOf = id => { const c = S.cap = S.cap || {}; return c[id] || (c[id] = [0
 // the totals are never shown (the data has no career caps, so they would start from nothing): only games and goals under you, as national coach
 const capMe = id => { const J = S.ntJob, k = J ? J.n + '|' + J.from : '-', c = (S.capMe = S.capMe || {})[k] = (S.capMe || {})[k] || {}; return c[id] || (c[id] = [0, 0]); };
 const capMeR = id => { const J = S.ntJob, c = J && S.capMe && S.capMe[J.n + '|' + J.from]; return (c && c[id]) || [0, 0]; };
+// once: men who came to your club under the old rule (the lowest free number, a winger in 2 or 5) get a number from the draft game's rule
+function numFix(){
+  if (S.numV || !me()) return; S.numV = 1;
+  const sq = squadOf(me());
+  for (const p of sq){ if (!(S.nos || {})[p.id]) continue; const C = numsFor(p.prim).slice(0, 8); if (C.includes(p.no)) continue;
+    const used = new Set(sq.filter(x => x !== p).map(x => x.no)), n = numsFor(p.prim).find(k => !used.has(k) && !(k === 1 && p.prim !== 'GK'));
+    if (n){ p.no = n; S.nos[p.id] = n; } }
+}
 function capMigrate(){
   if (S.capV) return; S.capV = 1; const c = S.cap = S.cap || {};
   for (const [id, q] of Object.entries(S.pl)){
@@ -1157,7 +1166,7 @@ function nlStage(){
 }
 // every day: the matches due are played, the stages move on
 function ntTick(){
-  capMigrate(); nlInit(); if (!S.nl) return; eqInit(); e28Init(); try { ntFriendlies(); } catch (e) {}
+  capMigrate(); try { numFix(); } catch (e) {} nlInit(); if (!S.nl) return; eqInit(); e28Init(); try { ntFriendlies(); } catch (e) {}
   // your nation's match of the day waits for you (it is played live); one already past is played for you
   for (let i = 0; i < 9; i++){ for (const f of ntAllFx()) if (!f.s && f.d <= S.date && !(ntMineF(f) && f.d === S.date && !S.hol)){ ntPlay(f); if (ntMineF(f)) ntAfter(f); } nlStage(); eqStage(); eqInit(); e28Init(); e28Stage(); nl2Init(); nl2Stage(); wqInit(); wqStage(); wcInit(); wcStage(); }
   try { ntJobsTick(); } catch (e) { console.warn(e); }
@@ -4873,7 +4882,7 @@ function scrClub(){
 }
 function playerFlags(p){
   const q = ps(p.id), out = [];
-  if (q.injD) out.push(`<span data-tp="${p.id}:inj" class="tag inj" title="Injured, about ${Math.ceil(q.injD / 7)} week(s)">Inj</span>`); else if (q.light) out.push(`<span data-tp="${p.id}:inj" class="tag inj" title="Back from injury">Inj*</span>`);
+  if (q.injD) out.push(`<span data-tp="${p.id}:inj" class="tag inj" title="Injured, about ${Math.ceil(q.injD / 7)} week(s)">Inj</span>`); else if (q.light) out.push(`<span data-tp="${p.id}:inj" class="tag back" title="Fit again after an injury, not yet at full sharpness">Back</span>`);
   if (q.sus) out.push(`<span data-tp="${p.id}:inj" class="tag sus" title="Banned for ${q.sus}">Sus</span>`); else if (q.yc === 4 || q.yc === 9) out.push(`<span data-tp="${p.id}:inj" class="tag" title="One booking from a ban">Yel</span>`);
   if (q.cond < 65) out.push(`<span data-tp="${p.id}:inj" class="tag tir" title="Very tired">Tir</span>`);
   if (q.mor < 35) out.push(`<span data-tp="${p.id}:talk" class="tag" title="Unhappy">Unh</span>`);
@@ -4904,10 +4913,10 @@ function clubSquad(cid, o){
   const box = p => { if (!mine) return ''; const i = t.xi.indexOf(p.id), b = t.bench.indexOf(p.id);
     return i >= 0 ? `<button class="box on wide" data-sel="${p.id}" title="Place ${i + 1}">${slots[i][0]}</button>` : b >= 0 ? `<button class="box sub wide" data-sel="${p.id}" title="Substitute">S${b + 1}</button>` : `<button class="box wide" data-sel="${p.id}" title="${nf ? 'Pick him: ' + nf : ''}"></button>`; };
   const th = (k, n, cls = '', tip = '') => `<th class="${cls} ${k ? 'srt' : ''} ${SORT.k === k ? 'on' : ''}" ${k ? `data-sort="${k}"` : ''} ${tip ? `title="${esc(tip)}"` : ''}>${n}${k && SORT.k === k ? `<i>${SORT.d > 0 ? '▲' : '▼'}</i>` : ''}</th>`;
-  const rc = v => v >= 7.2 ? 'var(--win)' : v >= 6.5 ? 'var(--gold)' : v >= 5.9 ? 'var(--text)' : 'var(--loss)';
+  const rc = v => v >= 7.5 ? '#3FBF7F' : v >= 6.9 ? '#A6D96A' : v >= 6.3 ? '#F2C94C' : '#E8604C', rcT = v => v >= 7.5 ? '#1E8A52' : v >= 6.9 ? '#4E8A1E' : v >= 6.3 ? '#A07800' : '#C0392B';   // the same colours as the form bars on his profile
   const condC = c => `<span class="sqc" style="--w:${Math.round(c)}%;--c:${c >= 85 ? 'var(--win)' : c >= 68 ? 'var(--gold)' : 'var(--loss)'}"><i></i></span><span class="small">${Math.round(c)}%</span>`;
   const morC = m => `<span class="sqm" style="--c:${m >= 70 ? 'var(--win)' : m >= 45 ? 'var(--gold)' : 'var(--loss)'}"></span>${morWord(m)}`;
-  const formC = q => { const L5 = last5(q); return L5.length ? `<span class="sqf">${L5.map(v => `<i style="background:${rc(v)}" title="${v.toFixed(1)}"></i>`).join('')}</span><b style="color:${rc(form(q))}">${form(q).toFixed(1)}</b>` : '<span class="dim">-</span>'; };
+  const formC = q => { const L5 = last5(q); return L5.length ? `<span class="sqf">${(() => { const Mt = (q.rtm || []).slice(-(q.rt || []).length).slice(-5), off = L5.length - Mt.length; return L5.map((v, i) => { const m = Mt[i - off], t = m ? `${shortDate(m.d)}: ${m.h ? 'v' : 'at'} ${m.n != null ? m.n : club(m.o) ? club(m.o).name : '?'}, ${m.s[0]}-${m.s[1]} · ` : ''; return `<i style="background:${rc(v)}" title="${esc(t)}${v.toFixed(1)}"></i>`; }).join(''); })()}</span><b style="color:${rcT(form(q))}">${form(q).toFixed(1)}</b>` : '<span class="dim">-</span>'; };
   const nameTd = p => `<td class="sqn ${nameCls(p)}">${p.no ? `<span class="no">${p.no}</span>` : '<span class="no"></span>'}${flag(p.nat)}<b>${esc(cmName(p.n))}</b>${playerFlags(p)}</td>`;
   // the attributes in groups of three to six, so that the table fits the screen without scrolling sideways
   const AGRP = [['att', 'Attacking', ['oa', 'fi', 'ls', 'he', 'kp', 'cu', 'pk']], ['tec', 'Technique', ['bc', 'dr', 'tp', 'lp', 'lf', 'cr']], ['phy', 'Physical', ['sp', 'ac', 'ay', 'ba', 'ju', 'pc', 'st']], ['def', 'Defending', ['da', 'mk', 'bw', 'ag']], ['men', 'Mental', ['an', 'bv', 'cv', 'de', 'dt', 'fl', 'ld', 'tw', 'wr']], ['gk', 'Goalkeeping', GK_KEYS]];
@@ -6470,6 +6479,16 @@ function askingPrice(p){
 }
 // his wage demand from a club: a rise on what he earns now, more the bigger his part
 const wageDemand = p => { const now = (S.con[p.id] || contractFor(p)).w; return Math.round(Math.max(now * 1.2, p.val * 1700) / 500) * 500; };
+/* shirt numbers (the draft game's rule): a new man keeps his number when it is free at his new club; otherwise he gets the
+   number players of his main position wear most often that is still free (from every player in the game, then the usual ones) */
+const NUM_USUAL = { GK: [1, 12, 13, 23, 30, 31, 99], CB: [4, 5, 3, 6, 15, 2, 14, 24], LB: [3, 22, 23, 25, 26], RB: [2, 22, 12, 20, 24], DMF: [6, 8, 4, 16, 18, 5],
+  CMF: [8, 6, 10, 14, 18, 20], LMF: [11, 7, 17, 23], RMF: [7, 11, 17, 20], AMF: [10, 8, 7, 11, 20], LWF: [11, 7, 17, 19, 21], RWF: [7, 11, 17, 19, 20], CF: [9, 19, 18, 20, 21, 14], SS: [10, 9, 11, 19, 20] };
+let NUM_FREQ = null;
+function numsFor(prim){
+  if (!NUM_FREQ){ const f = {}; for (const p of D.pool || D.players) if (p.no >= 1 && p.no <= 99){ const m = f[p.prim] = f[p.prim] || {}; m[p.no] = (m[p.no] || 0) + 1; }
+    NUM_FREQ = {}; for (const k in f) NUM_FREQ[k] = Object.entries(f[k]).sort((a, b) => b[1] - a[1]).map(x => +x[0]); }
+  return [...new Set([...(NUM_FREQ[prim] || []), ...(NUM_USUAL[prim] || []), ...Array.from({ length: 99 }, (_, i) => i + 1)])];
+}
 function moveP(p, to, fee, note){
   if (EUP.has(p.id)) p = euSign(p);
   if (FAP.has(p.id)) p = (S.relFA || {})[p.id] ? relUnFA(p) : faSign(p);
@@ -6483,7 +6502,7 @@ function moveP(p, to, fee, note){
   // across the divisions: a player going to the Championship leaves the league's list, one coming up joins it
   const ix = D.players.indexOf(p); if (LG.has(to) && ix < 0) D.players.push(p); else if (!LG.has(to) && ix >= 0) D.players.splice(ix, 1);
   const used = new Set(squadOf(to).filter(x => x !== p).map(x => x.no));
-  if (!p.no || used.has(p.no)){ let n = 2; while (used.has(n) || n === 1 && p.prim !== 'GK') n++; p.no = n; (S.nos = S.nos || {})[p.id] = n; }
+  if (!p.no || used.has(p.no)){ const n = numsFor(p.prim).find(k => !used.has(k) && !(k === 1 && p.prim !== 'GK')) || 99; p.no = n; (S.nos = S.nos || {})[p.id] = n; }   // as in the draft game: his old number if free, else the one his position wears most
   for (const cid of [from, to]){ const t = S.tac[cid]; if (!t) continue; t.xi = t.xi.map(x => x === p.id ? null : x); t.bench = t.bench.filter(x => x !== p.id); }
   if (from !== me() && S.tac[from]) S.tac[from] = Object.assign(S.tac[from], bestXI(from, S.tac[from].form));
   if (to !== me() && S.tac[to]) S.tac[to] = Object.assign(S.tac[to], bestXI(to, S.tac[to].form));

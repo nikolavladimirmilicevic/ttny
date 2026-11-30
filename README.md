@@ -899,3 +899,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Inbox: pressing Continue with the inbox open no longer lands on the newest message (and marks it read unseen); it goes to the oldest unread. The message you are reading stays put when new ones arrive above it.
 
 - The injury-risk warning comes on the morning of the match (most tired men recover in the days before), not in the weekly round. Staff signings are titled "<staff> signs <player> from <club>", without a repeated contract line or an empty "season so far". No transfer rumours about a man in his first two months at the club.
+
+- A man fit again after an injury shows a green outlined "Back" tag instead of the red "Inj*". The squad's form squares use the profile's form colours (green, light green, yellow, red; no black), with the game on hover. Shirt numbers for new signings follow the draft game's rule: his own number if free, else the number his position wears most that is still free; men numbered by the old rule (lowest free number) are renumbered once.
