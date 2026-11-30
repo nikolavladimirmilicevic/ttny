@@ -1623,7 +1623,9 @@ function ntAfter(f){
   news('match', `${n}: ${won ? 'win' : drew ? 'draw' : 'defeat'} ${us ? 'v' : 'at'} ${opp}`, `${ntLabel(f)}. ${flag(f.h)}${esc(f.h)} ${f.s[0]}-${f.s[1]} ${esc(f.a)}${flag(f.a)}${f.p ? ` (${f.p[0]}-${f.p[1]} on penalties)` : ''}.${sc.length ? ` Scorers: ${[...new Set(sc)].map(s => s + (sc.filter(y => y === s).length > 1 ? ` (${sc.filter(y => y === s).length})` : '')).join(', ')}.` : ''}`);
 }
 // the federations: who is looking for a coach, an offer now and then, how big a name each wants
-const ntBar = () => club(S.club).q + 2 + 2 * (REP_SCORE[S.rep] ?? 1) + Math.min(6, (S.ntJob && S.ntJob.hon || 0) * 2) + Math.min(4, (typeof cgPts === 'function' && S.cg ? cgPts() : 0) / 15);   // a career's goals count with the federations
+// a federation does not call a man with no record: an unproven one is rated well below his club, and nobody calls
+// before he has managed half a season
+const ntBar = () => (S.rep === 'Unproven' || !S.rep ? -8 : 0) + club(S.club).q + 2 + 2 * (REP_SCORE[S.rep] ?? 1) + Math.min(6, (S.ntJob && S.ntJob.hon || 0) * 2) + Math.min(4, (typeof cgPts === 'function' && S.cg ? cgPts() : 0) / 15);   // a career's goals count with the federations
 const ntFits = n => ntQ(n) <= ntBar();
 // who coaches a national team: you, today's man (cm.json nt_coaches) while he is still there, or nobody named
 const ntCoachOf = n => { if (n === ntMine()) return 'you'; const c = Object.entries(D.nt_coaches || {}).find(([k]) => ntName(k) === n)?.[1], gone = (S.ntGone || {})[n];
@@ -1652,7 +1654,8 @@ function ntJobsTick(){
   for (const [n, d] of Object.entries(S.ntVac)) if (daysBetween(d, S.date) > 160 || n === ntMine()){ delete S.ntVac[n]; S.ntGone[n] = 1; }
   if (Object.keys(S.ntVac).length < 5 && r() < .03){ const L = ntWorld().filter(n => ok(n) && !S.ntVac[n]); const n = L[Math.floor(r() * L.length)]; if (n){ S.ntVac[n] = S.date; S.ntGone[n] = 1; } }
   if (S.ntOffer && daysBetween(S.ntOffer.d, S.date) > 10){ news('board', `${S.ntOffer.n} look elsewhere`, `You did not answer, and the ${esc(S.ntOffer.n)} federation have gone for someone else.`); delete S.ntVac[S.ntOffer.n]; S.ntOffer = null; }
-  if (!S.ntOffer && r() < (S.ntJob ? .002 : .012)){
+  const careerD = (S.past || []).length * 38 + (S.round || 0);   // league games managed in this game
+  if (!S.ntOffer && careerD >= 19 && r() < (S.ntJob ? .002 : .012)){
     const L = Object.keys(S.ntVac).filter(n => ntFits(n) && (!S.ntJob || ntQ(n) > ntQ(S.ntJob.n) + 2)).sort((a, b) => ntQ(b) - ntQ(a));
     if (L.length){ const n = L[0]; S.ntOffer = { n, d: S.date }; news('board', `${n} want you as their coach`, `The ${esc(n)} federation would like you to take charge of the national team, alongside your work at ${esc(club(S.club).name)}. ${S.ntJob ? `You would leave ${esc(S.ntJob.n)}.` : ''}`, { id: 'nto' }); }
   }
@@ -2032,7 +2035,8 @@ function bestXI(cid, form, rest, jq, sl){
 function bestForm(cid, rest, jq){ let best = FORM_ORDER[0], bv = -Infinity; for (const f of (cid === me() ? FORM_ORDER : ALL_ORDER)){ const v = bestXI(cid, f, rest, jq).score; if (v > bv){ bv = v; best = f; } } return best; }
 function setPieces(cid, xi){
   const L = xi.filter(Boolean).map(id => P.get(id)), best = k => (L.filter(p => p.prim !== 'GK').sort((a, b) => A(b, k) - A(a, k))[0] || {}).id;
-  const cap = L.slice().sort((a, b) => (b.age + ovrNow(b) / 4) - (a.age + ovrNow(a) / 4))[0];
+  const cpt = cid === me() && S.capt ? [S.capt.c, S.capt.v].find(id => id && L.some(p => p.id === id)) : null;
+  const cap = cpt ? P.get(cpt) : L.slice().sort((a, b) => (b.age + ovrNow(b) / 4) - (a.age + ovrNow(a) / 4))[0];
   return { cap: cap && cap.id, pen: best('pk'), fk: best('pk'), cor: best('cu') };
 }
 /* other clubs' coaches are held to no list: each builds whatever shape suits his squad best. He starts from the best
@@ -2268,7 +2272,7 @@ function units(side, M){
   if (side.home){ u.att += 1.6; u.mid += 1.2; u.def += 1.0; }
   roleFx(side, u);   // the players' roles and duties
   // the captain's leadership and the side's teamwork lift every unit a little; determination counts when behind late on
-  { const capP = P.get((t.set || {}).cap), cap = capP && side.on.some(x => x.id === capP.id) ? A(capP, 'ld') : 65, tw = side.on.reduce((s0, x) => s0 + A(x.p, 'tw'), 0) / Math.max(1, side.on.length);
+  { const capP = [(t.set || {}).cap, ...(S && S.capt && side.cid === me() ? [S.capt.c, S.capt.v] : [])].map(id => id && P.get(id)).find(p => p && side.on.some(x => x.id === p.id)), cap = capP ? A(capP, 'ld') : 65, tw = side.on.reduce((s0, x) => s0 + A(x.p, 'tw'), 0) / Math.max(1, side.on.length);
     let k = (cap - 70) / 900 + (tw - 70) / 700;
     const oth = M && M.H ? (side === M.H ? M.A : M.H) : null;
     if (oth && (M.min || 0) >= 60 && (side.goals || 0) < (oth.goals || 0)){ const dt = side.on.reduce((s0, x) => s0 + A(x.p, 'dt'), 0) / Math.max(1, side.on.length); k += (dt - 70) / 500; }
@@ -4700,7 +4704,8 @@ function scrNews(){
   const na = $('#nact'); if (na) na.addEventListener('click', () => { const a = newsAct(cur); if (a) go(a.v); });
   document.querySelectorAll('[data-ngo]').forEach(b => b.addEventListener('click', () => { const g = cur.go[+b.dataset.ngo]; if (g.tb) TB.tab = g.tb; go(g.v); }));
   document.querySelectorAll('[data-ndo]').forEach(b => b.addEventListener('click', () => { const [, k, arg] = cur.do[+b.dataset.ndo], f = NDO[k]; if (!f || cur.dn) return; const r = f(arg); cur.dn = r || 'Done.'; save(); toast(cur.dn); view(); }));
-  const nu = $('#nextun'); if (nu) nu.addEventListener('click', () => { const j = L.findIndex(n => n.n); if (j >= 0){ V = { ...V, i: j }; view(); } else { const k = S.news.findIndex(n => n.n); if (k >= 0){ V = { s: 'news', f: 'all', i: k }; view(); } } });
+  // the next unread: the oldest first, working up to the newest
+  const nu = $('#nextun'); if (nu) nu.addEventListener('click', () => { const lastU = A => { for (let j = A.length - 1; j >= 0; j--) if (A[j].n) return j; return -1; }; const j = lastU(L); if (j >= 0){ V = { ...V, i: j }; view(); } else { const k = lastU(S.news); if (k >= 0){ V = { s: 'news', f: 'all', i: k }; view(); } } });
   const on = document.querySelector('.nl .on'); if (on) on.scrollIntoView({ block: 'nearest' });
 }
 
@@ -4767,7 +4772,7 @@ function clubSquad(cid, o){
   let body;
   if (view_ === 'cards'){   // the album: each player a sticker, by line; the club's colour on the name band, his country's flag
     const kc = inkKit(kitOf(cid)), cap = t && t.set && t.set.cap, G4 = [['GK', 'Goalkeepers'], ['DEF', 'Defenders'], ['MID', 'Midfielders'], ['FWD', 'Forwards']];
-    const card = p => { const q = ps(p.id), out = !avail(p.id), why = q.injD ? `injured · ${q.injD} d` : q.sus ? `banned · ${q.sus}` : onLoan(p) ? 'on loan' : '';
+    const card = p => { const q = ps(p.id), out = !avail(p.id), why = q.injD ? `injured · ${Math.ceil(q.injD)} d` : q.sus ? `banned · ${q.sus}` : onLoan(p) ? 'on loan' : '';
       return `<div class="stk ${out ? 'out' : ''} ${p.id === cap ? 'cap' : ''}" data-pl="${p.id}" style="--kc:${kc}"><div class="stf">${flagOf(p.nat)}${crest(p.club, 'stcr')}</div>
         <div class="stkp"><b>${p.no || ''}</b><span>${p.prim}</span></div><div class="stn ${surname(p.n).length > 10 ? 'long' : ''}">${esc(surname(p.n)).toUpperCase()}</div>
         <div class="sti">${out && why ? `<span class="stw">${why}</span>` : p.id === cap ? 'captain' : `${p.bd ? p.bd.slice(0, 4) : p.age}${p.ht ? ` · ${(p.ht / 100).toFixed(2).replace('.', ',')} m` : ''}`}</div></div>`; };
@@ -5562,9 +5567,13 @@ function clubTactics(cid, o){
   if (V.sub && V.sub !== TB.vsub){ TB.tab = { overview: 'squad', team: 'team', player: 'player', set: 'set' }[V.sub] || 'squad'; TB.vsub = V.sub; }
   const B = boardWeek();
   o.title = `${esc(club(me()).name)} Tactics`;
-  o.tools = `<span class="small dim dhelp">Drag players onto each other, onto open grass or in from the list; or tap one, then the other. Double-tap a player to open his profile.</span><span class="tgrp clr"><span class="tglbl">Clear</span><button class="btn sm" id="clrb">Bench</button><button class="btn sm" id="clra">Everything</button></span><span class="tgrp tsv"><span class="tglbl">Saved</span><select class="dd" id="tsav"><option value="">${(S.tacSv || []).length ? 'Saved tactics' : 'No saved tactics'}</option>${(S.tacSv || []).map((x, i) => `<option value="${i}">${esc(x.n)}</option>`).join('')}</select><input type="text" id="tsn" placeholder="Name" maxlength="30" style="width:110px"><button class="btn sm" id="tsave" title="Keep this tactic in your save game">Save</button><button class="btn sm" id="tload">Load</button><button class="btn sm" id="tdel" title="Delete the saved tactic">✕</button></span><span class="tgrp ask"><span class="tglbl">Assistant</span><button class="btn sm" id="fillr" title="Empty places and bench spots only; your picks stay">Fill the rest</button><button class="btn sm" id="auto" title="The assistant picks shape, side and bench">Pick the side</button><span class="askw"><button class="btn sm go" id="askb" aria-haspopup="true" aria-expanded="false">Ask him ▾</button><div class="askm" id="askm" role="menu" hidden>${ASK.map(([k, n, d]) => `<button role="menuitem" data-ask="${k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div></span></span>`;
+  // undo: every change to the tactic is remembered while you are on this screen (the last forty)
+  { const key = `${V.s}-${V.cid || V.n || ''}`, cur = JSON.stringify(B.t); if (TB.histK !== key){ TB.histK = key; TB.hist = []; }
+    TB.hist = TB.hist || []; if (TB.hist[TB.hist.length - 1] !== cur){ TB.hist.push(cur); if (TB.hist.length > 40) TB.hist.shift(); } }
+  o.tools = `<span class="small dim dhelp">Drag players onto each other, onto open grass or in from the list; or tap one, then the other. Double-tap a player to open his profile.</span><span class="tgrp"><button class="btn sm" id="tundo" ${(TB.hist || []).length < 2 ? 'disabled' : ''} title="Undo the last change">↶ Undo</button></span><span class="tgrp clr"><span class="tglbl">Clear</span><button class="btn sm" id="clrb">Bench</button><button class="btn sm" id="clra">Everything</button></span><span class="tgrp ask"><span class="tglbl">Assistant</span><button class="btn sm" id="fillr" title="Empty places and bench spots only; your picks stay">Fill the rest</button><button class="btn sm" id="auto" title="The assistant picks shape, side and bench">Pick the side</button><span class="askw"><button class="btn sm go" id="askb" aria-haspopup="true" aria-expanded="false">Ask him ▾</button><div class="askm" id="askm" role="menu" hidden>${ASK.map(([k, n, d]) => `<button role="menuitem" data-ask="${k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div></span></span><span class="tgrp tsv"><span class="tglbl">Saved</span><select class="dd" id="tsav"><option value="">${(S.tacSv || []).length ? 'Saved tactics' : 'No saved tactics'}</option>${(S.tacSv || []).map((x, i) => `<option value="${i}">${esc(x.n)}</option>`).join('')}</select><input type="text" id="tsn" placeholder="Name" maxlength="30" style="width:110px"><button class="btn sm" id="tsave" title="Keep this tactic in your save game">Save</button><button class="btn sm" id="tload">Load</button><button class="btn sm" id="tdel" title="Delete the saved tactic">✕</button></span>`;
   o.body = boardHTML(B);
   frame(o);
+  on('#tundo', () => { if ((TB.hist || []).length < 2) return; TB.hist.pop(); const prev = JSON.parse(TB.hist[TB.hist.length - 1]); for (const k of Object.keys(B.t)) delete B.t[k]; Object.assign(B.t, prev); TB.sel = null; save(); view(); });
   $('#auto').addEventListener('click', () => { const a = autoTactic(me(), judge()); Object.assign(B.t, { form: a.form, xi: a.xi, bench: a.bench, set: a.set, shape: null }); TB.sel = null; save(); view(); });
   const askm = $('#askm'), askb = $('#askb');
   askb.addEventListener('click', e => { e.stopPropagation(); askm.hidden = !askm.hidden; askb.setAttribute('aria-expanded', String(!askm.hidden)); });
@@ -6162,7 +6171,7 @@ function visBuild(cid){
   const tgt = Math.max(1, er - (er <= 3 ? 1 : 2));
   const lg = tgt === 1 ? 'Win the league' : tgt <= ucl ? `Reach the Champions League places (${ordinal(tgt)} or better)` : tgt <= eu ? `Reach the European places (${ordinal(tgt)} or better)` : tgt <= Math.ceil(n / 2) ? `Establish the club in the top half (${ordinal(tgt)} or better)` : `Establish the club in the league (${ordinal(tgt)} or better)`;
   const pool = [];
-  if (er <= 7) pool.push({ k: 'troph', n: 'Win a trophy within three seasons', by: S.season + 2, imp: er <= 3 ? 0 : 1, w: 3 });
+  if (er <= 7 && tgt !== 1) pool.push({ k: 'troph', n: 'Win a trophy within three seasons', by: S.season + 2, imp: er <= 3 ? 0 : 1, w: 3 });
   pool.push({ k: 'youth', n: 'Give young players a chance: two of 21 or under with ten or more games a season', imp: er > 10 ? 1 : 2, w: er > 10 ? 2 : 1 });
   pool.push({ k: 'ysign', n: 'Sign young players with potential: one of 23 or under a season', imp: 2, w: 1.5 });
   pool.push({ k: r() < .55 ? 'att' : 'solid', imp: er <= 6 ? 1 : 2, w: 2 });
@@ -6303,6 +6312,7 @@ function moveP(p, to, fee, note){
   if (EUP.has(p.id)) p = euSign(p);
   if (FAP.has(p.id)) p = (S.relFA || {})[p.id] ? relUnFA(p) : faSign(p);
   const from = p.club, fc = club(from), tc = club(to);
+  if (from === me() && S.ment) S.ment = S.ment.filter(x => x.m !== p.id && x.y !== p.id);   // a man who leaves (or goes on loan) leaves his mentoring pair
   if (S.club && from === me() && to !== me() && !(S.loans || {})[p.id] || S.club && from === me() && note === 'Loan') dynLeave(p);
   try { if (S.club && note !== 'Loan' && (to === me() || from === me()) && from !== to){ socMove(p, from, to, fee); identMove(p, from, to, fee); } } catch (e) {}
   try { if (S.club && from === me() && fee > 0 && (fanFav() || {}).id === p.id) fanAdd(-6, `Sold their favourite, ${p.n}`); else if (S.club && to === me() && fee >= 25e6) fanAdd(3, `Signed ${p.n}`); } catch (e) {}
@@ -6335,9 +6345,10 @@ function rumours(open){
   const pool = squadOf(me()).filter(p => !onLoan(p) && !S.rum.some(x => x.id === p.id)).map(p => ({ p, w: Math.max(0, avg(ps(p.id)) - 6.6) * 3 + p.val / 40 })).filter(x => x.w > .25).sort((a, b) => b.w - a.w).slice(0, 8);
   if (!pool.length) return;
   const x = pool[Math.floor(Math.pow(Math.random(), 1.5) * pool.length)].p;
-  const big = everyClub().filter(c => c.id !== me() && (c.q || 0) >= Math.max(myq + .5, ovrNow(x) - 2) && !(c.cwc && !c.conf));
+  // a club a step up, for whom he would be good enough (no Real Madrid for a squad man of a middling side)
+  const ov = ovrNow(x), big = everyClub().filter(c => c.id !== me() && (c.q || 0) >= myq + .5 && (c.q || 0) <= ov + 3 && !(c.cwc && !c.conf));
   if (!big.length) return;
-  const c = big.sort((a, b) => (b.q || 0) - (a.q || 0)).slice(0, 12)[Math.floor(Math.random() * Math.min(12, big.length))];
+  const c = big.sort((a, b) => Math.abs((a.q || 0) - ov) - Math.abs((b.q || 0) - ov)).slice(0, 10)[Math.floor(Math.random() * Math.min(10, big.length))];
   S.rum.push({ id: x.id, c: c.id, d: S.date });
   const riv = derbyOf(me(), c.id), lines = [`${esc(c.name)} are said to be watching <b>${esc(x.n)}</b> closely.`, `Reports claim <b>${esc(x.n)}</b> is on ${esc(c.name)}'s shortlist.`, `${esc(c.name)} sent scouts to see <b>${esc(x.n)}</b>, the papers say.`];
   news('club', `Rumour: ${c.name} watching ${x.n}`, `${lines[Math.floor(Math.random() * lines.length)]}${riv ? ` A move to a rival would not go down well with the fans.` : ''} Nothing has been offered yet.`);
@@ -6440,9 +6451,9 @@ function dealRec(p){
   const rw = rf === 1 ? (st === 'tl' ? `${club(p.club).name} have put him on the transfer list` : 'he is not a regular for them') : rf === 1.15 ? 'he is a regular for them' : 'he is one of their best men';
   return [rx, rf, rw]; }
 function dealStart(p, by, max, why){ S.deal = S.deal || {}; const x = (S.staff || []).find(y => y.id === by); if (!x) return;
-  S.deal[p.id] = { by, max, d: S.date, why: why || 'you' };
+  S.deal[p.id] = { by, max, d: S.date, why: why || 'you' }; (S.kn = S.kn || {})[p.id] = 1;   // he has been studied: every attribute known
   news('club', `${x.n} goes after ${p.n}`, `${esc(x.n)} will try to sign <span class="lk" data-lp="${p.id}">${esc(p.n)}</span> from ${esc(club(p.club).name)}, up to ${cash(max)} in fee${why === 'auto' ? ': he thinks he would improve the side' : ''}. You can take the deal over at any time.`, { do: [['Stop the deal', 'dealStop', p.id]], go: [{ l: 'His Transfer screen', v: { s: 'player', id: p.id, tab: 'tr' } }] }); }
-function dealEnd(p, txt){ const d = dealOf(p.id); if (!d) return; const x = dealMan(d); delete S.deal[p.id]; if (txt) news('club', `${x ? x.n : 'Your staff'}: ${p.n}`, txt, { id: p.id }); }
+function dealEnd(p, txt, fail){ const d = dealOf(p.id); if (!d) return; const x = dealMan(d); delete S.deal[p.id]; if (fail) (S.dealNo = S.dealNo || {})[p.id] = S.season; if (txt) news('club', `${x ? x.n : 'Your staff'}: ${p.n}`, txt, { id: p.id }); }
 // each day in a window: the next step of every deal
 function dealTick(){
   if (!S.deal || !windowOpen()) return;
@@ -6451,17 +6462,17 @@ function dealTick(){
     if (!x){ dealEnd(p, `The deal for <b>${esc(p.n)}</b> has stopped: the man doing it has left the club.`); continue; }
     S.bids = S.bids || []; const b = S.bids.slice().reverse().find(y => y.id === p.id && y.st !== 'off'), nm = esc(x.n), cn = esc(club(p.club).name);
     if (b && !b.ag && ['wait', 'counter', 'yes'].includes(b.st)) continue;   // an offer of yours is out: yours to finish
-    if ((S.bidBan || {})[p.id] && S.bidBan[p.id] > S.date){ dealEnd(p, `${cn} will not talk about <b>${esc(p.n)}</b> for now: ${nm} has given up.`); continue; }
+    if ((S.bidBan || {})[p.id] && S.bidBan[p.id] > S.date){ dealEnd(p, `${cn} will not talk about <b>${esc(p.n)}</b> for now: ${nm} has given up.`, 1); continue; }
     const bid = fee => { if (b) b.st = 'off'; S.bids.push({ id: p.id, fee, up: 1, inst: 0, ao: 0, aog: 0, so: 0, swap: 0, d: day(S.date, -1), st: 'wait', rd: b ? b.rd || 0 : 0, ag: x.id }); d.note = `an offer of ${cash(fee)} is with ${club(p.club).name}`; };
     if (!b || b.st === 'done'){ if (askingPrice(p) * .8 > S.fin.budget){ dealEnd(p, `There is not enough in the transfer budget for <b>${esc(p.n)}</b>: ${nm} has left it.`); continue; }
       bid(Math.min(d.max, roundFee(askingPrice(p) * (.78 + (x.ju || 10) / 100)))); continue; }
     if (b.st === 'wait') continue;
-    if (b.st === 'no'){ if (b.fee >= d.max){ dealEnd(p, `${cn} turned down ${cash(b.fee)} for <b>${esc(p.n)}</b>, as far as you let ${nm} go: he has left it. You can still try yourself.`); continue; }
+    if (b.st === 'no'){ if (b.fee >= d.max){ dealEnd(p, `${cn} turned down ${cash(b.fee)} for <b>${esc(p.n)}</b>, as far as you let ${nm} go: he has left it. You can still try yourself.`, 1); continue; }
       bid(Math.min(d.max, roundFee(b.fee * 1.12))); continue; }
     if (b.st === 'counter'){ if (b.ask <= d.max){ bid(b.ask); continue; } if (b.fee < d.max){ bid(d.max); continue; }
-      dealEnd(p, `${cn} want ${cash(b.ask)} for <b>${esc(p.n)}</b>, more than the ${cash(d.max)} you allowed: ${nm} has stopped there. You can still try yourself.`); b.st = 'off'; continue; }
+      dealEnd(p, `${cn} want ${cash(b.ask)} for <b>${esc(p.n)}</b>, more than the ${cash(d.max)} you allowed: ${nm} has stopped there. You can still try yourself.`, 1); b.st = 'off'; continue; }
     if (b.st === 'yes'){
-      const no = willJoin(p, b); if (no){ b.st = 'off'; dealEnd(p, `${cn} agreed a fee, but ${esc(no)}`); continue; }
+      const no = willJoin(p, b); if (no){ b.st = 'off'; dealEnd(p, `${cn} agreed a fee, but ${esc(no)}`, 1); continue; }
       const n = cnOpen(p, 'sign', b), a = n.ask, o = { w: a.w, y: a.y, role: a.role, ix: { sign: a.sign, rel: a.rel }, loy: a.loy, af: a.af };
       const need = cnNeed(p, n, o); o.w = Math.max(500, Math.ceil(need * (1 + Math.max(0, 14 - (x.mm || 10)) * .01) / 500) * 500);
       if (cnDone(p, 'sign', b, o)){ dealEnd(p, `${nm} has signed <span class="lk" data-lp="${p.id}">${esc(p.n)}</span> from ${cn} for ${cash(b.fee)}, on ${wage(o.w)} until 30.6.${String(S.season + o.y).slice(2)}.`); }
@@ -6473,9 +6484,13 @@ function dealTargets(n, known0, seen){
   const sq = squadOf(me()).filter(p => !onLoan(p)), budget = S.fin.budget;
   const lv = g => { const L = sq.filter(p => (g === 'GK' ? p.prim === 'GK' : GROUP[p.prim] === g)).map(ovrNow).sort((a, b) => b - a), k = g === 'GK' ? 1 : g === 'DEF' ? 4 : g === 'MID' ? 4 : 2; return L.length ? L.slice(0, k).reduce((t, v) => t + v, 0) / Math.min(k, L.length) : 40; };
   const LV = { GK: lv('GK'), DEF: lv('DEF'), MID: lv('MID'), FWD: lv('FWD') };
-  return [...P.values()].filter(p => p && p.club && p.club !== me() && C.has(p.club) && !onLoan(p) && !FAP.has(p.id) && (!known0 || known(p)) && p.age <= 31 && !dealOf(p.id) && askingPrice(p) <= budget && !(S.bidBan || {})[p.id])
+  // realistic ones only: not from a club far above yours (he would not step down that far), not a man far above your
+  // level, not one who has said no or whose club would not deal this season, not more than two thirds of the budget
+  const q0 = club(me()).q, no = S.dealNo || {};
+  return [...P.values()].filter(p => p && p.club && p.club !== me() && C.has(p.club) && !onLoan(p) && !FAP.has(p.id) && (!known0 || known(p)) && p.age <= 31 && !dealOf(p.id) && askingPrice(p) <= budget * .67 && !(S.bidBan || {})[p.id]
+      && no[p.id] !== S.season && (club(p.club).q || 60) <= q0 + 4 && ovrNow(p) <= q0 + 9)
     .map(p => { const g = p.prim === 'GK' ? 'GK' : GROUP[p.prim]; return [p, ov(p) - LV[g] - askingPrice(p) / 4e7 - Math.max(0, p.age - 28) * .4]; })
-    .filter(x => x[1] >= 1.5).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
+    .filter(x => x[1] >= 1.5).sort((a, b) => b[1] - a[1]).filter(x => !willJoin(x[0], {})).slice(0, n).map(x => x[0]);   // and one who would come
 }
 // the monthly word from the scouts: the men they know who would improve the side, and what they would cost
 function recMonth(){
@@ -6666,7 +6681,7 @@ function revMonth(){
   for (const p of [mine[Math.floor(r() * mine.length)], r() < .6 ? stars[Math.floor(r() * stars.length)] : null].filter(Boolean)){ const q = revSlip(p, r); if (q) news(p.club === me() ? 'club' : 'comp', `${p.n} talks`, `In an interview, <span class="lk" data-lp="${p.id}">${esc(p.n)}</span> (${esc(club(p.club).name)}) ${esc(q)}.`, { id: p.id }); }
   // your assistant notices who has grown close in the squad
   const pairs = []; for (let i = 0; i < mine.length; i++) for (let j = i + 1; j < mine.length; j++) if (ppOf(mine[i], mine[j]) >= 5 && !revHas(mine[i], 'p+:' + mine[j].id)) pairs.push([mine[i], mine[j]]);
-  if (pairs.length && r() < .6){ const [a, b] = pairs[Math.floor(r() * pairs.length)]; revPair(a, b, '+'); news('club', `${a.n} and ${b.n}`, `${assOf() ? esc(assOf().n) : 'Your assistant'} has noticed that <span class="lk" data-lp="${a.id}">${esc(a.n)}</span> and <span class="lk" data-lp="${b.id}">${esc(b.n)}</span> have become close.`); }
+  if (pairs.length && r() < .6){ const [a, b] = pairs[Math.floor(r() * pairs.length)]; revPair(a, b, '+'); news('club', `A friendship in the dressing room: ${surname(a.n)} and ${surname(b.n)}`, `${assOf() ? esc(assOf().n) : 'Your assistant'} has noticed that <span class="lk" data-lp="${a.id}">${esc(a.n)}</span> and <span class="lk" data-lp="${b.id}">${esc(b.n)}</span> have become close: they sit together at meals and look for each other in training. Two friends in the side understand each other better on the pitch, and each takes it hard when the other is left out.`); }
 }
 // after a game against a club he feels for, he says so
 function revMatch(x){ const opp = x.h === me() ? x.a : x.h, t = S.tac[me()], ids = t ? t.xi.filter(Boolean) : [], gd = (x.h === me() ? x.s[0] - x.s[1] : x.s[1] - x.s[0]);
@@ -6760,7 +6775,10 @@ function ppAdd(a, b, v){ if (!a || !b || a.id === b.id) return; S.pp = S.pp || {
 const friendsOf = (p, L) => (L || squadOf(p.club)).filter(x => x.id !== p.id && ppOf(p, x) >= 4);
 const foesOf = (p, L) => (L || squadOf(p.club)).filter(x => x.id !== p.id && ppOf(p, x) <= -3);
 // the clubs he played for: his club before (from the data) and the moves in this game
-function pastClubs(p){ const L0 = [...new Set(spells(p).map(x => tmName(x[0])))], seenF = new Set(), L = L0.filter(n => { const f = fold(n).replace(/[^a-z0-9]/g, ''); if (seenF.has(f)) return false; seenF.add(f); return true; }); if (p.fr && !L.includes(tmName(p.fr))) L.push(tmName(p.fr)); for (const t of (S.transfers || []).filter(x => x.id === p.id)) if (t.from && !L.includes(t.from)) L.push(t.from); const ff = n => fold(n).replace(/[^a-z0-9]/g, ''); return L.filter((n, i) => n !== club(p.club).name && L.findIndex(m => ff(m) === ff(n)) === i); }
+function pastClubs(p){ const L0 = [...new Set(spells(p).map(x => tmName(x[0])))], seenF = new Set(), L = L0.filter(n => { const f = fold(n).replace(/[^a-z0-9]/g, ''); if (seenF.has(f)) return false; seenF.add(f); return true; }); if (p.fr && !L.includes(tmName(p.fr))) L.push(tmName(p.fr)); for (const t of (S.transfers || []).filter(x => x.id === p.id)) if (t.from && !L.includes(t.from)) L.push(t.from); const fw = n => fold(n).replace(/[^a-z0-9 ]/g, '').trim(), same = (a, b) => { const x = fw(a), y = fw(b); return x === y || x.replace(/ /g, '') === y.replace(/ /g, '') || y.startsWith(x + ' ') || x.startsWith(y + ' '); };
+  // one club under two names (BATE and BATE Borisov): the longer kept; "Novi SAD" as it should be written
+  const M = L.filter(n => n !== club(p.club).name).filter((n, i, A) => !A.some((m, j) => j !== i && same(m, n) && (m.length > n.length || (m.length === n.length && j < i))));
+  return M.map(n => n.replace(/\bNovi SAD\b/g, 'Novi Sad')); }
 // on the pitch: friends together a little better, men at odds a little worse (every side, so it evens out)
 function bondMul(side, x){ const on = side.on.filter(y => !y.off), key = on.map(y => y.id).join(',');
   if (side._bk !== key){ side._bk = key; side._bm = {}; for (const a of on){ let f = 0, e = 0; for (const b of on){ if (a === b) continue; const v = ppOf(a.p, b.p); if (v >= 4) f++; else if (v <= -3) e++; } side._bm[a.id] = 1 + clamp(Math.min(f, 3) * .004 - e * .008, -.02, .012); } }
@@ -8440,7 +8458,7 @@ function dressingRoom(){
   if (unh >= 4 && !meetWait() && !(S.meetAsk && daysBetween(S.meetAsk, S.date) < 30) && !(S.meet && daysBetween(S.meet.d, S.date) < 21)){ S.meetAsk = S.date;
     news('club', 'The players want a meeting', `${unh} players are unsettled, and the senior men have asked for a team meeting. You can call one from the Dressing Room screen.`); }
 }
-const TALKS = [['praise', 'Praise his form'], ['crit', 'Tell him to do better'], ['calm', 'Tell him he is part of the plans'], ...Object.entries(PROMS).map(([k, v]) => [k, v.n])];
+const TALKS = [['rejk', 'Explain why you turned the bid down'], ['praise', 'Praise his form'], ['crit', 'Tell him to do better'], ['calm', 'Tell him he is part of the plans'], ...Object.entries(PROMS).map(([k, v]) => [k, v.n])];
 // which promises make sense for him now
 function talkOpts(p){
   const q = ps(p.id), cs = concerns(p).map(c => c.k), pr = promOf(p), has = k => pr.some(x => x.k === k), res = inRes(p);
@@ -8449,7 +8467,8 @@ function talkOpts(p){
     if (k === 'youth') return res && p.age <= 21 && !has('youth');
     if (k === 'pay' || k === 'pay2') return !has('pay') && q.brk !== S.season;
     if (k === 'sign') return !has('sign') && (cs.includes('amb') || squadRank(p) < 5);
-    if (k === 'go') return q.req === S.season && !has('go');
+    if (k === 'go') return (q.req === S.season || cs.includes('rej')) && !has('go');
+    if (k === 'rejk') return cs.includes('rej');
     return true; });
 }
 const talkWait = p => { const d = (S.talk || {})[p.id]; return d ? Math.max(0, 14 - daysBetween(d, S.date)) : 0; };
@@ -8464,6 +8483,9 @@ function talkTo(p, k){
   if (k === 'crit'){ if (fr == null || fr >= 6.9){ dm = -10; say = 'He is angry: he feels he has done nothing to deserve that.'; }
     else if (rr < .4 + mm * .02){ dm = 6; say = 'He takes it on the chin and promises to work harder.'; }
     else { dm = -7; say = 'He takes it badly and storms out.'; } }
+  // the bid you turned down: why you kept him (the better your man-management, the likelier he accepts it)
+  if (k === 'rejk'){ if (rr < .45 + mm * .03){ const bc = club((q.rej || {}).c || p.club).name; delete q.rej; dm = 5; say = `He hears you out: he is central to your plans and the offer was not right for the club. He lets ${bc}'s interest go.`; }
+    else { dm = -2; say = 'He does not accept it: he wanted that move, and he will remember it.'; } }
   if (k === 'calm'){ dm = q.mor < 55 ? 3 + mm * .25 : 1; say = q.mor < 55 ? 'He is glad to hear it.' : 'He nods: he never doubted it.';
     if (cs.includes('rej') && rr < .3 + mm * .03){ delete q.rej; dm = 4; say = 'He accepts that you want to build the side around him, and lets the bid go.'; }
     else if (cs.some(c => ['time', 'pay', 'rej', 'res', 'amb'].includes(c))){ dm = 1; say = 'He listens, but words alone do not change what is on his mind.'; } }
@@ -8587,7 +8609,9 @@ function meetHTML(){
    pairs, read with his judging error like all his advice ---- */
 const MENT_MAX = 6;
 const mentOK = (m, y) => m && y && m.club === me() && y.club === me() && !onLoan(m) && !onLoan(y) && !(S.loans || {})[m.id] && !(S.loans || {})[y.id] && m.age >= 26 && y.age <= 23 && m.id !== y.id;
-const mentees = () => squadOf(me()).filter(p => p.age <= 21 && !onLoan(p) && !(S.loans || {})[p.id]);
+// not a youngster about to go out on loan (loans left to your staff, a window open, no games for him)
+const loanSoon = p => whoDoes('loan') !== 'me' && windowOpen() && p.age <= 21 && !firstTeam(me()).has(p.id) && (ps(p.id).apps || 0) < 3 && (ps(p.id).u21a || 0) < 3;
+const mentees = () => squadOf(me()).filter(p => p.age <= 21 && !onLoan(p) && !(S.loans || {})[p.id] && !loanSoon(p));
 const mentors = () => squadOf(me()).filter(p => p.age >= 26 && !onLoan(p) && !(S.loans || {})[p.id] && p.prim);
 const mentKeys = y => (KEYS_OF[ROLE[y.prim]] || []).concat(GROUP[y.prim] === 'GK' ? [] : ['oa', 'da'].filter(k => !(KEYS_OF[ROLE[y.prim]] || []).includes(k)));
 function mentPair(mid, yid){
@@ -9480,7 +9504,11 @@ function clubDressing(cid, o){
   const lowM = sq.slice().sort((a, b) => ps(a.id).mor - ps(b.id).mor).slice(0, 8), avgM = sq.length ? sq.reduce((t, p) => t + ps(p.id).mor, 0) / sq.length : 65;
   const words = sq.map(p => ({ p, cs: concerns(p) })).filter(x => x.cs.length);
   const pl = p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`;
+  // the club captain and his deputy, whatever the match: the captain leads whenever he plays, the vice-captain when he does not
+  const cp = S.capt || {}, capSel = (id, k) => `<select class="dd" data-capt="${k}"><option value="">${k === 'c' ? 'Your coach picks for each game' : 'None'}</option>${sq.slice().sort((a, b) => b.age - a.age).map(p => `<option value="${p.id}" ${p.id === id ? 'selected' : ''}>${esc(p.n)} (${p.age}, leadership ${A(p, 'ld') >= 80 ? 'a natural leader' : A(p, 'ld') >= 65 ? 'good' : 'ordinary'})</option>`).join('')}</select>`;
+  const capRec = sq.slice().sort((a, b) => (A(b, 'ld') + b.age + (firstTeam(me()).has(b.id) ? 15 : 0)) - (A(a, 'ld') + a.age + (firstTeam(me()).has(a.id) ? 15 : 0)));
   o.body = `<div class="ovgrid">
+    <div class="ovc"><div class="ovh"><span>Captains</span></div><dl class="kv"><dt>Captain</dt><dd>${capSel(cp.c, 'c')}</dd><dt>Vice-captain</dt><dd>${capSel(cp.v, 'v')}</dd></dl>${capRec[0] ? `<p class="small">Recommended: <span class="lk" data-lp="${capRec[0].id}">${esc(capRec[0].n)}</span> as captain${capRec[1] ? `, <span class="lk" data-lp="${capRec[1].id}">${esc(capRec[1].n)}</span> as his deputy` : ''}: the senior men the others listen to, and regulars.</p>` : ''}</div>
     <div class="ovc"><div class="ovh"><span>Your word</span></div><dl class="kv"><dt>In the dressing room</dt><dd><b>${credWord()}</b></dd><dt>Promises kept</dt><dd>${S.kept || 0}</dd><dt>Promises broken</dt><dd>${S.trust ? `<span style="color:var(--loss)">${S.trust}</span>` : 0}</dd><dt>Squad morale</dt><dd>${morWord(avgM)}</dd></dl></div>
     <div class="ovc"><div class="ovh"><span>Wants a word</span></div>${words.length ? `<table><tbody>${words.map(x => `<tr class="click" data-dtalk="${x.p.id}"><td>${pl(x.p)}</td><td class="small">${esc(x.cs[0].t)}</td></tr>`).join('')}</tbody></table>` : '<p class="dim">No one. The dressing room is settled.</p>'}</div>
   </div>
@@ -9494,6 +9522,10 @@ function clubDressing(cid, o){
   frame(o);
   document.querySelectorAll('[data-dtalk]').forEach(r => r.addEventListener('click', e => { if (e.target.closest('.lk')) return; go({ s: 'player', id: +r.dataset.dtalk, tab: 'talk' }); }));
   document.querySelectorAll('[data-meet]').forEach(b => b.addEventListener('click', () => { const [t, k] = b.dataset.meet.split('|'); holdMeeting(t, k); save(); view(); }));
+  document.querySelectorAll('[data-capt]').forEach(sl => sl.addEventListener('change', () => { S.capt = S.capt || {}; const k = sl.dataset.capt, v = +sl.value || null; S.capt[k] = v; const other = k === 'c' ? 'v' : 'c'; if (v && S.capt[other] === v) S.capt[other] = null;
+    const t = S.tac[me()]; if (t) t.set = { ...(t.set || {}), cap: setPieces(me(), t.xi).cap };
+    if (v){ const p = P.get(v); news('club', k === 'c' ? `${p.n} is your captain` : `${p.n} is vice-captain`, `You have named <span class="lk" data-lp="${p.id}">${esc(p.n)}</span> ${k === 'c' ? 'club captain: he wears the armband whenever he plays' : 'vice-captain: he leads the side when the captain is not on the pitch'}.`); ps(p.id).mor = clamp(ps(p.id).mor + 6, 15, 100); }
+    save(); view(); }));
   mentWire();
 }
 // a new contract: his agent asks for a wage, a length and a role; you offer, he answers. Three bad offers and the talks are off
