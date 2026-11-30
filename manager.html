@@ -3988,8 +3988,8 @@ function view(){
   if (!S || SETUP_OPEN){ viewSetup(); return; }
   CTX = LIVE && LIVE.nt && !LIVE.peek ? LIVE.ntC : null;
   if (LIVE && !LIVE.peek){ viewMatch(); return; }
-  ({ home: scrHome, press: scrPress, event: scrEvent, deadline: scrDeadline, nt: scrNT, ntjob: scrNTJob, friendlies: scrFriendlies, nation: scrNation, news: scrNews, club: scrClub, player: scrPlayer, comp: scrComp, awl: scrAway, eu: scrEU, clubs: scrClubs, find: scrFind, manager: scrManager, options: scrOptions, compare: scrCompare, managers: scrManagers, records: scrRecords, review: scrReview, transfers: scrTransfers, resp: scrResp, coach: scrCoach, staffp: scrStaffP, person: scrPerson })[V.s]();
-  linkify(document.body); autoSort();
+  ({ home: scrHome, press: scrPress, event: scrEvent, deadline: scrDeadline, nt: scrNT, ntjob: scrNTJob, friendlies: scrFriendlies, nation: scrNation, news: scrNews, club: scrClub, player: scrPlayer, comp: scrComp, awl: scrAway, eu: scrEU, clubs: scrClubs, find: scrFind, manager: scrManager, options: scrOptions, compare: scrCompare, managers: scrManagers, records: scrRecords, review: scrReview, transfers: scrTransfers, resp: scrResp, onboard: scrOnboard, coach: scrCoach, staffp: scrStaffP, person: scrPerson })[V.s]();
+  linkify(document.body); autoSort(); try { obSeen(); } catch (e) {}
 }
 /* every table sorts: a table with a header and no sorting of its own sorts by any column on a click on its head (again
    for the other way), numbers as numbers (money, places, dates too); the order stays while the screen is redrawn */
@@ -5705,7 +5705,7 @@ function startNewGame(){
   LIVE = null; liveDrop(); newGame(NEWG.club, name);
   Object.assign(S, { mask: NEWG.mask, nat: NEWG.nat, slot: NEWG.file || name, seen: [], short: [], fac: {}, hist: [{ d: S.date, c: S.club, t: `Hired as ${club(S.club).name} manager` }] });
   news('comp', `${D.season}/${String((D.season + 1) % 100).padStart(2, '0')} ${D.league} fixture list decided`, `The fixtures for the new season are out. ${esc(club(S.club).name)} start ${matchLine(S.rounds[0].m.find(m => m.h === S.club || m.a === S.club))}.`);
-  S.respAsk = 1; save(); SETUP_OPEN = false; HIST = []; FWD = []; V = { s: 'resp', first: 1 }; view();
+  S.respAsk = 1; obStart(S.club); save(); SETUP_OPEN = false; HIST = []; FWD = []; V = { s: 'resp', first: 1 }; view();
 }
 
 /* ---- the squad's slots, as a strip of boxes above the list: the eleven places, then the substitutes ---- */
@@ -8396,6 +8396,89 @@ const RESP_PRE = [
   ['match', 'Matchday', 'You pick the side, the tactics and the team talks; your staff do everything else.', RESP_ALL.map(x => x[0]).filter(k => k !== 'talk')],
   ['dir', 'Director', 'You run the market and the contracts; your staff run the matches and the training.', ['talk', 'oi', 'setp', 'rest', 'frd', 'tprog', 'itr', 'postr', 'resv', 'ment', 'press', 'scas', 'yc', 'hire']]];
 function respPreset(id){ const P0 = RESP_PRE.find(x => x[0] === id); if (!P0) return; S.resp = {}; for (const it of RESP_ALL){ const r = P0[3].includes(it[0]) ? respRec(it) : null; S.resp[it[0]] = r && r.v >= 9 ? r.role : 'me'; } S.respPre = id; }
+
+/* ---- your first days in a new job: a guided list of what a manager does on arriving at a club (the board, the squad,
+   the side, training, the backroom, contracts, the market, scouting, the youngsters, the friendlies, the injured).
+   Each step opens the screen where it is done, and every step that is a job your staff can do can be left to them
+   (Responsibilities); a step is ticked when you have been to its screen, handed it over, or said it is done.
+   The same for every manager: it changes nothing in the game, it only walks you through it ---- */
+function obStart(cid){ if (!cid) return; S.ob = { cid, d: S.date, done: {}, i: 0 }; }
+const obOn = () => !!(S && S.ob && S.ob.cid === me() && !S.ntOnly && S.club);
+const obRespIt = k => RESP_ALL.find(x => x[0] === k);
+const obLeft = st => st.resp && st.resp.length && st.resp.every(k => whoDoes(k) !== 'me');
+function obSteps(){
+  const cid = me(), c = club(cid), sq = squadOf(cid), aim = AIMS[S.aim] || { name: '', text: '' }, cl = x => ({ s: 'club', cid, tab: x });
+  const exp = sq.filter(p => S.con[p.id] && S.con[p.id].y <= S.season + 1), inj = sq.filter(p => (S.pl[p.id] || {}).injD);
+  const has = r => (S.staff || []).some(x => x.role === r), miss = ['dof', 'scout', 'sci', 'ana', 'spc', 'fit', 'doc', 'hoy', 'ysc'].filter(r => !has(r));
+  const r0 = S.rounds && S.rounds[0], pre = !S.round && r0 && r0.date > S.date, t = S.tac[cid] || {};
+  const yng = sq.filter(p => p.age <= 21).length, nm = L => L.slice(0, 4).map(p => esc(cmName(p.n))).join(', ') + (L.length > 4 ? ` and ${L.length - 4} more` : '');
+  return [
+    { k: 'resp', t: 'Decide what you do yourself', go: { s: 'resp' }, auto: !S.respAsk && !!(S.resp || S.respPre),
+      d: 'Which jobs are yours and which go to your staff: team talks, training, the market, contracts, the press. Every step below that your staff can do for you can also be handed over from here.' },
+    { k: 'board', t: 'Hear what the board expect', go: cl('board'),
+      d: `The board want <b>${esc(aim.name)}</b>. ${aim.text || ''} Transfer budget: <b>${cash(S.fin.budget)}</b>. On the Board screen you can also ask them for things once they trust you.` },
+    { k: 'squad', t: 'Get to know the squad', go: cl('trep'),
+      d: `${sq.length} players. The Team Report sums up the squad: its strong and weak positions, who is in form and who is not. Then look at the Squad screen player by player.` },
+    { k: 'tactics', t: 'Settle the formation and the side', go: cl('tactics'), keep: 'Keep the assistant\'s side',
+      d: `Your assistant has set the side up in ${esc(t.form || 'the club\'s usual shape')}, the way the club really plays. Change the formation, the eleven, the captain and the instructions, or keep his choice.` },
+    { k: 'setp', t: 'Set pieces and penalty takers', go: cl('tactics'), resp: ['setp'],
+      d: 'Who takes the corners, free kicks and penalties, and where the big men go. A set-piece coach or a coach can work it out for you.' },
+    { k: 'training', t: 'Plan the training', go: cl('training'), resp: ['tprog', 'itr', 'postr'],
+      d: 'The weekly programme, how hard they work, and individual training for the young players and for anyone learning a new position.' },
+    { k: 'staff', t: 'Fill the backroom', go: cl('staff'), resp: ['hire'],
+      d: miss.length ? `Nobody in these jobs yet: ${miss.map(r => STAFF_ROLES[r][0].toLowerCase()).join(', ')}. Each one helps somewhere (scouting, fitness, injuries, the youngsters, set pieces, the market).` : 'Every job in the backroom has someone in it. Look them over: a better man can be hired when one is free.' },
+    { k: 'con', t: 'Contracts running out', go: cl('plan'), resp: ['con'], auto: !exp.length,
+      d: exp.length ? `${exp.length} player${exp.length > 1 ? 's are' : ' is'} in the last year of his contract: ${nm(exp)}. Offer new terms to those you want, or let them go (or sell them now, while they still have a price).` : 'No contract runs out this season.' },
+    { k: 'market', t: 'Decide who stays and who goes', go: cl('plan'), resp: ['sell', 'loan'],
+      d: 'The Squad Planner shows the squad by position and year. Transfer-list or loan out the men you will not use; a director of football can answer bids for fringe players and send young players out on loan.' },
+    { k: 'scout', t: 'Set your scouts to work', go: { s: 'find' }, resp: ['scas', 'recruit'],
+      d: 'Find Players searches every league; your short list is where targets wait. Your scouts can be given assignments, and a director of football can bring three targets a month for your weakest position.' },
+    { k: 'youth', t: 'The youngsters', go: cl('dev'), resp: ['resv', 'yc', 'ment'],
+      d: `${yng} player${yng === 1 ? '' : 's'} aged 21 or under. The Development Centre: the reserves, mentoring, and the youth intake later in the season.` },
+    ...(pre ? [{ k: 'frd', t: 'The pre-season friendlies', go: { s: 'friendlies' }, resp: ['frd'],
+      d: `The board have arranged the first friendlies; the league starts on ${fmtDate(r0.date, true)}. Add or change matches on the free days.` }] : []),
+    { k: 'med', t: 'The injured', go: cl('med'), auto: !inj.length,
+      d: inj.length ? `${inj.length} player${inj.length > 1 ? 's are' : ' is'} injured: ${nm(inj)}. The Medical Centre shows how long each is out.` : 'Nobody is injured.' },
+    { k: 'press', t: 'The press', go: { s: 'resp' }, resp: ['press'], keep: 'I will face the press myself',
+      d: 'The press want a word before and after the games. Face them yourself (what you say moves the players and the board), or leave it to your assistant: nothing gained, nothing lost.' }];
+}
+const obDone = st => !!(S.ob.done[st.k] || st.auto || obLeft(st));
+// visiting a step's screen ticks it
+const OB_TAB = { board: 'board', trep: 'squad', squad: 'squad', tactics: 'tactics', training: 'training', staff: 'staff', dev: 'youth', med: 'med' };
+function obSeen(){ if (!obOn()) return; let k = null;
+  if (V.s === 'club' && V.cid === me()) k = OB_TAB[V.tab]; else if (V.s === 'friendlies') k = 'frd'; else if (V.s === 'find') k = 'scout';
+  if (k && !S.ob.done[k]){ S.ob.done[k] = 1; save(); } }
+function obHand(st){ const out = []; S.resp = S.resp || {};
+  for (const k of st.resp || []){ const it = obRespIt(k), r = it && respRec(it); if (r){ S.resp[k] = r.role; out.push(r.x.n); } }
+  S.respPre = null; return [...new Set(out)]; }
+function scrOnboard(){
+  if (!obOn()){ go({ s: 'home' }); return; }
+  const L = obSteps(), i = clamp(V.i ?? S.ob.i ?? 0, 0, L.length - 1), st = L[i], ok = L.filter(obDone).length, to = j => { V = { s: 'onboard', i: j }; view(); }; S.ob.i = i;
+  const left = obLeft(st), who = (st.resp || []).map(k => { const it = obRespIt(k), r = it && respRec(it); return r ? r.x.n : null; }).filter(Boolean);
+  const list = `<div class="oblist">${L.map((x, j) => `<button data-obi="${j}" class="${j === i ? 'on' : ''} ${obDone(x) ? 'ok' : ''}"><span>${obDone(x) ? '✓' : j + 1}</span>${esc(x.t)}</button>`).join('')}</div>`;
+  const acts = [`<button class="btn sm go" id="obgo">Open</button>`,
+    st.resp && !left ? (who.length ? `<button class="btn sm" id="obhand">Leave it to ${esc([...new Set(who)].join(' and '))}</button>` : `<span class="small dim">Nobody on your staff can take this on yet.</span>`) : '',
+    left ? `<span class="small">Left to your staff. <button class="lnk" id="obback">Take it back</button></span>` : '',
+    !obDone(st) ? `<button class="btn sm" id="obok">${st.keep || 'Done'}</button>` : (S.ob.done[st.k] ? `<button class="lnk" id="obundo">Not done yet</button>` : '')].filter(Boolean).join(' ');
+  const body = `<p>${ok === L.length ? `<b>All done.</b> You know the club; from here the calendar is yours. This list stays under Home until you close it.` : `Your first days at ${esc(club(me()).name)}: ${ok} of ${L.length} done. Take them in any order; nothing here is required, and the calendar can go on at any time.`}</p>
+    <div class="cols2"><div>${list}</div><div class="nmsg"><h2>${i + 1}. ${esc(st.t)}</h2><p>${st.d}</p><div class="tools" style="flex-wrap:wrap;gap:8px">${acts}</div>
+    <div class="tools" style="margin-top:14px"><button class="btn sm" id="obprev" ${i ? '' : 'disabled'}>Previous step</button><span style="flex:1"></span><button class="lnk small" id="obclose">Close this list</button></div></div></div>
+    <style>.oblist{display:flex;flex-direction:column;gap:2px}.oblist button{display:flex;gap:10px;align-items:center;text-align:left;padding:8px 10px;border:0;border-left:3px solid transparent;border-radius:6px;background:var(--panel2,rgba(255,255,255,.04));color:inherit;font:inherit;font-weight:600;cursor:pointer}
+    .oblist button span{width:18px;text-align:center;opacity:.6;font-weight:400}.oblist button.ok span{color:var(--win);opacity:1}.oblist button.on{border-left-color:var(--win);background:rgba(255,255,255,.09)}</style>`;
+  frame(ofClub(me(), { title: 'First Days', short: 'First Days', sub: esc(club(me()).name), body, next: () => i < L.length - 1 ? to(i + 1) : go({ s: 'home' }) }));
+  const on = (sel, f) => { const el = $(sel); if (el) el.addEventListener('click', f); };
+  document.querySelectorAll('[data-obi]').forEach(d => d.addEventListener('click', () => to(+d.dataset.obi)));
+  on('#obgo', () => { S.ob.done[st.k] = S.ob.done[st.k] || (st.k === 'resp' ? 0 : 1); save(); go(st.go); });
+  on('#obhand', () => { const n = obHand(st); save(); toast(n.length ? `${n.join(' and ')} will look after it.` : 'Nobody on your staff can take this on.'); view(); });
+  on('#obback', () => { for (const k of st.resp || []) S.resp[k] = 'me'; S.respPre = null; save(); view(); });
+  on('#obok', () => { S.ob.done[st.k] = 1; if (st.k === 'press') for (const k of st.resp) (S.resp = S.resp || {})[k] = 'me'; save(); to(Math.min(i + 1, L.length - 1)); });
+  on('#obundo', () => { delete S.ob.done[st.k]; save(); view(); });
+  on('#obprev', () => to(i - 1));
+  on('#obclose', () => { S.ob = null; save(); go({ s: 'home' }); });
+}
+// the home screen's box: how far along you are, the next thing to do
+function obBox(){ if (!obOn()) return ''; const L = obSteps(), ok = L.filter(obDone).length, nx = L.findIndex(x => !obDone(x));
+  return `<div class="nact" style="margin:10px 0"><span><b>First days at ${esc(club(me()).name)}</b>: ${ok} of ${L.length} done${nx >= 0 ? `. Next: ${esc(L[nx].t)}` : '. All done'}.</span><button class="btn sm go" id="hob" data-obn="${Math.max(0, nx)}">${nx >= 0 ? 'Continue' : 'Open'}</button></div>`; }
 function scrResp(){
   ensureStaff(); const first = V.first || S.respAsk, cur = S.respPre;
   const rec = it => { const r = respRec(it); if (!r) return `<span class="small dim">Nobody on your staff can take this on: it needs ${it[3].map(x => `a ${(STAFF_ROLES[x] || ['chief scout'])[0].toLowerCase()}`).join(' or ')}.</span>`;
@@ -8410,7 +8493,7 @@ function scrResp(){
   frame(ofClub(me(), { title: 'Responsibilities', short: 'Responsibilities', sub: esc(club(me()).name), body }));
   document.querySelectorAll('.seg[data-resp] button').forEach(b => b.addEventListener('click', () => { (S.resp = S.resp || {})[b.parentElement.dataset.resp] = b.dataset.v; S.respPre = null; save(); view(); }));
   document.querySelectorAll('[data-rpre]').forEach(b => b.addEventListener('click', () => { respPreset(b.dataset.rpre); save(); view(); toast(`${RESP_PRE.find(x => x[0] === b.dataset.rpre)[1]}: your staff know what is theirs.`); }));
-  const ok = $('#respok'); if (ok) ok.addEventListener('click', () => { delete S.respAsk; save(); go({ s: 'home' }); });
+  const ok = $('#respok'); if (ok) ok.addEventListener('click', () => { delete S.respAsk; if (obOn()){ S.ob.done.resp = 1; save(); go({ s: 'onboard', i: 1 }); return; } save(); go({ s: 'home' }); });
 }
 // the jobs your staff do for you, day by day
 function delegTick(){
@@ -9012,6 +9095,7 @@ function takeJob(cid){
   (S.hist = S.hist || []).push({ d: S.date, c: cid, t: `Hired as ${c.name} manager` });
   news('board', `Welcome to ${c.name}`, `The chairman has appointed ${esc(S.manager)} as manager. The board's expectation: <b>${AIMS[S.aim].name}</b>.`);
   S.respAsk = 1;   // the home screen opens Responsibilities first
+  obStart(cid);   // then the first days' list
 }
 /* ---- a manager of another club, or one out of work: who he is, where, how his side is doing, what he has won in this
    game and what he thinks of you. Any manager's name, wherever it stands, opens him ---- */
@@ -9476,7 +9560,7 @@ function scrHome(){
   const recH = `<dl class="kv"><dt>Clubs managed</dt><dd>${[...new Set([...H.map(x => x.c), cid])].filter(x => club(x).name !== '?').map(x => `<span class="lk" data-lc="${x}">${esc(club(x).name)}</span>`).join(', ')}</dd>${bigs ? `<dt>Biggest win</dt><dd>${bigs.s[0]}-${bigs.s[1]} v <span class="lk" data-lc="${bigs.o}">${esc(club(bigs.o).name)}</span> <span class="small dim">(${shortDate(bigs.d)})</span></dd>` : ''}<dt>Unbeaten run</dt><dd>${streak} match${streak === 1 ? '' : 'es'}</dd><dt>Goals</dt><dd>${tot.gf} for, ${tot.ga} against</dd></dl>`;
   const tlH = H.length ? `<table><tbody>${H.slice(-7).reverse().map(x => `<tr><td><span class="pill">${shortDate(x.d)}</span></td><td class="small">${esc(x.t)}</td></tr>`).join('')}</tbody></table>` : '<p class="dim">The story starts now.</p>';
   const newsH = `<table><tbody>${S.news.slice(0, 5).map((n, i) => `<tr class="click" data-hn="${i}"><td class="small dim">${shortDate(n.d)}</td><td>${n.n ? '<b>' : ''}${esc(n.t)}${n.n ? '</b>' : ''}</td></tr>`).join('')}</tbody></table>`;
-  const body = `${hero}${alert}<div class="ovgrid">
+  const body = `${hero}${alert}${obBox()}<div class="ovgrid">
     ${box('Next match', nextH, lnk({ s: 'club', cid, tab: 'fix' }, 'Fixtures'))}${box('The board', boardH, lnk({ s: 'club', cid, tab: 'board' }, 'Board'))}
     ${box('Form', formH, lnk({ s: 'club', cid, tab: 'last' }, 'Last match'))}${box('This season', seasonH, lnk({ s: 'comp', tab: 'table' }, 'Table'))}
     ${J ? box(`${flag(J.n)} ${esc(J.n)}`, ntH, lnk({ s: 'nation', n: J.n }, 'National team')) : ''}${box('The squad', pulseH, lnk({ s: 'club', cid, tab: 'squad' }, 'Squad'))}
@@ -9487,6 +9571,7 @@ function scrHome(){
   document.querySelectorAll('[data-hv]').forEach(b => b.addEventListener('click', () => go(JSON.parse(b.dataset.hv))));
   document.querySelectorAll('[data-hn]').forEach(r => r.addEventListener('click', () => { const i = +r.dataset.hn; go({ s: 'news', f: 'all', i }); }));
   const ha = $('#hact'); if (ha) ha.addEventListener('click', () => go(acts[0].v));
+  const hb = $('#hob'); if (hb) hb.addEventListener('click', () => go({ s: 'onboard', i: +hb.dataset.obn }));
 }
 function scrManager(){
   const tab = V.tab || 'hist', all = allResults().filter(r => r.h === me() || r.a === me());
