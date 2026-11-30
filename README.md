@@ -897,3 +897,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Captains: when the captain or vice-captain leaves the squad (sold, released, loaned out), a message says so with the assistant's pick (the vice-captain moves up, the next senior regular becomes deputy) and buttons to take it. New responsibility "Captains": the assistant names them himself and reports, with an undo.
 
 - Inbox: pressing Continue with the inbox open no longer lands on the newest message (and marks it read unseen); it goes to the oldest unread. The message you are reading stays put when new ones arrive above it.
+
+- The injury-risk warning comes on the morning of the match (most tired men recover in the days before), not in the weekly round. Staff signings are titled "<staff> signs <player> from <club>", without a repeated contract line or an empty "season so far". No transfer rumours about a man in his first two months at the club.

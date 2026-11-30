@@ -2056,6 +2056,8 @@ const matchLine = m => m ? `${esc(club(m.h).name)} v ${esc(club(m.a).name)}` : '
 /* ---- the papers say a little more: a short item gets its context. A man of yours: his season so far, his contract and
    his mood (and when an injured one is due back); another club's man: who he is and what he is worth; the board: how they
    rate you now ---- */
+// a man who joined you in the last two months: no rumours about him leaving, no 'season so far' of nothing
+const justIn = p => { const d = ((S.joinD || {})[p.id]); return !!d && daysBetween(d, S.date) < 60; };
 function newsMore(cat, title, body, a){
   if (!S || !S.pl || /<br>/.test(body) || ['social', 'match'].includes(cat)) return '';
   const plain = String(body).replace(/<[^>]+>/g, ''); if (plain.length > 170) return '';
@@ -2063,8 +2065,9 @@ function newsMore(cat, title, body, a){
   if (p){ const q = ps(p.id), sn = esc(surname(p.n));
     if (p.club === me()){ const f = recentRt(q), c = (S.con || {})[p.id];
       if (cat === 'injury' && q.injD) out.push(`He should be back around ${fmtDate(day(S.date, Math.ceil(q.injD)))}.`);
-      if (!/games|goals/.test(plain)) out.push(`${sn}'s season so far: ${q.apps || 0} game${q.apps === 1 ? '' : 's'}, ${q.g || 0} goal${q.g === 1 ? '' : 's'}${q.a ? `, ${q.a} assist${q.a === 1 ? '' : 's'}` : ''}${f != null ? `, recent rating ${f.toFixed(1)}` : ''}.`);
-      if (c && !/contract/i.test(plain)) out.push(`His contract runs until 30.6.${String(c.y).slice(2)}; his morale is ${morWord(q.mor).toLowerCase()}.`); }
+      const signing = /\bsign(ed|s|ing)\b|\bjoins?\b/i.test(plain + ' ' + title);
+      if (!/games|goals/.test(plain) && !signing && !justIn(p)) out.push(`${sn}'s season so far: ${q.apps || 0} game${q.apps === 1 ? '' : 's'}, ${q.g || 0} goal${q.g === 1 ? '' : 's'}${q.a ? `, ${q.a} assist${q.a === 1 ? '' : 's'}` : ''}${f != null ? `, recent rating ${f.toFixed(1)}` : ''}.`);
+      if (c && !/contract|until 30\.6\./i.test(plain)) out.push(`His contract runs until 30.6.${String(c.y).slice(2)}; his morale is ${morWord(q.mor).toLowerCase()}.`); }
     else if (p.club && club(p.club) && !/ is \d+/.test(plain)) out.push(`${sn} is ${p.age}, a ${cmPos(p.pos, p)} at ${esc(club(p.club).name)}${known(p) ? `, valued at ${valueOf(p)}` : ''}.`); }
   if (cat === 'board' && S.conf != null && !/confidence/i.test(plain)) out.push(`The board's confidence in you: ${S.conf >= 75 ? 'high' : S.conf >= 55 ? 'steady' : S.conf >= 35 ? 'wavering' : 'low'}.`);
   return out.length ? ' ' + out.join(' ') : '';
@@ -2774,7 +2777,7 @@ function passDays(n){
   transferTick();
   try { promTick(); sqPromTick(); relTick(); visEnsure(); } catch (e) { console.warn(e); }
   try { cgTick(); fanTick(); affTick(); agTick(); respTick(); dofTick(); delegTick(); frTick(); stTick(); deadlineTick(); buildTick(); trialTick(); } catch (e) { console.warn(e); }
-  contractWarn(); try { capTick(); } catch (e) { console.warn(e); }
+  contractWarn(); try { capTick(); medDay(); } catch (e) { console.warn(e); }
   if (!S.mstat || S.mstat.m !== S.date.slice(0, 7)) monthAwards();
   intlTick(); ntTick();
   try { pressTick(); } catch (e) { console.warn(e); }
@@ -6476,6 +6479,7 @@ function moveP(p, to, fee, note){
   try { if (S.club && note !== 'Loan' && (to === me() || from === me()) && from !== to){ socMove(p, from, to, fee); identMove(p, from, to, fee); } } catch (e) {}
   try { if (S.club && from === me() && fee > 0 && (fanFav() || {}).id === p.id) fanAdd(-6, `Sold their favourite, ${p.n}`); else if (S.club && to === me() && fee >= 25e6) fanAdd(3, `Signed ${p.n}`); } catch (e) {}
   p.club = to; S.moves = S.moves || {}; S.moves[p.id] = to;
+  if (S.club && to === me() && from !== to) (S.joinD = S.joinD || {})[p.id] = S.date;   // when he came: no rumours about him leaving straight away
   // across the divisions: a player going to the Championship leaves the league's list, one coming up joins it
   const ix = D.players.indexOf(p); if (LG.has(to) && ix < 0) D.players.push(p); else if (!LG.has(to) && ix >= 0) D.players.splice(ix, 1);
   const used = new Set(squadOf(to).filter(x => x !== p).map(x => x.no));
@@ -6501,7 +6505,7 @@ function rumours(open){
   if (Math.random() > (open ? .55 : .3)) { S.lastRum = S.date; return; }
   S.lastRum = S.date;
   const myq = club(me()).q, avg = q => { const L = q.rt.slice(-5); return L.length >= 3 ? L.reduce((t, v) => t + v, 0) / L.length : 0; };
-  const pool = squadOf(me()).filter(p => !onLoan(p) && !S.rum.some(x => x.id === p.id)).map(p => ({ p, w: Math.max(0, avg(ps(p.id)) - 6.6) * 3 + p.val / 40 })).filter(x => x.w > .25).sort((a, b) => b.w - a.w).slice(0, 8);
+  const pool = squadOf(me()).filter(p => !onLoan(p) && !S.rum.some(x => x.id === p.id) && !justIn(p)).map(p => ({ p, w: Math.max(0, avg(ps(p.id)) - 6.6) * 3 + p.val / 40 })).filter(x => x.w > .25).sort((a, b) => b.w - a.w).slice(0, 8);
   if (!pool.length) return;
   const x = pool[Math.floor(Math.pow(Math.random(), 1.5) * pool.length)].p;
   // a club a step up, for whom he would be good enough (no Real Madrid for a squad man of a middling side)
@@ -6640,7 +6644,7 @@ function cdealTick(){
 function dealStart(p, by, max, why){ S.deal = S.deal || {}; const x = (S.staff || []).find(y => y.id === by); if (!x) return;
   S.deal[p.id] = { by, max, d: S.date, why: why || 'you' }; (S.kn = S.kn || {})[p.id] = 1;   // he has been studied: every attribute known
   news('club', `${x.n} goes after ${p.n}`, `${esc(x.n)} will try to sign <span class="lk" data-lp="${p.id}">${esc(p.n)}</span> from ${esc(club(p.club).name)}, up to ${cash(max)} in fee${why === 'auto' ? ': he thinks he would improve the side' : ''}. You can take the deal over at any time.`, { do: [['Stop the deal', 'dealStop', p.id]], go: [{ l: 'His Transfer screen', v: { s: 'player', id: p.id, tab: 'tr' } }] }); }
-function dealEnd(p, txt, fail){ const d = dealOf(p.id); if (!d) return; const x = dealMan(d); delete S.deal[p.id]; if (fail) (S.dealNo = S.dealNo || {})[p.id] = S.season; if (txt) news('club', `${x ? x.n : 'Your staff'}: ${p.n}`, txt, { id: p.id }); }
+function dealEnd(p, txt, fail, ttl){ const d = dealOf(p.id); if (!d) return; const x = dealMan(d); delete S.deal[p.id]; if (fail) (S.dealNo = S.dealNo || {})[p.id] = S.season; if (txt) news('club', ttl || `${x ? x.n : 'Your staff'}: the deal for ${p.n} is off`, txt, { id: p.id }); }
 // each day in a window: the next step of every deal
 function dealTick(){
   if (!S.deal || !windowOpen()) return;
@@ -6662,7 +6666,8 @@ function dealTick(){
       const no = willJoin(p, b); if (no){ b.st = 'off'; dealEnd(p, `${cn} agreed a fee, but ${esc(no)}`, 1); continue; }
       const n = cnOpen(p, 'sign', b), a = n.ask, o = { w: a.w, y: a.y, role: a.role, ix: { sign: a.sign, rel: a.rel }, loy: a.loy, af: a.af };
       const need = cnNeed(p, n, o); o.w = Math.max(500, Math.ceil(need * (1 + Math.max(0, 14 - (x.mm || 10)) * .01) / 500) * 500);
-      if (cnDone(p, 'sign', b, o)){ dealEnd(p, `${nm} has signed <span class="lk" data-lp="${p.id}">${esc(p.n)}</span> from ${cn} for ${cash(b.fee)}, on ${wage(o.w)} until 30.6.${String(S.season + o.y).slice(2)}.`); }
+      const fromN = club(p.club).name;
+      if (cnDone(p, 'sign', b, o)){ dealEnd(p, `${nm} has signed <span class="lk" data-lp="${p.id}">${esc(p.n)}</span> from ${cn} for ${cash(b.fee)}, on ${wage(o.w)} until 30.6.${String(S.season + o.y).slice(2)}.`, 0, `${x.n} signs ${p.n} from ${fromN}`); }
       else { b.st = 'off'; dealEnd(p, `The deal for <b>${esc(p.n)}</b> fell through at the last: the money (fee, agent and signing-on) is not in the budget.`); } } }
 }
 // who would improve the side: a man the staff know, better than the starters of his line, within the budget
@@ -8887,12 +8892,14 @@ const injSideMul = sd => sd.on.length ? sd.on.reduce((t, x) => t + injMul(x.p), 
 const physioOf = () => (S.staff || []).filter(x => x.role === 'phys').sort((a, b) => b.ph - a.ph)[0] || null;
 const injRiskSeen = p => { const ph = physioOf(), e = 4 + (20 - (ph ? ph.ph : 8)) * 1.1, v = injRiskV(p) + (rng(`ir-${p.id}-${S.date}`)() * 2 - 1) * e;
   return v >= 45 ? ['High', 'var(--loss)', 2] : v >= 28 ? ['Moderate', '#f2a65a', 1] : ['Low', 'var(--win)', 0]; };
-function medWeek(){
+function medWeek(){}   // the injury-risk warning now comes on match-day morning (medDay)
+function medDay(){
+  const nx0 = nextFixture(me()); if (!nx0 || nx0.date !== S.date || S.medD === S.date) return; S.medD = S.date;
   // the warning is about the next match: a man tired today but fresh by then is no worry
   const nx = nextFixture(me()), ahead = nx ? Math.max(0, daysBetween(S.date, nx.date)) : 0, ph0 = physioOf(), e0 = 4 + (20 - (ph0 ? ph0.ph : 8)) * 1.1;
   const ft = firstTeam(me()), L = squadOf(me()).filter(p => ft.has(p.id) && !ps(p.id).injD && injRiskV(p, ahead) + (rng(`ir-${p.id}-${S.date}`)() * 2 - 1) * e0 >= 45);
   if (!L.length) return; const ph = physioOf();
-  news('injury', 'Injury risk', `${ph ? `Your head physio, ${esc(ph.n)}` : 'The medical staff'}: ${L.slice(0, 4).map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`).join(', ')} ${L.length > 1 ? 'are' : 'is'} at high risk of injury. A rest would do ${L.length > 1 ? 'them' : 'him'} good.`);
+  news('injury', 'Injury risk for today\'s game', `${ph ? `Your head physio, ${esc(ph.n)}` : 'The medical staff'}: ${L.slice(0, 4).map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`).join(', ')} ${L.length > 1 ? 'are' : 'is'} still at high risk of injury on the morning of today's game. Leaving ${L.length > 1 ? 'them' : 'him'} out, or on the bench, would be wise.`);
 }
 function clubMedical(cid, o){
   const sq = squadOf(me()).filter(p => !onLoan(p)), inj = sq.filter(p => ps(p.id).injD).sort((a, b) => ps(b.id).injD - ps(a.id).injD), ph = physioOf(), ft = firstTeam(me());
