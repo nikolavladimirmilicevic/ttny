@@ -746,6 +746,14 @@ span.flag{display:inline-flex;align-items:center;vertical-align:middle;line-heig
 .fsbar:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;background:#151515;color:#F3EFE6;font:600 12px/1.3 var(--body);padding:6px 9px;border-radius:7px;z-index:20;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .fsbar:first-child:hover::after{left:0;transform:none}.fsbar:last-child:hover::after{left:auto;right:0;transform:none}
 .ppitch .pc.ptrn{outline:2px dashed #FFFFFF!important;outline-offset:2px!important;box-shadow:0 0 0 4px rgba(0,0,0,.35)}
+.tcard{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 22px;border-radius:12px;background:#151515;color:#F3EFE6;box-shadow:0 8px 28px rgba(0,0,0,.3);animation:tcard 2.3s ease both;pointer-events:none}
+.tcard b{font:700 18px/1.1 var(--display);text-transform:uppercase;letter-spacing:.05em}.tcard span{font:600 12px/1.2 var(--body);text-transform:uppercase;letter-spacing:.12em;color:#E8B930}
+.tcard.am span{color:#9FD3FF}
+@keyframes tcard{0%{opacity:0;transform:translate(-50%,-14px) scale(.96)}12%{opacity:1;transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-8px)}}
+.dday.today.hflip{animation:hflip 1.1s ease}.dday.today.hflip .ampm{animation:hpill .7s cubic-bezier(.2,.8,.2,1)}
+@keyframes hflip{0%{background:var(--panel)}25%{background:#151515;color:#F3EFE6;transform:scale(1.06)}100%{background:var(--panel);transform:scale(1)}}
+@keyframes hpill{0%{transform:scale(2.4) rotate(-12deg);opacity:0}60%{transform:scale(.9)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.tcard,.dday.today.hflip,.dday.today.hflip .ampm{animation:none}}
 </style>
 </head><body>
 <div id="app"><p class="loading">Loading…</p></div>
@@ -4479,10 +4487,18 @@ function sureBox(title, text, yes, onYes){
   const close = () => d.remove(); d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-no]')) close(); else if (e.target.closest('[data-yes]')) { close(); onYes(); } });
   document.body.appendChild(d); d.querySelector('[data-yes]').focus();
 }
-let STRIP_LAST = null;
+let STRIP_LAST = null, STRIP_HALF = null;
 function stripAnim(){
   const el = document.querySelector('.dstrip'); if (!el || !S) return;
-  const n = STRIP_LAST ? daysBetween(STRIP_LAST, S.date) : 0; STRIP_LAST = S.date;
+  const n = STRIP_LAST ? daysBetween(STRIP_LAST, S.date) : 0, prevH = STRIP_HALF; STRIP_LAST = S.date;
+  const half = (el.querySelector('.dday.today .ampm') || {}).textContent || '', key = S.date + half; STRIP_HALF = key;
+  // the clock moving on, said out loud: a card under the strip with the day and the part of it (morning, afternoon, evening)
+  if (prevH && prevH !== key && !LIVE){
+    const pm = half === 'PM', d = new Date(S.date + 'T12:00:00'), wd = d.toLocaleDateString('en-GB', { weekday: 'long' }), dm = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+    const what = S.eve === S.date ? 'Evening, after the match' : pm ? 'Afternoon' : 'Morning';
+    document.querySelectorAll('.tcard').forEach(x => x.remove());
+    const c = document.createElement('div'); c.className = 'tcard ' + (pm ? 'pm' : 'am'); c.innerHTML = `<b>${wd}, ${dm}</b><span>${what}</span>`; document.body.appendChild(c); setTimeout(() => c.remove(), 2300);
+    const t = el.querySelector('.dday.today'); if (t && n <= 0){ t.classList.remove('hflip'); void t.offsetWidth; t.classList.add('hflip'); } }
   if (n <= 0) return;
   el.style.setProperty('--shift', Math.min(n, 7)); el.classList.remove('moved'); void el.offsetWidth; el.classList.add('moved');
   const t = el.querySelector('.dday.today'); if (t) { t.classList.add('flip'); }
@@ -4819,11 +4835,12 @@ function scrNews(){
   if (V.f === 'social') return scrSocial();
   const F = V.f || 'all', cats = NEWS_CATS;
   const L = S.news.filter(n => !cats[F] || cats[F].includes(n.c));
-  let i = V.i == null ? 0 : Math.min(V.i, L.length - 1); const cur = L[i];
+  if (V.i == null){ let j = -1; for (let k = L.length - 1; k >= 0; k--) if (L[k].n){ j = k; break; } V = { ...V, i: Math.max(0, j) }; }   // opening the inbox: the oldest unread message first
+  let i = Math.min(V.i, L.length - 1); const cur = L[i];
   if (cur && cur.n){ cur.n = 0; save(); }
   const slot = n => n.c === 'match' || n.c === 'discipline' ? 'EVE' : n.c === 'injury' ? 'PM' : 'AM';
   frame({ title: `${esc(S.manager)} News`, top: [['all', 'All'], ['staff', 'Staff Reports'], ['club', 'Club & Board'], ['comp', 'Competitions'], ['inj', 'Injuries & Bans'], ['social', 'Social']], topOn: F,
-    onTab: t => { if (['media', 'trans', 'jobs', 'rec'].includes(t)){ go(t === 'media' ? { s: 'manager', tab: 'con' } : t === 'trans' ? { s: 'transfers' } : t === 'jobs' ? { s: 'managers', tab: 'jobs' } : { s: 'records' }); return; } V = { s: 'news', f: t, i: 0 }; view(); },
+    onTab: t => { if (['media', 'trans', 'jobs', 'rec'].includes(t)){ go(t === 'media' ? { s: 'manager', tab: 'con' } : t === 'trans' ? { s: 'transfers' } : t === 'jobs' ? { s: 'managers', tab: 'jobs' } : { s: 'records' }); return; } V = { s: 'news', f: t }; view(); },
     tools: `<span style="flex:1"></span><button class="btn sm" id="nextun" ${S.news.some(n => n.n) ? '' : 'disabled'}>Next Unread</button>`,
     body: L.length ? `<div class="nl">${L.map((n, j) => `<div data-i="${j}" class="${j === i ? 'on' : ''} ${n.n ? 'new' : ''}"><span>${WD[new Date(n.d + 'T12:00:00Z').getUTCDay()].slice(0, 3)} ${shortDate(n.d)}</span><span>${slot(n)}</span><b>${esc(n.t)}</b></div>`).join('')}</div>
       <div class="nmsg"><h2>${esc(cur.t)}</h2>${newsAct(cur) ? `<div class="nact"><span>Needs your answer</span><button class="btn sm go" id="nact">${newsAct(cur).btn}</button></div>` : ''}${cur.by ? `<p class="small dim">From ${esc(cur.by)}, for the board</p>` : ''}${cur.go || cur.do ? `<div class="tools" style="margin:6px 0 10px">${(cur.do || []).map((g, k) => `<button class="btn sm y" data-ndo="${k}" ${cur.dn ? 'disabled' : ''}>${esc(g[0])}</button>`).join('')}${(cur.go || []).map((g, k) => `<button class="btn sm" data-ngo="${k}">${esc(g.l)}</button>`).join('')}${cur.dn ? `<span class="small dim">${esc(cur.dn)}</span>` : ''}</div>` : ''}${cur.a && cur.a.xi ? xiPitchHTML(cur.a.xi) : ''}${cur.a ? newsGfx(cur.a) : ''}${/<br>/.test(cur.b) ? `<p>${cur.b}</p>` : ''}${(/<br>/.test(cur.b) ? '' : String(cur.b)).split(/(?<=\.)\s+(?=[A-Z])/).reduce((a, s, k) => { if (k % 2 === 0) a.push(s); else a[a.length - 1] += ' ' + s; return a; }, []).filter(p => p.trim()).map(p => `<p>${p}</p>`).join('')}</div>` : '<p class="empty">No news.</p>',
@@ -9377,7 +9394,7 @@ function socMove(p, from, to, fee){
 }
 function scrSocial(){
   const L = S.feed || [];
-  frame({ title: `${esc(S.manager)} News`, top: [['all', 'All'], ['staff', 'Staff Reports'], ['club', 'Club & Board'], ['comp', 'Competitions'], ['inj', 'Injuries & Bans'], ['social', 'Social']], topOn: 'social', onTab: t => { V = { s: 'news', f: t, i: 0 }; view(); },
+  frame({ title: `${esc(S.manager)} News`, top: [['all', 'All'], ['staff', 'Staff Reports'], ['club', 'Club & Board'], ['comp', 'Competitions'], ['inj', 'Injuries & Bans'], ['social', 'Social']], topOn: 'social', onTab: t => { V = { s: 'news', f: t }; view(); },
     body: L.length ? `<div class="soc">${L.map(x => `<div class="socp"><div class="soch"><b>@${esc(x.h)}</b><span class="small dim">${shortDate(x.d)}</span></div><div>${esc(x.t)}</div><div class="small dim">♥ ${x.l >= 1000 ? (x.l / 1000).toFixed(1) + 'K' : x.l}</div></div>`).join('')}</div><p class="small dim">Invented accounts reacting to your games and your transfers.</p>` : '<p class="empty">Nothing yet: the feed fills up with your first game.</p>' });
 }
 /* ---- the director of football: a member of staff (hire one in Search, Staff) who can take on transfers and contracts.
@@ -10549,7 +10566,7 @@ function viewMatch(){
   on('pause', () => { L.paused = true; clearTimeout(TIMER); liveSave(true); viewMatch(); });
   on('skip', () => sureBox('Play the rest of the match at once?', 'You will not be able to make changes before the final whistle.', 'To Full Time', skipToFT));
   function skipToFT(){ clearTimeout(TIMER); L.started = true; L.paused = true; L.atHT = false; M.auto = true; while (step(M)) L.others.forEach(o => step(o)); L.others.forEach(o => playOut(o)); liveSave(true); viewMatch(); }
-  on('done', () => { LIVE = null; liveDrop(); if (L.nt){ CTX = null; finishNT(M, L.nt); } else if (L.euq) finishEUQ(M); else if (L.fr) finishFr(M, L.fr); else if (L.shield) finishShield(M); else if (L.lc) finishLC(M, L.others); else if (L.usc) finishUSC(M); else if (L.fic) finishFIC(M); else if (L.cwc) finishCWC(M, L.others); else if (L.eu) finishEU(L.eu, M, L.others); else if (L.cup) finishCup(M, L.others); else finishLeague(M, L.others); S.eve = S.date; save(); HIST.push(V); V = { s: 'news', i: 0 }; view(); scrollTo(0, 0); });
+  on('done', () => { LIVE = null; liveDrop(); if (L.nt){ CTX = null; finishNT(M, L.nt); } else if (L.euq) finishEUQ(M); else if (L.fr) finishFr(M, L.fr); else if (L.shield) finishShield(M); else if (L.lc) finishLC(M, L.others); else if (L.usc) finishUSC(M); else if (L.fic) finishFIC(M); else if (L.cwc) finishCWC(M, L.others); else if (L.eu) finishEU(L.eu, M, L.others); else if (L.cup) finishCup(M, L.others); else finishLeague(M, L.others); S.eve = S.date; save(); HIST.push(V); V = { s: 'news' }; view(); scrollTo(0, 0); });
   document.querySelectorAll('[data-tsh]').forEach(b => b.addEventListener('click', () => shoutNow(b.dataset.tsh)));
   document.querySelectorAll('[data-spd]').forEach(b => b.addEventListener('click', () => { SPEED = +b.dataset.spd; OPT.spd = SPEED; saveOpt(); viewMatch(); }));
   document.querySelectorAll('[data-mt]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.mt; if (k === 'tactics'){ openMatchTac(); return; } MTAB = k; TB.sel = null; viewMatch(); }));
