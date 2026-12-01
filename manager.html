@@ -4485,6 +4485,7 @@ function menuTree(o, unread){
       // the other managers: where you stand among them, their awards, the jobs going, the greats
       { id: 'mgw', label: 'Managers', v: { s: 'managers', tab: 'rep' }, kids: [{ id: 'k.rep', label: 'Rankings', v: { s: 'managers', tab: 'rep' } }, { id: 'k.aw', label: 'Awards', v: { s: 'managers', tab: 'aw' } },
         { id: 'k.jobs', label: 'Jobs', v: { s: 'managers', tab: 'jobs' } }] },
+      { id: 'press', label: 'Press Room', v: { s: 'press' } },
       { id: 'hol', label: 'Holiday', v: { s: 'holiday' } }] },
     ...(mine ? [{ id: 'my', cls: 'myclub', label: esc(club(mine).name), v: cv(mine, 'ov'), kids: clubKids(mine) }] : []),
     { id: 'comp', label: esc(D.league), v: { s: 'comp', tab: 'ov' }, kids: [['ov', 'Overview'], ['table', 'Table'], ['fixtures', 'Fixtures'], ['pstats', 'Player Stats'], ['tstats', 'Team Stats'], ['awards', 'Awards'], ['refs', 'Referees']].map(([t, n]) => ({ id: 'cp.' + t, label: n, v: { s: 'comp', tab: t } })).concat([{ id: 'cp.rec', label: 'Records', v: { s: 'records' } }]) },
@@ -9388,7 +9389,7 @@ function obSteps(){
       d: `The board have arranged the first friendlies; the league starts on ${fmtDate(r0.date, true)}. Add or change matches on the free days.` }] : []),
     { k: 'med', t: 'The injured', go: cl('med'), auto: !inj.length,
       d: inj.length ? `${inj.length} player${inj.length > 1 ? 's are' : ' is'} injured: ${nm(inj)}. The Medical Centre shows how long each is out.` : 'Nobody is injured.' },
-    { k: 'press', t: 'The press', go: { s: 'resp' }, resp: ['press'], keep: 'I will face the press myself',
+    { k: 'press', t: 'The press', go: { s: 'press' }, resp: ['press'], keep: 'I will face the press myself',
       d: 'The press want a word before and after the games. Face them yourself (what you say moves the players and the board), or leave it to your assistant: nothing gained, nothing lost.' }];
 }
 const obDone = st => !!(S.ob.done[st.k] || st.auto || obLeft(st));
@@ -10624,11 +10625,12 @@ function pressClose(skip){
   const Pz = S.press; Pz.done = true;
   if (skip){ if (!Pz.ctx.nt) S.conf = clamp(S.conf - .5, 0, 100); news('board', 'Your assistant faced the press', 'Your assistant manager took the press conference. Nothing he said will make the headlines.'); return; }
   const best = Pz.ans.find(x => ['Bold', 'Critical', 'Referee', 'Passionate', 'Demanding'].includes(x.tone)) || Pz.ans[0];
+  (S.prLog = S.prLog || []).unshift({ d: Pz.d, k: Pz.kind, o: pressOpp(Pz.ctx), ans: Pz.ans.map(x => ({ q: x.q, a: x.a, t: x.tone })) }); S.prLog = S.prLog.slice(0, 8);
   news('club', `${S.manager}: "${best.a.replace(/[.!]$/, '')}"`, `${Pz.kind === 'pre' ? 'Before the game against' : 'After the game against'} ${esc(pressOpp(Pz.ctx))} you told the press:${Pz.ans.map(x => `<br><span class="dim">${esc(x.q)}</span><br><b>"${esc(x.a)}"</b>`).join('')}`);
 }
 function scrPress(){
   const Pz = S.press;
-  if (!Pz){ go({ s: 'home' }); return; }
+  if (!Pz || (Pz.done && Pz.d !== S.date)){ pressRoom(); return; }
   const outs = PRESS_OUT[HOME] || PRESS_OUT.ENG, cur = Pz.qs[Pz.i], last = Pz.ans[Pz.ans.length - 1];
   const [hk1, hk2] = Pz.ctx.nt ? kitN(S.ntJob ? S.ntJob.n : '') : kitOf(me()), head = `<div class="ovclub" style="--k1:${hk1};--k2:${hk2}">${Pz.ctx.nt ? `<span class="bigflag">${flagOf(pressUs(Pz.ctx))}</span>` : crest(me(), 'bigcr')}<div class="ovci"><div class="ovcn">${Pz.kind === 'pre' ? 'Pre-match' : 'Post-match'} press conference</div><div class="small dim">${esc(pressUs(Pz.ctx))} v ${esc(pressOpp(Pz.ctx))}${Pz.ctx.comp ? ' · ' + esc(Pz.ctx.comp) : ''} · ${fmtDate(Pz.ctx.d)}</div></div></div>`;
   const past = Pz.ans.map(x => `<div class="ovc" style="margin-bottom:8px"><div class="small dim">${esc(x.q)}</div><div><b>"${esc(x.a)}"</b> <span class="small dim">(${esc(x.tone)})</span></div><div class="small yel">${esc(x.r)}</div></div>`).join('');
@@ -10640,6 +10642,17 @@ function scrPress(){
   document.querySelectorAll('[data-pra]').forEach(b => b.addEventListener('click', () => { pressAnswer(+b.dataset.pra); save(); view(); }));
   const sk = $('#prskip'); if (sk) sk.addEventListener('click', () => { pressClose(true); save(); go({ s: 'home' }); });
   const dn = $('#prdone'); if (dn) dn.addEventListener('click', () => go({ s: 'home' }));
+}
+// the press room between conferences: who faces them, when they will next want a word, and what you said lately
+function pressRoom(){
+  const ass = assOf(), mine = whoDoes('press') === 'me', L = S.prLog || [];
+  const body = `<div class="ovc"><div class="ovh"><span>Who faces the press</span></div>
+      <div class="tools" style="margin:6px 0"><span class="seg" id="prwho"><button data-v="me" class="${mine ? 'on' : ''}">I do</button>${ass ? `<button data-v="ass" class="${mine ? '' : 'on'}">${esc(ass.n)}</button>` : ''}</span></div>
+      <p class="small dim">${mine ? 'What you say moves the players and the board, for better or worse: a bold word before a game you then lose is remembered.' : `${ass ? esc(ass.n) : 'Your assistant'} keeps it simple: nothing gained, nothing lost.`}</p></div>
+    <div class="ovc"><div class="ovh"><span>When they want a word</span></div><p>Before the big games: derbies, finals and semi-finals, European nights and the visits of the league's top sides. After the results that make headlines: heavy wins and defeats, a red card, a late goal. Between those, now and then. A conference waiting for you shows on the home screen and in your inbox.</p></div>
+    ${L.length ? `<div class="ovc"><div class="ovh"><span>What you said lately</span></div>${L.map(x => `<div style="margin:8px 0"><div class="small dim">${fmtDate(x.d)} · ${x.k === 'pre' ? 'before' : 'after'} the game against ${esc(x.o)}</div>${x.ans.map(y => `<div class="small"><span class="dim">${esc(y.q)}</span> <b>"${esc(y.a)}"</b> <span class="small yel">${esc(y.t)}</span></div>`).join('')}</div>`).join('')}</div>` : ''}`;
+  frame({ title: 'Press Room', short: 'Press', body });
+  document.querySelectorAll('#prwho button').forEach(b => b.addEventListener('click', () => { S.resp = S.resp || {}; S.resp.press = b.dataset.v; S.respPre = null; save(); view(); }));
 }
 // a bold word before the game, and then a defeat: the squad and the board remember
 function pressBoldCheck(x, nt){ const B = S.pressBold; if (!B || B.d !== S.date || !!B.nt !== !!nt) return; if (x.w === (nt ? S.ntJob.n : me())) return;
