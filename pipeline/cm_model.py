@@ -1137,6 +1137,12 @@ def unify(out, world, people, squads, lastseen, season, today):
             t = TM_FACTS.get(str(x['id'])) or {}
             if t.get('eur'): x['val'] = round(t['eur'] / 1.17, 2 if t['eur'] < 1.17 else 1)
             if t.get('con'): x['cy'] = int(t['con'])
+            # a player page's birth date, height, foot and main position, in the foreign sections too
+            if t.get('dob'): x['bd'] = t['dob']; x['age'] = age_of({'bd': t['dob']}, today)
+            if t.get('ht'): x['ht'] = t['ht']
+            if t.get('ft'): x['ft'] = t['ft']
+            if t.get('pos') and x.get('prim') != t['pos']:
+                x['prim'] = t['pos']; x['pos'] = [t['pos']] + [q for q in (x.get('pos') or []) if q != t['pos']]
     print(f'  every player modelled alike; {moved} moved and {added} new from the API squads')
 
 
