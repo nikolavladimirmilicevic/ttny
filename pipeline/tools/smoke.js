@@ -50,7 +50,7 @@ const fail = m => { console.error('SMOKE FAILED: ' + m); process.exit(1); };
       if (nc < 10 || np < 200) fail(`manager: only ${nc} clubs and ${np} players`);
       // the calendar moves on day by day: Continue until the pre-match screen of the first match
       for (let i = 0; i < 15 && !(await m.$('#cont')); i++){
-        if (await m.$('#fn')) await m.fill('#fn', 'Test'); if ((await m.$('[data-nat]')) && !(await m.$('.nat.on'))) await m.click('[data-nat]');
+        if (await m.$('#fn')) { await m.fill('#fn', 'Test'); if (await m.$('#dob')) await m.fill('#dob', '1980-03-15'); } if ((await m.$('[data-nat]')) && !(await m.$('.nat.on'))) await m.click('[data-nat]');
         for (const sel of ['[data-club]', '#take', '#yes', '#fok', '#next']){ const el = await m.$(sel + ':not([disabled])'); if (el){ await el.click(); break; } }
         await m.waitForTimeout(200);
       }
