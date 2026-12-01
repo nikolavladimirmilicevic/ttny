@@ -923,3 +923,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Menus tidied. Office: Career (History, Contract, Goals, Coaching Badges, Relationships, Wealth, Season Review) and a separate Managers group (Rankings, Awards, Jobs, Hall of Fame). Matches: your league under its own name, the domestic cups as their own item (Cups, or the one cup), Europe ("Matchdays" for the matches), a single intercontinental cup as one item, Internationals, and the other leagues grouped at the end. Market: Player Search, Short List, Scouting, Transfers, Free Agents, More Searches.
 
 - Manager reputation and job-security pills (and the Hall of Fame scores) are readable again: light tints with dark ink, red for the bad end, green for the good end, solid green at the top.
+
+- Whether another club's player would join you is no longer known by default: it shows once a scout has reported on him, you have sounded out his agent or made a bid ("Nobody knows yet" before). Some of a player's likes and dislikes are public from the start, more for famous men and for men playing in your country or born there; the rest still comes out over time.
