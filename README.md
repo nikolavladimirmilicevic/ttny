@@ -913,3 +913,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Album stickers: flag and crest back above the picture; the number a little smaller, clear of the edges.
 
 - Club overview "This season": Europe shows where the club is now; during the qualifying rounds that is the cup of its current tie (marked "qualifying"), not the league-phase place it holds as a stand-in. Next Match preview and the opponent on the tactics pitch: players open on a click. The recent-clubs rows are gone from the menu; a clock button between search and options lists the last 10 players, clubs, nations, competitions and coaches you opened.
+
+- Relationships: you appear by name (Surname, I.) like everyone else; likes and dislikes list clubs A–Z, then players A–Z, then managers and staff A–Z; empty rows (Likes, Dislikes, Friends here) are left out. "Has also played for": his other clubs A–Z, then his national team; left out when there is none.

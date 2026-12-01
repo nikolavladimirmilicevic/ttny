@@ -5845,7 +5845,7 @@ function playerCard(p, q, con, born){
   const real = '';   // the game starts with the current season: last season's real numbers are not shown
   // under the tabs, as in CM 01/02: born, age, nationality (career caps are not in the data, so none are shown)
   const nat = p.nat ? `${flag(p.nat)}<span class="lk" data-ln="${esc(ntName(p.nat))}">${esc(DEMONYM[p.nat] || p.nat)}</span>.` : '';
-  const past = (() => { const L = pastClubs(p); return L.length ? `<div class="small dim pastl">Has played for ${L.map(esc).join(', ')}.</div>` : ''; })();
+  const past = (() => { const t = pastLine(p); return t ? `<div class="small dim pastl">${t}</div>` : ''; })();
   return `<div class="born cmborn">${born}. ${nat}${past}${onLoan(p) ? `<div class="loanl">On loan at <b>${esc(p.lo)}</b> until June ${D.season + 1}</div>` : ''}${(() => { const ln = (S.loans || {})[p.id]; if (!ln) return '';
       const q2 = ps(p.id), mine2 = ln.from === me(); return `<div class="loanl">${mine2 ? '<b>Your player, out on loan</b>: ' : ''}on loan at <span class="lk" data-lc="${ln.to}"><b>${esc(club(ln.to).name)}</b></span> from <span class="lk" data-lc="${ln.from}">${esc(club(ln.from).name)}</span> until 30 June ${S.season + 1}${q2.apps ? `; ${q2.apps} game${q2.apps > 1 ? 's' : ''} there so far, ${q2.g || 0} goal${q2.g === 1 ? '' : 's'}${recentRt(q2) != null ? `, form ${recentRt(q2).toFixed(1)}` : ''}` : '; no games there yet'}.${mine2 ? ' He can be called back while a transfer window is open (Squad, Out on Loan).' : ''}</div>`; })()}</div>
     <div class="cmattr">${col(0)}${col(1)}${col(2)}</div>
@@ -6256,7 +6256,7 @@ function setupPlayer(p){
   const w = document.createElement('div'); w.className = 'mdl';
   w.innerHTML = `<div class="mdlb spcard" role="dialog" aria-modal="true"><h3>${p.no ? p.no + '. ' : ''}${esc(p.n)}</h3>
     <p>${flag(p.nat)}${esc(p.nat || '')} · ${cmPos(p.pos, p)} · age ${p.age}${p.ht ? ` · ${p.ht} cm` : ''}${ft ? ` · ${ft} foot` : ''}${p.style ? ` · ${esc(p.style)}` : ''} · value ${cash(p.val * 1e6)}</p>
-    ${(() => { try { const L = pastClubs(p); return L.length ? `<p class="small dim">Has played for ${L.map(esc).join(', ')}.</p>` : ''; } catch (e) { return ''; } })()}
+    ${(() => { const t = pastLine(p); return t ? `<p class="small dim">${t}</p>` : ''; })()}
     <div class="spcols"><div>${ks.slice(0, per).map(row).join('')}</div><div>${ks.slice(per, 2 * per).map(row).join('')}</div><div>${ks.slice(2 * per).map(row).join('')}</div></div>
     <div class="tools" style="justify-content:flex-end;margin-top:12px"><button class="btn y" data-x>Close</button></div></div>`;
   document.body.appendChild(w); const close = () => w.remove();
@@ -6924,8 +6924,10 @@ function likesJoin(p){ const L = likesOf(p), sq = squadOf(me());
   if (L.you <= -5){ revAdd(p, 'y'); return { no: `${p.n} will not play for you.` }; }
   const lp = L.ppl.find(id => sq.some(y => y.id === id)), lc = L.cl.includes(me()); return lp || lc || L.you >= 5 ? { yes: 1 } : {}; }
 function likesHTML(p){ const L0 = likesOf(p), sh = (pre, A) => A.filter(x => revHas(p, pre + x)), L = { cl: sh('c+:', L0.cl), dcl: sh('c-:', L0.dcl), ppl: sh('p+:', L0.ppl), dppl: sh('p-:', L0.dppl), mg: sh('m+:', L0.mg), dmg: sh('m-:', L0.dmg), st: [], dst: [], you: L0.you }, cR = id => `${crest(id)}${esc(club(id).name)}`, pR = id => { const q = P.get(id); return `<span class="lk" data-lp="${q.id}">${esc(cmName(q.n))}</span>`; };
-  const yes = [...L.cl.map(cR), ...L.ppl.map(pR), ...L.mg.map(esc), ...L.st.map(esc), ...(L.you >= 2 && revHas(p, 'y') ? ['<b>you</b>'] : [])], no = [...L.dcl.slice(0, 4).map(cR), ...L.dppl.map(pR), ...L.dmg.map(esc), ...L.dst.map(esc), ...(L.you <= -2 && revHas(p, 'y') ? ['<b>you</b>'] : [])];
-  return `<dt>Likes</dt><dd>${yes.length ? yes.join(', ') : '<span class="dim">Nothing he has let on</span>'}</dd><dt>Dislikes</dt><dd>${no.length ? `<span style="color:var(--loss)">${no.join(', ')}</span>` : '<span class="dim">Nothing he has let on</span>'}</dd>`; }
+  const az = (A, f) => A.slice().sort((a, b) => fold(f(a)).localeCompare(fold(f(b)))), cN = id => club(id).name, pN = id => cmName(P.get(id).n), me0 = S.manager ? cmName(S.manager) : 'You';
+  const people = (M, St, y) => az([...M, ...St, ...(y ? [me0] : [])], x => cmName(x)).map(x => x === me0 && y ? `<b>${esc(x)}</b>` : esc(cmName(x)));
+  const yes = [...az(L.cl, cN).map(cR), ...az(L.ppl, pN).map(pR), ...people(L.mg, L.st, L.you >= 2 && revHas(p, 'y'))], no = [...az(L.dcl.slice(0, 4), cN).map(cR), ...az(L.dppl, pN).map(pR), ...people(L.dmg, L.dst, L.you <= -2 && revHas(p, 'y'))];
+  return `${yes.length ? `<dt>Likes</dt><dd>${yes.join(', ')}</dd>` : ''}${no.length ? `<dt>Dislikes</dt><dd><span style="color:var(--loss)">${no.join(', ')}</span></dd>` : ''}`; }
 /* ==== likes and dislikes are hidden until the man says so: in an interview, after a game against a club he feels for,
    on meeting an old team-mate, when a friend leaves, in a row, when he turns you down, in a talk with you, in a scout's
    report. Only what he has let slip is shown ==== */
@@ -7046,7 +7048,10 @@ const foesOf = (p, L) => (L || squadOf(p.club)).filter(x => x.id !== p.id && ppO
 function pastClubs(p){ const L0 = [...new Set(spells(p).map(x => tmName(x[0])))], seenF = new Set(), L = L0.filter(n => { const f = fold(n).replace(/[^a-z0-9]/g, ''); if (seenF.has(f)) return false; seenF.add(f); return true; }); if (p.fr && !L.includes(tmName(p.fr))) L.push(tmName(p.fr)); for (const t of (S.transfers || []).filter(x => x.id === p.id)) if (t.from && !L.includes(t.from)) L.push(t.from); const fw = n => fold(n).replace(/[^a-z0-9 ]/g, '').trim(), same = (a, b) => { const x = fw(a), y = fw(b); return x === y || x.replace(/ /g, '') === y.replace(/ /g, '') || y.startsWith(x + ' ') || x.startsWith(y + ' '); };
   // one club under two names (BATE and BATE Borisov): the longer kept; "Novi SAD" as it should be written
   const M = L.filter(n => n !== club(p.club).name).filter((n, i, A) => !A.some((m, j) => j !== i && same(m, n) && (m.length > n.length || (m.length === n.length && j < i))));
-  return M.map(n => n.replace(/\bNovi SAD\b/g, 'Novi Sad')); }
+  return M.map(n => n.replace(/\bNovi SAD\b/g, 'Novi Sad')).sort((a, b) => fold(a).localeCompare(fold(b))); }
+// "Has also played for": his other clubs in alphabetical order, then his national team if he has played for it; nothing if neither
+function pastLine(p){ let L = []; try { L = pastClubs(p); } catch (e) {} const nt = (p.nt || (capOf(p.id)[0] || 0) > 0) && p.nat ? ntName(p.nat) : null; const A = [...L.map(esc), ...(nt ? [esc(nt)] : [])];
+  return A.length ? `Has also played for ${A.length > 1 ? A.slice(0, -1).join(', ') + ' and ' + A[A.length - 1] : A[0]}.` : ''; }
 // on the pitch: friends together a little better, men at odds a little worse (every side, so it evens out)
 function bondMul(side, x){ const on = side.on.filter(y => !y.off), key = on.map(y => y.id).join(',');
   if (side._bk !== key){ side._bk = key; side._bm = {}; for (const a of on){ let f = 0, e = 0; for (const b of on){ if (a === b) continue; const v = ppOf(a.p, b.p); if (v >= 4) f++; else if (v <= -3) e++; } side._bm[a.id] = 1 + clamp(Math.min(f, 3) * .004 - e * .008, -.02, .012); } }
@@ -7073,9 +7078,9 @@ function relPlayerHTML(p){
   const mine = p.club === me(), op = opWord(opOf(p.id)), L = squadOf(p.club).filter(x => x.id !== p.id), fr = friendsOf(p, L).filter(x => revHas(p, 'p+:' + x.id)).sort((a, b) => ppOf(p, b) - ppOf(p, a)).slice(0, 6), fo = foesOf(p, L).filter(x => revHas(p, 'p-:' + x.id)), pc = pastClubs(p);
   const why = x => { const r = []; if (x.nat === p.nat) r.push('compatriots'); else if (langOf(x) === langOf(p)) r.push(`both speak ${langOf(p)}`); if (p.fr && x.fr === p.fr) r.push(`both came from ${p.fr}`); else { const w = wereMates(p, x); if (w) r.push(`team-mates at ${tmName(w)}`); } if ((S.ment || []).some(m => (m.m === p.id && m.y === x.id) || (m.y === p.id && m.m === x.id))) r.push('mentor and pupil'); return r.join(', '); };
   const pl = x => `<span class="lk" data-lp="${x.id}">${esc(cmName(x.n))}</span>`;
-  return `<div class="ptitle">Relationships</div><dl class="kv" style="max-width:640px;margin:0 auto">${revHas(p, 'y') ? `<dt>His view of you</dt><dd style="color:${op[1]}"><b>${op[0]}</b></dd>` : ''}
-    <dt>Friends here</dt><dd>${fr.length ? fr.map(pl).join(', ') : '<span class="dim">Nobody you know of</span>'}</dd>
-    ${fo.length ? `<dt>At odds with</dt><dd style="color:var(--loss)">${fo.map(pl).join(', ')}</dd>` : ''}
+  return `<div class="ptitle">Relationships</div><dl class="kv" style="max-width:640px;margin:0 auto">${revHas(p, 'y') ? `<dt>His view of ${esc(S.manager ? cmName(S.manager) : 'you')}</dt><dd style="color:${op[1]}"><b>${op[0]}</b></dd>` : ''}
+    ${fr.length ? `<dt>Friends here</dt><dd>${fr.slice().sort((a, b) => fold(cmName(a.n)).localeCompare(fold(cmName(b.n)))).map(pl).join(', ')}</dd>` : ''}
+    ${fo.length ? `<dt>At odds with</dt><dd style="color:var(--loss)">${fo.slice().sort((a, b) => fold(cmName(a.n)).localeCompare(fold(cmName(b.n)))).map(pl).join(', ')}</dd>` : ''}
     ${likesHTML(p)}</dl>`; }
 function relSquadHTML(){
   const sq = squadOf(me()).filter(p => !onLoan(p)), pairs = [];
