@@ -939,3 +939,27 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Transfermarkt (1.12.2026): values, contract ends, birth dates, heights and feet from the player pages of Lankshear, Renato Veiga, Richarlison, Giay, Forbs, Kalimuendo, Sima, Osimhen, Pedri, Son, Malen and Kostoulas; the most valuable players of the Championship, Ligue 1 and Süper Lig pages (Bowen, Engels, Fer López, Mateus Mané, Vitinha, João Neves, Kvaratskhelia, Doué, Dembélé, Greenwood, Leão, Vlahović). Main positions: Giay right-back, Forbs and Greenwood right wingers, Son and Leão left wingers. A player page's birth date, height, foot and main position now apply in the foreign sections too.
 
 - Galatasaray's Barış Alper Yılmaz (in the data as "Barış Yılmaz"): his full name, €30M and left winger, from the Süper Lig page. A Transfermarkt name can now replace a short API name in any section.
+
+### 2026-12-01: the 24-point list
+- Numbers with two or more decimals show one (odds round to 0.1).
+- The "First days" strip leaves Home once every step is done or after 45 days.
+- The board's top target reads "Win the title".
+- Empty sections are hidden: trophy cabinet, ambitions, club overview boxes (results, key players, unavailable, arrivals, departures, next match), player stat lists such as red cards.
+- Date of birth is set only when the game starts; the profile no longer offers to set it.
+- The manager's wage is agreed when he takes a job: the club's average first-team wage scaled by his reputation (an unknown earns well under it), kept until he moves.
+- Director of football is the board's offer (two seasons at the club, a good reputation, high confidence), never a button.
+- An unknown manager shows as "Unproven" in the rankings, below the league's coaches.
+- World's Best Club Coach: the game awards it every January from the game's first year (the Champions League winner's coach, or in the first year the most dominant league leader's). The national team list, with no continuity, is gone.
+- Hall of Fame moved to Options (the gear).
+- Injury risk: a fresh man carries only a part of the other risks, and at 95% condition or more it is never shown as high.
+- Last match: competition, date and venue, and every player's rating with goals, assists and the man of the match.
+- Friendlies: your assistant finds an opponent of the kind you ask for (weaker, our level, stronger, domestic, abroad, a big club abroad); a particular club is asked from its page (Ask for a friendly).
+- Fixtures and results are one list of every round, opening on the next (home and the other leagues).
+- League Overview is the first tab and the menu's default; the race chart shows points behind the leader, your club in its colour, the rest in greys.
+- Europe: while the qualifying rounds are on, only the qualifying ties are shown; no league phase table, matchdays or knockout before they exist.
+- Job applications are answered a few days later (out of work: Wait for Replies), with an offer to accept or turn down.
+- Player search: every filter in one row; views General, Attributes (by group), Stats and Contracts as in the squad.
+- "Has also played for" never names "Free agent".
+- People search: the Age column only when everyone listed has an age.
+- An available member of staff's page carries no crest of your club.
+- A real move dated after the game's first day shows that first day.
