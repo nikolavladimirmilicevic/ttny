@@ -977,3 +977,6 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Once the screen title scrolls out of sight, a slim bar slides in along the top: the path from the menu (each step clickable), the screen and its tab, the previous / next arrows where the screen has them, and a button back to the top. On a phone it shows the title only.
 
 - Press Room (Office menu, and the First Days step "The press"): who faces the press (you or your assistant, switched there), when they want a word, and what you said at the last conferences. A conference waiting for you still opens straight away.
+
+- Europe: the league phase is drawn on 28 August. Before then the opponents and dates are unknown everywhere (the news, the Europe screen, the fixtures, the next match); on the day the draw comes in the news with your eight games.
+- Media predictions carry the bookmakers' prices: to win the league (the top four, and you) and to go down (the bottom four, and you if in the bottom half).

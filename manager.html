@@ -2015,7 +2015,13 @@ function mediaPred(){
   const order = CL.map(c => c.id).sort((a, b) => sc.get(a) - sc.get(b));
   S.pred = { s: S.season, order };
   const me_ = order.indexOf(me()) + 1, nm = id => esc(club(id).name);
-  news('club', 'Media predictions', `The press have had their say on the ${esc(D.league)} season. Favourites for the title: <b>${nm(order[0])}</b>, ahead of ${nm(order[1])} and ${nm(order[2])}. Tipped to go down: ${order.slice(-3).map(nm).join(', ')}.<br>They expect ${esc(club(me()).name)} to finish <b>${ordinal(me_)}</b>.`);
+  // the bookmakers' prices from the same view: the title from the top, relegation (three places) from the bottom, with a margin
+  const lo = Math.min(...sc.values()), hi = Math.max(...sc.values()), wT = new Map(CL.map(c => [c.id, Math.exp(-.42 * (sc.get(c.id) - lo))])), wR = new Map(CL.map(c => [c.id, Math.exp(.28 * (sc.get(c.id) - hi))]));
+  const sT = [...wT.values()].reduce((t, v) => t + v, 0), sR = [...wR.values()].reduce((t, v) => t + v, 0), nDown = Math.min(3, Math.max(1, CL.length - 17));
+  const tOdd = id => oddsRound(.9 / Math.max(.004, wT.get(id) / sT)), rOdd = id => oddsRound(.9 / Math.min(.8, Math.max(.004, nDown * wR.get(id) / sR)));
+  const meIn = order.slice(0, 3).includes(me()) || order.slice(-3).includes(me());
+  news('club', 'Media predictions', `The press have had their say on the ${esc(D.league)} season. Favourites for the title: <b>${nm(order[0])}</b>, ahead of ${nm(order[1])} and ${nm(order[2])}. Tipped to go down: ${order.slice(-3).map(nm).join(', ')}.<br>They expect ${esc(club(me()).name)} to finish <b>${ordinal(me_)}</b>.
+    <br><br><b>The bookmakers</b><br>To win the league: ${order.slice(0, 4).map(id => `${nm(id)} ${tOdd(id)}`).join(', ')}${!order.slice(0, 4).includes(me()) ? `; ${nm(me())} ${tOdd(me())}` : ''}.<br>To go down: ${order.slice(-4).reverse().map(id => `${nm(id)} ${rOdd(id)}`).join(', ')}${!order.slice(-4).includes(me()) && me_ > CL.length / 2 ? `; ${nm(me())} ${rOdd(me())}` : ''}.`);
 }
 const predPos = id => S.pred && S.pred.s === S.season ? S.pred.order.indexOf(id) + 1 : 0;
 function expRank(cid){
@@ -2833,7 +2839,7 @@ function passDays(n){
   scoutTick();
   transferTick();
   try { promTick(); sqPromTick(); relTick(); visEnsure(); } catch (e) { console.warn(e); }
-  try { cgTick(); fanTick(); affTick(); agTick(); respTick(); dofTick(); delegTick(); frTick(); stTick(); jobAppTick(); nudgeTick(); deadlineTick(); buildTick(); trialTick(); } catch (e) { console.warn(e); }
+  try { cgTick(); fanTick(); affTick(); agTick(); respTick(); dofTick(); delegTick(); frTick(); stTick(); jobAppTick(); nudgeTick(); euDrawTick(); deadlineTick(); buildTick(); trialTick(); } catch (e) { console.warn(e); }
   contractWarn(); try { capTick(); medDay(); } catch (e) { console.warn(e); }
   if (!S.mstat || S.mstat.m !== S.date.slice(0, 7)) monthAwards();
   intlTick(); ntTick();
@@ -3415,7 +3421,7 @@ function euSetup(){
   const mine = !myQ && !held.has(me()) && EU_KEYS.find(k => S.eu.c[k] && S.eu.c[k].teams.includes(me()));
   if (myQ) news('comp', `${EU_NAME[myQ.k]} qualifying`, `${esc(club(me()).name)} start in the ${EU_NAME[myQ.k]} ${EUQ_R[myQ.r]}${myQ.k === 'ucl' ? (myQ.p === 'CH' ? ', champions path' : ', league path') : ''}. Win every round and the league phase is yours; a tie lost in the Champions League or the Europa League sends you down a cup, as UEFA's access list has it.`);
   else if (mine){ S.fin.tv += EU_PRIZE[mine].start; S.fin.bal += EU_PRIZE[mine].start;
-    news('comp', `Into the ${EU_NAME[mine]}`, `${esc(club(me()).name)} are in this season's ${EU_NAME[mine]}: ${S.eu.c[mine].mds} games in the league phase, the first on ${fmtDate(S.eu.c[mine].days.find(d => d.m.some(m => m.h === me() || m.a === me())).d, true)}. Taking part is worth ${cash(EU_PRIZE[mine].start)} to the club.`); }
+    news('comp', `Into the ${EU_NAME[mine]}`, `${esc(club(me()).name)} are in this season's ${EU_NAME[mine]}: ${S.eu.c[mine].mds} games in the league phase, against opponents drawn on ${fmtDate(euDrawD(), true)}. Taking part is worth ${cash(EU_PRIZE[mine].start)} to the club.`); }
 }
 /* ---- European qualifying, as UEFA's access list has it: four rounds (Q1, Q2, Q3, play-off), two legs each in July and
    August (Champions League on Tuesdays, the others on Thursdays), the Champions League and the Conference League in two
@@ -4491,7 +4497,7 @@ function menuTree(o, unread){
     { id: 'comp', label: esc(D.league), v: { s: 'comp', tab: 'ov' }, kids: [['ov', 'Overview'], ['table', 'Table'], ['fixtures', 'Fixtures'], ['pstats', 'Player Stats'], ['tstats', 'Team Stats'], ['awards', 'Awards'], ['refs', 'Referees']].map(([t, n]) => ({ id: 'cp.' + t, label: n, v: { s: 'comp', tab: t } })).concat([{ id: 'cp.rec', label: 'Records', v: { s: 'records' } }]) },
     { id: 'cups', label: S.lc ? 'Cups' : cupLabel, v: { s: 'comp', tab: 'cup' }, ...(S.lc ? { kids: [['cup', cupLabel], ['lc', LC]].map(([t, n]) => ({ id: 'cp.' + t, label: n, v: { s: 'comp', tab: t } })) } : {}) },
     ...(awayKs().length ? [{ id: 'olg', label: 'Other Leagues', v: { s: 'awl', k: awayKs()[0], tab: 'table' }, kids: awayKs().map(k => ({ id: 'aw.' + k, label: esc(D.lgs[k].league), v: { s: 'awl', k, tab: 'table' }, kids: [['table', 'Table'], ['fixtures', 'Fixtures']].map(([t, n]) => ({ id: `aw.${k}.${t}`, label: n, v: { s: 'awl', k, tab: t } })) })) }] : []),
-    ...(euOn() ? [{ id: 'eu', label: 'Europe', v: { s: 'eu', k: euMine(), ...(euqOnNow() ? { tab: 'q' } : {}) }, kids: [...EU_KEYS.filter(k => S.eu.c[k]).map(k => ({ id: 'eu.' + k, label: EU_NAME[k], v: { s: 'eu', k, ...(euqOnNow() ? { tab: 'q' } : {}) }, kids: [...(euqOnNow() ? [['q', 'Qualifying']] : [['table', 'League Phase'], ['days', 'Matchdays'], ...(S.eu.c[k].ko ? [['ko', 'Knockout']] : [])]), ...(S.euq && S.euq.s === S.season && S.euq.ties.length && S.euq.fin ? [['q', 'Qualifying']] : [])].map(([t, n]) => ({ id: `eu.${k}.${t}`, label: n, v: { s: 'eu', k, tab: t } })) })), ...(S.usc ? [{ id: 'eu.usc', label: USC, v: { s: 'eu', k: 'usc' } }] : [])] }] : []),
+    ...(euOn() ? [{ id: 'eu', label: 'Europe', v: { s: 'eu', k: euMine(), ...(euqOnNow() ? { tab: 'q' } : {}) }, kids: [...EU_KEYS.filter(k => S.eu.c[k]).map(k => ({ id: 'eu.' + k, label: EU_NAME[k], v: { s: 'eu', k, ...(euqOnNow() ? { tab: 'q' } : {}) }, kids: [...(euqOnNow() || !euDrawn() ? (S.euq && S.euq.s === S.season && S.euq.ties.length ? [['q', 'Qualifying']] : []) : [['table', 'League Phase'], ['days', 'Matchdays'], ...(S.eu.c[k].ko ? [['ko', 'Knockout']] : [])]), ...(S.euq && S.euq.s === S.season && S.euq.ties.length && S.euq.fin ? [['q', 'Qualifying']] : [])].map(([t, n]) => ({ id: `eu.${k}.${t}`, label: n, v: { s: 'eu', k, tab: t } })) })), ...(S.usc ? [{ id: 'eu.usc', label: USC, v: { s: 'eu', k: 'usc' } }] : [])] }] : []),
     // the cups between the continents, apart from Europe's
     ...(S.fic && S.cwc ? [{ id: 'wd', label: 'Intercontinental', v: { s: 'eu', k: 'fic' }, kids: [...(S.fic ? [{ id: 'eu.fic', label: FIC, v: { s: 'eu', k: 'fic' } }] : []), ...(S.cwc ? [{ id: 'eu.cwc', label: CWC, v: { s: 'eu', k: 'cwc' } }] : [])] }] : []),
     ...(!!S.fic !== !!S.cwc ? [{ id: 'wd', label: S.fic ? FIC : CWC, v: { s: 'eu', k: S.fic ? 'fic' : 'cwc' } }] : []),
@@ -5196,7 +5202,7 @@ function nextFixture(cid){
   if (S.usc && !S.usc.res && (S.usc.h === cid || S.usc.a === cid)) L.push({ date: S.usc.date, comp: USC, m: { h: S.usc.h, a: S.usc.a } });
   if (S.fic){ const x = S.fic.st.slice(S.fic.cur).find(x => x.h === cid || x.a === cid); if (x) L.push({ date: x.d, comp: `${FIC} ${FIC_STEP[x.k]}`, m: x.a ? { h: x.h, a: x.a } : null }); }
   if (S.cwc){ const d = S.cwc.days.slice(Math.max(0, S.cwc.cur)).find(x => !x.res && x.m.some(m => m.h === cid || m.a === cid)); if (d) L.push({ date: d.d, comp: cwcLabel(d), m: d.m.find(m => m.h === cid || m.a === cid) }); }
-  if (euOn()) for (const c of Object.values(S.eu.c)){ const d = c.days.slice(c.cur).find(x => x.m.some(m => m.h === cid || m.a === cid)); if (d) L.push({ date: d.d, comp: euLabel(c.k, d), m: d.m.find(m => m.h === cid || m.a === cid) }); }
+  if (euOn() && euDrawn()) for (const c of Object.values(S.eu.c)){ const d = c.days.slice(c.cur).find(x => x.m.some(m => m.h === cid || m.a === cid)); if (d) L.push({ date: d.d, comp: euLabel(c.k, d), m: d.m.find(m => m.h === cid || m.a === cid) }); }
   return L.sort((a, b) => a.date < b.date ? -1 : 1)[0];
 }
 /* the match preview: both sides as they will line up (yours as picked, theirs as their manager is likely to pick
@@ -5471,7 +5477,7 @@ function fixtureRows(cid){
   if (S.lc) S.lc.dates.forEach((d, i) => { const lg = S.lc.log.find(l => l.stage === i), cr = lg && lg.res.find(isM);
     if (cr || (i >= S.lc.stage && (S.lc.alive.includes(cid) || S.lc.stage <= 1 && S.lc.wait.includes(cid)) && (i > 0 || !LG.has(cid)))){ const nx = !cr && i === S.lc.stage ? lcNext : null;
       rows.push({ date: d, comp: LC + ' ' + LC_NAMES[i], m: cr ? { h: cr.h, a: cr.a } : nx ? { h: nx.h, a: nx.a } : null, rr: cr, nr: 1 }); } });
-  if (euOn()) for (const c of Object.values(S.eu.c)) c.days.forEach((d, di) => { const i = d.m.findIndex(m => m.h === cid || m.a === cid); if (i < 0) return; const rr = d.res && d.res[i];
+  if (euOn() && euDrawn()) for (const c of Object.values(S.eu.c)) c.days.forEach((d, di) => { const i = d.m.findIndex(m => m.h === cid || m.a === cid); if (i < 0) return; const rr = d.res && d.res[i];
     rows.push({ date: d.d, comp: euLabel(c.k, d).replace(' matchday', ', matchday'), m: d.m[i], rr, nr: !rr || rr.bg ? 1 : 0, eur: rr && !rr.bg ? `${c.k}|${di}|${i}` : null, neutral: d.st === 4 }); });
   if (S.usc && (S.usc.h === cid || S.usc.a === cid)) rows.push({ date: S.usc.date, comp: USC, m: { h: S.usc.h, a: S.usc.a }, rr: S.usc.res, nr: !S.usc.res || S.usc.res.bg ? 1 : 0, eur: S.usc.res && !S.usc.res.bg ? 'usc' : null, neutral: true });
   if (S.fic) S.fic.st.forEach(x => { if (x.h !== cid && x.a !== cid) return; rows.push({ date: x.d, comp: `${FIC} ${FIC_STEP[x.k]}`, m: { h: x.h, a: x.a || x.h }, rr: x.res, nr: !x.res || x.res.bg ? 1 : 0, eur: x.res && !x.res.bg ? `fic|${x.k}|0` : null, neutral: !!x.neutral }); });
@@ -6133,6 +6139,12 @@ function euKoHTML(c, k){ const ties = c.ko ? c.ko.ties : [];
 function cwcKoHTML(W){ return !W.ko ? `<p class="empty">The knockout rounds start after the group stage.</p>` : [3, 2, 1, 0].filter(st => W.ko.ties.some(t => t.st === st)).map(st => `<div class="ptitle">${CWC_KO[st]}</div><table><tbody>${W.ko.ties.filter(t => t.st === st).map(t => { const d = W.days.find(x => x.st === st && x.m.some(m => m.tie === W.ko.ties.indexOf(t))), x = d && d.res && d.res[d.m.findIndex(m => m.tie === W.ko.ties.indexOf(t))];
       return euRow(x || { h: t.a, a: t.b, bg: 1 }, -1); }).join('')}</tbody></table>`).join('') + (W.win ? `<p class="c"><b class="yel">${esc(club(W.win).name)} win the ${W.y} ${CWC}.</b></p>` : ''); }
 function cwcGroupsHTML(W){ return `<div class="cols2">${Object.keys(W.groups).map(g => `<div><div class="ptitle">Group ${g}</div><table class="ltab"><tbody>${cwcTable(g).map((x, i) => `<tr class="click ${x.id === me() ? 'me' : ''}" data-cv="${x.id}" style="${i === 1 ? 'border-bottom:2px dashed var(--line)' : ''}"><td class="nm">${crest(x.id)}<b>${esc(club(x.id).name)}</b></td><td class="c">${x.p}</td><td class="c">${x.gf - x.ga > 0 ? '+' : ''}${x.gf - x.ga}</td><td class="c yel"><b>${x.pts}</b></td></tr>`).join('')}</tbody></table></div>`).join('')}</div><p class="small dim">Eight groups of four; the top two go through to the round of 16. All matches at neutral grounds.</p>`; }
+// the league phase is drawn at the end of August: before then nobody knows the opponents or the dates
+const euDrawD = () => `${S.season}-08-28`, euDrawn = () => S.date >= euDrawD();
+function euDrawTick(){ if (!S.eu || S.date < euDrawD() || S.euDrawN === S.season) return; const k = euMine && euMine(); if (!k || !S.eu.c[k]) return; S.euDrawN = S.season;
+  const c = S.eu.c[k], L = c.days.map(d => { const m = d.m.find(m => m.h === me() || m.a === me()); return m ? { d: d.d, h: m.h === me(), o: m.h === me() ? m.a : m.h } : null; }).filter(Boolean);
+  if (!L.length) return;
+  news('comp', `${EU_NAME[k]} draw`, `The ${EU_NAME[k]} league phase draw is done. ${esc(club(me()).name)} will play:<br>${L.map(x => `${fmtDate(x.d)}: ${x.h ? '' : 'away to '}${esc(club(x.o).name)}${x.h ? ' (home)' : ''}`).join('<br>')}`, { go: [{ l: 'To the league phase', v: { s: 'eu', k, tab: 'days' } }] }); }
 function scrEU(){
   const wk = (V.k === 'fic' && S.fic) || (V.k === 'cwc' && S.cwc);   // the intercontinental cups are a section of their own
   if (!wk && !euOn()){ frame({ title: 'Europe', body: '<p class="empty">No European cups this season.</p>' }); return; }
@@ -6153,7 +6165,7 @@ function scrEU(){
     document.querySelectorAll('[data-eurr]').forEach(r => r.addEventListener('click', () => { const d = W.days[V.di], x = d && d.res && d.res[+r.dataset.eurr]; if (x && !x.bg) go({ s: 'club', cid: LG.has(x.h) ? x.h : x.a, tab: 'last', rr: x }); }));
     document.querySelectorAll('[data-cv]').forEach(r => r.addEventListener('click', () => go({ s: 'club', cid: +r.dataset.cv, tab: 'ov' }))); return; }
   // while the qualifying rounds are on, the league phase is not drawn yet: only the qualifying ties are shown
-  const k = S.eu.c[V.k] ? V.k : euMine(), c = S.eu.c[k], qOn = euqOnNow(), tab = qOn ? 'q' : V.tab || (c.ko ? 'ko' : 'table');
+  const k = S.eu.c[V.k] ? V.k : euMine(), c = S.eu.c[k], qOn = euqOnNow() || !euDrawn(), tab = qOn ? 'q' : V.tab || (c.ko ? 'ko' : 'table');
   let body = '';
   if (tab === 'table'){ const T = euTable(c);
     body = `<div class="ptitle">League Phase</div><div class="tw"><table class="ltab"><thead><tr><th></th><th>Club</th><th class="c">Pld</th><th class="c mh">Won</th><th class="c mh">Drn</th><th class="c mh">Lst</th><th class="c">GD</th><th class="c">Pts</th></tr></thead><tbody>${T.map((x, i) => `<tr class="click ${x.id === me() ? 'me' : ''}" data-cv="${x.id}" style="${i === 7 || i === 23 ? 'border-bottom:2px dashed var(--line)' : ''}"><td><span class="pill">${ordinal(i + 1)}</span></td><td class="nm">${crest(x.id)}<b style="font-size:14px">${esc(club(x.id).name)}</b>${EU.has(x.id) && club(x.id).ctry ? ` <span class="small dim">${esc(club(x.id).ctry)}</span>` : ''}</td><td class="c"><span class="cell">${x.p}</span></td><td class="c mh"><span class="cell">${x.w}</span></td><td class="c mh"><span class="cell">${x.d}</span></td><td class="c mh"><span class="cell">${x.l}</span></td><td class="c"><span class="cell">${x.gf - x.ga > 0 ? '+' : ''}${x.gf - x.ga}</span></td><td class="c"><span class="cell" style="color:var(--yel)"><b>${x.pts}</b></span></td></tr>`).join('')}</tbody></table></div><p class="small dim">${c.mds} games each. First to eighth: the round of 16. Ninth to 24th: the knockout play-offs, over two legs. The rest are out.</p>`; }
@@ -6162,8 +6174,8 @@ function scrEU(){
       <table><tbody>${(d.res || d.m).map((x, i) => euRow(d.res ? x : { h: x.h, a: x.a, bg: 1 }, i)).join('')}</tbody></table>${d.res ? '<p class="small dim c">Matches of league clubs: click for the report.</p>' : ''}`;
     V.di = di; }
   if (tab === 'ko') body = euKoHTML(c, k);
-  if (tab === 'q') body = euqHTML(k, true) || '<p class="empty">No qualifying this season.</p>';
-  frame({ title: EU_NAME[k], top: tops, topOn: k, bottom: qOn ? [['q', 'Qualifying']] : [['table', 'League Phase'], ['days', 'Matchdays'], ...(c.ko ? [['ko', 'Knockout']] : []), ...(S.euq && S.euq.s === S.season && S.euq.ties.length ? [['q', 'Qualifying']] : [])], bottomOn: tab,
+  if (tab === 'q') body = euqHTML(k, true) || (!euDrawn() ? `<p class="empty">The league phase is drawn on ${fmtDate(euDrawD(), true)}: the opponents and the dates are known from then.</p>` : '<p class="empty">No qualifying this season.</p>');
+  frame({ title: EU_NAME[k], top: tops, topOn: k, bottom: qOn ? (S.euq && S.euq.s === S.season && S.euq.ties.length ? [['q', 'Qualifying']] : []) : [['table', 'League Phase'], ['days', 'Matchdays'], ...(c.ko ? [['ko', 'Knockout']] : []), ...(S.euq && S.euq.s === S.season && S.euq.ties.length ? [['q', 'Qualifying']] : [])], bottomOn: tab,
     onTab: t => { V = tops.some(x => x[0] === t) ? { s: 'eu', k: t } : { s: 'eu', k, tab: t }; view(); }, body });
   document.querySelectorAll('[data-di]').forEach(b => b.addEventListener('click', () => { V = { ...V, tab: 'days', di: +b.dataset.di }; view(); }));
   document.querySelectorAll('[data-eurr]').forEach(r => r.addEventListener('click', () => { const d = c.days[V.di], x = d.res[+r.dataset.eurr]; if (x && !x.bg) go({ s: 'club', cid: LG.has(x.h) ? x.h : x.a, tab: 'last', rr: x }); }));
