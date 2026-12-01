@@ -911,3 +911,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Album stickers: the dashed pick box is gone; a small badge in the picture's corner shows his place (or + to pick him) and toggles him like the table's box. Flag and crest sit either side of the name on the club-coloured band (the name shrinks to fit); the shirt number fills the picture's height.
 
 - Album stickers: flag and crest back above the picture; the number a little smaller, clear of the edges.
+
+- Club overview "This season": Europe shows where the club is now; during the qualifying rounds that is the cup of its current tie (marked "qualifying"), not the league-phase place it holds as a stand-in. Next Match preview and the opponent on the tactics pitch: players open on a click. The recent-clubs rows are gone from the menu; a clock button between search and options lists the last 10 players, clubs, nations, competitions and coaches you opened.
