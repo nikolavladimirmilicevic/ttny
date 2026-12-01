@@ -973,3 +973,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Player search: every filter in one row that fits the width, no sideways scrolling: Position (a line or an exact one), Age (bands), Club (the league, abroad, or a club), Value, Ends, Status, Nation, Foot, Height, Attribute (shown as a column and sorted by it) with its minimum, Known, Report. Saved searches, Save and Clear sit above the table. On a phone the row wraps.
 
 - Moving to the previous or next player, club, competition or nation (the arrows by the name, or the left and right keys) keeps the page scrolled where it was.
+
+- Once the screen title scrolls out of sight, a slim bar slides in along the top: the path from the menu (each step clickable), the screen and its tab, the previous / next arrows where the screen has them, and a button back to the top. On a phone it shows the title only.

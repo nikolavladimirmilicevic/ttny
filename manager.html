@@ -766,6 +766,7 @@ span.flag{display:inline-flex;align-items:center;vertical-align:middle;line-heig
 .stn{display:flex!important;align-items:center;padding:5px 3px!important}.stn em{flex:1;min-width:0;font-style:normal;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}.stn em.l{font-size:12px}.stn em.xl{font-size:10.5px;letter-spacing:0}
 .stn .stfl{display:flex;flex:0 0 17px;width:17px;overflow:hidden}.stn .flagi{height:12px;width:17px;object-fit:cover;box-shadow:0 0 0 1px rgba(255,255,255,.5)}.stn .stcr{width:16px;height:16px;flex:0 0 16px;background:#fff;border-radius:50%;padding:1px}
 .pill.rw{background:#ECE8E0;color:var(--text);border:1px solid #CFC9BE;font-weight:600;padding:2px 8px}.pill.rw.bad{background:#F6D9D6;border-color:#E3A9A2;color:#8E2A1F}.pill.rw.good{background:#E1F0DC;border-color:#B5D6AA;color:#2F6B26}.pill.rw.top{background:#2F8F4E;border-color:#2F8F4E;color:#fff}
+.minit{position:fixed;top:0;left:0;right:0;z-index:60;background:var(--night);border-bottom:2px solid var(--text);transform:translateY(-110%);transition:transform .18s ease;box-shadow:0 2px 8px #0000000f}.minit.show{transform:none}.minin{max-width:1180px;margin:0 auto;padding:6px 16px;display:flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap;overflow:hidden;border-left:4px solid var(--k1);box-sizing:border-box}.minin .mcr{width:18px;height:18px}.minin b{font-weight:800;text-transform:uppercase;letter-spacing:.02em;overflow:hidden;text-overflow:ellipsis}.mpath{display:flex;align-items:center;gap:5px;color:var(--muted);flex-shrink:1;min-width:0;overflow:hidden}.mpath button{background:none;border:0;padding:0;color:var(--muted);cursor:pointer;font:inherit}.mpath button:hover{color:var(--text);text-decoration:underline}.mpath i{font-style:normal;opacity:.6}.mtab{color:var(--muted)}.minin .mnav,.minin .mup{background:none;border:1px solid #15151530;border-radius:6px;cursor:pointer;font:inherit;line-height:1;padding:3px 7px;color:var(--text)}.minin .mup{margin-left:auto}@media(max-width:600px){.mpath{display:none}}
 </style>
 </head><body>
 <div id="app"><p class="loading">Loading…</p></div>
@@ -4687,6 +4688,27 @@ function frame(o){
   wireMenu(o);
   document.querySelectorAll('#ttop [data-t],#tbot [data-t]').forEach(b => b.addEventListener('click', () => o.onTab && o.onTab(b.dataset.t)));
   if (o.nav){ $('#bprev').addEventListener('click', () => go(o.nav.prev, false, true)); $('#bnext').addEventListener('click', () => go(o.nav.next, false, true)); }
+  miniTitle(o);
+}
+// once the screen's title has scrolled out of sight, a slim bar along the top keeps it in view: the path from the menu
+// (each step clickable), then the screen's name and its tab, with the previous / next arrows where the screen has them
+let MINI_OBS = null;
+function miniTitle(o){
+  if (MINI_OBS){ MINI_OBS.disconnect(); MINI_OBS = null; } const old = document.querySelector('.minit'); if (old) old.remove();
+  const ban = document.querySelector('.cm2 .banner'); if (!ban) return;
+  const txt = el => (el ? (el.querySelector('span') || el).textContent : '').replace(/\d+$/, '').trim();
+  const steps = [...document.querySelectorAll('.sects .sct.on, .subn.l1 .mi.on, .subn.l2 .mi.on, .subn.l3 .mi.on')].map(el => ({ el, t: txt(el) })).filter(x => x.t);
+  const tmp = document.createElement('div'); tmp.innerHTML = o.short || o.title || ''; tmp.querySelectorAll('.bclub, .sub, .binfo').forEach(x => x.remove()); const title = tmp.textContent.trim();
+  const tabL = [...(o.top || []), ...(o.bottom || [])].find(x => x[0] === (o.topOn || o.bottomOn)), tab = tabL ? String(tabL[1]).replace(/<[^>]+>/g, '') : '';
+  const fold = x => x.toLowerCase().replace(/\s+/g, ' ');
+  const path = steps.filter((x, i) => fold(x.t) !== fold(title) && fold(x.t) !== fold(tab) && (!i || fold(x.t) !== fold(steps[i - 1].t)));
+  const bar = document.createElement('div'); bar.className = 'minit'; bar.setAttribute('aria-hidden', 'true');
+  bar.innerHTML = `<div class="minin" style="--k1:${o.k1 || '#151515'}">${o.nav ? '<button class="mnav" data-m="p" title="Previous">‹</button>' : ''}${o.crest ? crest(o.crest, 'mcr') : ''}<span class="mpath">${path.map((x, i) => `<button data-mp="${i}">${esc(x.t)}</button><i>›</i>`).join('')}</span><b>${esc(title)}</b>${tab && fold(tab) !== fold(title) ? `<span class="mtab">· ${esc(tab)}</span>` : ''}${o.nav ? '<button class="mnav" data-m="n" title="Next">›</button>' : ''}<button class="mup" title="Back to the top">↑</button></div>`;
+  document.body.appendChild(bar);
+  bar.querySelectorAll('[data-mp]').forEach(b => b.addEventListener('click', () => path[+b.dataset.mp].el.click()));
+  bar.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => go(b.dataset.m === 'p' ? o.nav.prev : o.nav.next, false, true)));
+  bar.querySelector('.mup').addEventListener('click', () => scrollTo({ top: 0, behavior: 'smooth' }));
+  MINI_OBS = new IntersectionObserver(([e]) => bar.classList.toggle('show', !e.isIntersecting && e.boundingClientRect.top < 0)); MINI_OBS.observe(ban);
 }
 const ofClub = (cid, more) => { const [k1, k2] = kitOf(cid); return Object.assign({ k1, k2, crest: cid }, more); };
 // a player whose attributes predate the CM ones (made in an older save): those filled in from his others, as the data does
