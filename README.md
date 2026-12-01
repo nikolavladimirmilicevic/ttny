@@ -971,3 +971,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Each reminder opens the screen, offers to leave the job to the best man on the staff (when it is a job staff can do), or turns that reminder off. A job already handed to staff is never a reminder.
 
 - Player search: every filter in one row that fits the width, no sideways scrolling: Position (a line or an exact one), Age (bands), Club (the league, abroad, or a club), Value, Ends, Status, Nation, Foot, Height, Attribute (shown as a column and sorted by it) with its minimum, Known, Report. Saved searches, Save and Clear sit above the table. On a phone the row wraps.
+
+- Moving to the previous or next player, club, competition or nation (the arrows by the name, or the left and right keys) keeps the page scrolled where it was.
