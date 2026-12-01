@@ -1141,6 +1141,7 @@ def unify(out, world, people, squads, lastseen, season, today):
             if t.get('dob'): x['bd'] = t['dob']; x['age'] = age_of({'bd': t['dob']}, today)
             if t.get('ht'): x['ht'] = t['ht']
             if t.get('ft'): x['ft'] = t['ft']
+            if t.get('name'): x['n'] = t['name']   # the name Transfermarkt gives him, where the API's is short of it
             if t.get('pos') and x.get('prim') != t['pos']:
                 x['prim'] = t['pos']; x['pos'] = [t['pos']] + [q for q in (x.get('pos') or []) if q != t['pos']]
     print(f'  every player modelled alike; {moved} moved and {added} new from the API squads')
