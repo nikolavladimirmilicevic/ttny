@@ -963,3 +963,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - People search: the Age column only when everyone listed has an age.
 - An available member of staff's page carries no crest of your club.
 - A real move dated after the game's first day shows that first day.
+
+- Odds back to two decimals, the second 0 or 5 (1.85, 2.10, 3.45).
