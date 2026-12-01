@@ -968,9 +968,34 @@ const save = () => { if (!S) return; S.slot = S.slot || (typeof NEWG !== 'undefi
 // a player's attribute changes (d) and start-of-game shake (r) go into the save as plain lists in a fixed order, which
 // keeps a season-old save at about a third of the size; adopt() turns them back
 const PACK_KEYS = () => Object.keys(ATTR_NAME);
-const packS = s => JSON.stringify(s, function (k, v){ if (this === s && (k === 'con' || k === 'pl' || k === 'tac') && v && (EU.size || EUP.size)){ const o = {}; for (const id in v) if (!EUP.has(+id) && !EU.has(+id)) o[id] = v[id]; return o; }
-  return (k === 'd' || k === 'r') && v && typeof v === 'object' && !Array.isArray(v) && this && this.cond !== undefined ? { _: PACK_KEYS().map(x => v[x] || 0) } : v; });
-const unpackPl = s => { const K = PACK_KEYS(); for (const q of Object.values(s.pl || {})) for (const f of ['d', 'r']) if (q[f] && Array.isArray(q[f]._)){ const o = {}; q[f]._.forEach((v, i) => { if (v) o[K[i]] = v; }); q[f] = o; } };
+/* a player's season line goes into the save without the values every player starts with (fit, content, nothing played),
+   his ratings as one short string (a character per rating) and his attribute changes as plain lists; adopt() restores them.
+   Players of clubs only in the European data keep just the stats the game simulates for them (not their condition) */
+const PL_DEF = () => ({ cond: 100, mor: 65, injD: 0, light: 0, sus: 0, yc: 0, apps: 0, sub: 0, g: 0, a: 0, rt: [], mom: 0, d: {} });
+const rtEnc = L => L.map(v => String.fromCharCode(48 + Math.round(clamp(v, 1, 10) * 10))).join('');
+const rtDec = t => [...t].map(c => (c.charCodeAt(0) - 48) / 10);
+// a game behind a rating: date, opponent (club id or name), home, score, competition, packed as "yymmdd~o~h~gf~ga~c" joined by "|"
+const rtmEnc = L => L.map(m => [String(m.d || '').slice(2).replace(/-/g, ''), m.o != null ? m.o : '', m.n != null ? '!' + String(m.n).replace(/[~|]/g, ' ') : '', m.h ? 1 : '', (m.s || [])[0] ?? '', (m.s || [])[1] ?? '', String(m.c || '').replace(/<[^>]+>/g, '').replace(/[~|]/g, ' ')].join('~')).join('|');
+const rtmDec = t => t ? t.split('|').map(x => { const [d, o, n, h, a, b, c] = x.split('~'), m = { d: d ? `20${d.slice(0, 2)}-${d.slice(2, 4)}-${d.slice(4, 6)}` : '', h: h ? 1 : 0, s: [+a || 0, +b || 0], c }; if (o !== '') m.o = +o; if (n) m.n = n.slice(1); return m; }) : [];
+function plPack(q, eup){ const D0 = PL_DEF(), o = {};
+  for (const [k, v] of Object.entries(q)){
+    if (eup && !['apps', 'g', 'a', 'rt', 'rtm', 'sub', 'cs', 'min', 'hs', 'yc', 'rc', 'mom', 'eyc'].includes(k)) continue;
+    if (k in D0 && (Array.isArray(v) ? !v.length : typeof v === 'object' && v ? !Object.keys(v).length : v === D0[k])) continue;
+    if (v === 0 || v == null || (Array.isArray(v) && !v.length)) continue;
+    if (k === 'rt'){ o.rt = rtEnc(v); continue; }
+    if (k === 'rtm'){ o.rtm = rtmEnc(v); continue; }
+    if (k === 'hs' && Array.isArray(v)){ o.hs = v.slice(-8).map(h => h && typeof h === 'object' && !Array.isArray(h) ? [h.s, h.c ?? 0, h.apps || 0, h.g || 0, h.a || 0, h.lg || 0, h.la || 0, h.rt ?? 0] : h); continue; }
+    if (['d', 'r', 'dn', 'dp'].includes(k) && typeof v === 'object' && !Array.isArray(v)){ const K = PACK_KEYS(), t = Object.entries(v).filter(([, x]) => x).map(([a, x]) => K.indexOf(a) >= 0 ? `${K.indexOf(a).toString(36)}:${Math.round(x * 100) / 100}` : '').filter(Boolean).join(','); if (t) o[k] = { s: t }; continue; }
+    o[k] = v; }
+  return Object.keys(o).length ? o : null; }
+const packS = s => JSON.stringify(s, function (k, v){
+  if (this === s && k === 'pl' && v){ const o = {}; for (const id in v){ const e = EUP.has(+id) || EU.has(+id), x = plPack(v[id], e); if (x) o[id] = x; } return o; }
+  if (this === s && k === 'tac' && v){ const o = {}; for (const id in v) if (LG.has(+id) || +id === s.club) o[id] = v[id]; return o; }
+  if (this === s && k === 'con' && v && (EU.size || EUP.size)){ const o = {}; for (const id in v) if (!EUP.has(+id) && !EU.has(+id)) o[id] = v[id]; return o; }
+  return v; });
+const unpackPl = s => { const K = PACK_KEYS(); for (const [id, q] of Object.entries(s.pl || {})){ for (const f of ['d', 'r', 'dn', 'dp']){ if (q[f] && Array.isArray(q[f]._)){ const o = {}; q[f]._.forEach((v, i) => { if (v) o[K[i]] = v; }); q[f] = o; }
+    else if (q[f] && typeof q[f].s === 'string'){ const o = {}; for (const it of q[f].s.split(',')){ const [i, v] = it.split(':'); if (K[parseInt(i, 36)] != null) o[K[parseInt(i, 36)]] = +v; } q[f] = o; } }
+  if (typeof q.rt === 'string') q.rt = rtDec(q.rt); if (typeof q.rtm === 'string') q.rtm = rtmDec(q.rtm); if (Array.isArray(q.hs)) q.hs = q.hs.map(h => Array.isArray(h) ? { s: h[0], c: h[1] || null, apps: h[2], g: h[3], a: h[4], lg: h[5], la: h[6], rt: h[7] || null } : h); s.pl[id] = Object.assign(PL_DEF(), q); } };
 const loadSave = () => { try { const last = localStorage.getItem('ttny.manager.last'); if (last){ const s = JSON.parse(localStorage.getItem(slotKey(last)) || 'null'); if (s) return s; } return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { return null; } };
 const FA_CLUB = { id: 0, name: 'Free agent', full: 'Without a club', kit: ['#5a5a5a', '#dddddd'], q: 0, fa: 1 };   // where a player without a club is
 const club = id => C.get(id) || (id === 0 ? FA_CLUB : { id, name: '?', kit: ['#888', '#fff'], q: 70 });
@@ -2637,7 +2662,9 @@ function finish(M){
   }
   for (const s of [M.H, M.A]){
     const o = s === M.H ? M.A : M.H, res = s.goals > o.goals ? .45 : s.goals === o.goals ? .1 : -.25;
-    const all = [...s.on, ...s.subbed.map(([out]) => ({ id: out, p: P.get(out), pos: 'X' }))];
+    const all = [...s.on, ...s.subbed.map(([out]) => ({ id: out, p: P.get(out), pos: 'X' }))], seen = new Set(all.map(x => +x.id));
+    // a man sent off (or carried off with no one to replace him) is rated too, not left with his running score
+    for (const id of Object.keys(s.rate)) if (!seen.has(+id)) all.push({ id: +id, p: P.get(+id), pos: 'X' });
     for (const x of all){ if (!x.p) continue; let v = 6.3 + res + (s.rate[x.id] || 0) + (Math.random() - .5) * .5; if (o.goals === 0 && ['GK', 'CB', 'FB'].includes(ROLE[x.pos] || '')) v += .4; s.rate[x.id] = clamp(Math.round(v * 10) / 10, 3, 10); }
   }
   const best = [...Object.entries(M.H.rate), ...Object.entries(M.A.rate)].sort((a, b) => b[1] - a[1])[0];
@@ -2649,7 +2676,7 @@ function finish(M){
    after a match: the table, condition, goals, cards and bans, injuries, morale, the gate money
    ===================================================================================================================== */
 // what each rating was for: the date, the opponent, home or away, the score from his side, the competition
-const rtMeta = (M, s, kind) => { const home = s === M.H, o = home ? M.A : M.H; return { d: M.date || S.date, o: o.cid, h: home ? 1 : 0, s: [s.goals, o.goals], c: M.cup || (kind === 'league' ? D.league : kind === 'eu' ? 'Europe' : kind === 'friendly' ? 'Friendly' : '') }; };
+const rtMeta = (M, s, kind) => { const home = s === M.H, o = home ? M.A : M.H; return { d: M.date || S.date, o: o.cid, h: home ? 1 : 0, s: [s.goals, o.goals], c: M.cup || M.lgn || (kind === 'league' ? D.league : kind === 'eu' ? 'Europe' : kind === 'friendly' ? 'Friendly' : '') }; };
 function apply(M, kind){
   const H = M.H, Aw = M.A, hg = H.goals, ag = Aw.goals;
   if (kind === 'league') for (const [s, gf, ga] of [[H, hg, ag], [Aw, ag, hg]]){ const t = S.table[s.cid]; t.p++; t.gf += gf; t.ga += ga; const r = gf > ga ? 'W' : gf === ga ? 'D' : 'L'; t[r === 'W' ? 'w' : r === 'D' ? 'd' : 'l']++; t.form = [...t.form, r].slice(-5); }
@@ -2659,7 +2686,7 @@ function apply(M, kind){
     const played = new Set([...s.on.map(x => x.id), ...s.subbed.flatMap(x => [x[0], x[1]])]);
     for (const x of s.on){ const q = ps(x.id); q.cond = clamp(q.cond - (100 - x.e) * .55, 30, 100); }
     for (const [o] of s.subbed){ const q = ps(o); q.cond = clamp(q.cond - 22, 30, 100); }
-    for (const id of played){ const q = ps(id), ev = s.ev[id] || {}; if (s.cid === me()) milestone(id, ev, q, M, s, kind); q.apps++; q.min = (q.min || 0) + minsOf(s, id, ev, M); if (s.subbed.some(x => x[1] === id)) q.sub++; q.g += ev.g || 0; q.a += ev.a || 0; if (ev.sh){ q.sh = (q.sh || 0) + ev.sh; q.xg = Math.round(((q.xg || 0) + (ev.xg || 0)) * 100) / 100; } if (s.cid === me()){ (q.md = q.md || []).push(S.date); if (q.md.length > 6) q.md.shift(); } if (kind === 'league'){ q.lg = (q.lg || 0) + (ev.g || 0); q.la = (q.la || 0) + (ev.a || 0); } if (s.rate[id]) q.rt.push(s.rate[id]); (q.rtm = q.rtm || []).push(rtMeta(M, s, kind)); if (M.mom === id) q.mom++; q.light = 0;
+    for (const id of played){ const q = ps(id), ev = s.ev[id] || {}; if (s.cid === me()) milestone(id, ev, q, M, s, kind); q.apps++; q.min = (q.min || 0) + minsOf(s, id, ev, M); if (s.subbed.some(x => x[1] === id)) q.sub++; q.g += ev.g || 0; q.a += ev.a || 0; if (ev.sh){ q.sh = (q.sh || 0) + ev.sh; q.xg = Math.round(((q.xg || 0) + (ev.xg || 0)) * 100) / 100; } if (s.cid === me()){ (q.md = q.md || []).push(S.date); if (q.md.length > 6) q.md.shift(); } if (kind === 'league'){ q.lg = (q.lg || 0) + (ev.g || 0); q.la = (q.la || 0) + (ev.a || 0); } if (s.rate[id]) q.rt.push(s.rate[id]); (q.rtm = q.rtm || []).push(rtMeta(M, s, kind)); if (s.cid !== me()){ const lim = LG.has(s.cid) ? 8 : 6; if (q.rtm.length > lim) q.rtm.splice(0, q.rtm.length - lim); } if (M.mom === id) q.mom++; q.light = 0;
       if (P.get(id).prim === 'GK' && !(s === H ? ag : hg) && !s.subbed.some(x => x[0] === id || x[1] === id)) q.cs = (q.cs || 0) + 1; if (ev.rc) q.rc = (q.rc || 0) + 1;
       if (s.cid === me()) clMatch(id, ev, !(s === H ? ag : hg));
       if (kind === 'eu'){ if (ev.yc) q.eyc = (q.eyc || 0) + ev.yc; }   // European bookings: no bans at home
@@ -2783,6 +2810,7 @@ function events(){
 function passDays(n){
   if (n <= 0) return;
   for (const p of D.fa || []){ const q = S.pl[p.id]; if (q && q.injD) q.injD = Math.max(0, q.injD - n); }   // free agents heal too
+  for (const p of simPlayers()){ const q = S.pl[p.id]; if (!q) continue; if (q.cond < 100) q.cond = Math.min(100, q.cond + n * 5); if (q.injD){ q.injD = Math.max(0, q.injD - n); if (!q.injD) q.light = 1; } }
   const f = S.train;
   for (const p of D.players){ const q = ps(p.id);
     const R = p.club === me() ? (p.prim === 'GK' ? trainReg().gk : trainReg().out) : null, ld = R ? Object.values(R).reduce((t, v) => t + v, 0) / Object.values(R).length : 0;
@@ -2790,7 +2818,7 @@ function passDays(n){
     if (q.injD){ q.injD = Math.max(0, q.injD - n * (p.club === me() ? physioRate() : 1)); if (!q.injD){ q.light = 1; if (p.club === me()) news('injury', `${p.n} is fit again`, `${esc(p.n)} has recovered and is back in training. He may not be at his sharpest for his first game back.`); } }
   }
   const to = day(S.date, n);
-  while (daysBetween(f.last, to) >= 7){ f.last = day(f.last, 7); trainWeek(f.last); try { mentWeek(f.last); medWeek(); dynWeek(); staffWeek(); posWeek(); resWeek(); u21Week(f.last); scoutWeek(f.last); famWeek(); trWeek(); licWeek(); } catch (e) { console.warn(e); } }
+  while (daysBetween(f.last, to) >= 7){ f.last = day(f.last, 7); trainWeek(f.last); try { mentWeek(f.last); medWeek(); dynWeek(); staffWeek(); posWeek(); resWeek(); u21Week(f.last); scoutWeek(f.last); famWeek(); trWeek(); licWeek(); xsWeek(f.last); } catch (e) { console.warn(e); } }
   S.date = to;
   chTick(); awTick();
   scoutTick();
@@ -2963,7 +2991,8 @@ function monthly(){
   // once a month, the first time the calendar is in a new month (a match on the 1st no longer makes it skip the month)
   const mon = S.date.slice(0, 7); if (S.mon === undefined) S.mon = (S.fin.wk.length ? S.fin.wk[S.fin.wk.length - 1].m : S.rounds[0].date.slice(0, 7));
   if (S.mon >= mon) return; S.mon = mon;
-  for (const q of Object.values(S.pl)){ if (!q.d) continue; const snap = {}; for (const k of new Set([...Object.keys(q.d), ...Object.keys(q.r || {})])){ const v = Math.round(((q.d[k] || 0) + ((q.r && q.r[k]) || 0)) * 100) / 100; if (v) snap[k] = v; }
+  const keepD = new Set([...(S.short || []).map(x => x.id)]);
+  for (const [id, q] of Object.entries(S.pl)){ if (!q.d) continue; const pp = P.get(+id); if (!pp || !(LG.has(pp.club) || keepD.has(+id))){ delete q.dn; delete q.dp; continue; } const snap = {}; for (const k of new Set([...Object.keys(q.d), ...Object.keys(q.r || {})])){ const v = Math.round(((q.d[k] || 0) + ((q.r && q.r[k]) || 0)) * 100) / 100; if (v) snap[k] = v; }
     q.dp = q.dn || {}; q.dn = snap; }
   ensureStaff(); const wages = (squadOf(me()).reduce((t, p) => t + S.con[p.id].w, 0) + S.staff.reduce((t, x) => t + x.w, 0)) * 4.3;
   S.fin.bal -= wages; S.fin.wages += wages;
@@ -2976,13 +3005,14 @@ function monthly(){
    month; the most points), and at the end of the season the Golden Boot, the Playmaker award, the Player and the
    Young Player of the Season */
 const ptsOf = cid => { const t = S.table[cid]; return t.w * 3 + t.d; };
-function monthSnap(){ S.mstat = { m: S.date.slice(0, 7), pl: Object.fromEntries(Object.entries(S.pl).map(([id, q]) => [id, [q.rt.length, q.rt.reduce((t, v) => t + v, 0)]])), pts: Object.fromEntries(D.clubs.map(c => [c.id, ptsOf(c.id)])) }; }
+const inLg = id => { const p = P.get(+id); return !!p && LG.has(p.club); };   // the league's monthly awards look at the league's players only
+function monthSnap(){ S.mstat = { m: S.date.slice(0, 7), pl: Object.fromEntries(Object.entries(S.pl).filter(([id, q]) => q.rt.length && inLg(id)).map(([id, q]) => [id, [q.rt.length, q.rt.reduce((t, v) => t + v, 0)]])), pts: Object.fromEntries(D.clubs.map(c => [c.id, ptsOf(c.id)])) }; }
 function monthAwards(){
   const prev = S.mstat; monthSnap();
   if (!prev || prev.m === S.mstat.m || S.round < 3) return;
   const mon = new Date(prev.m + '-15T12:00:00Z').toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' });
   let best = null;
-  for (const [id, q] of Object.entries(S.pl)){ const [n0, s0] = prev.pl[id] || [0, 0], n = q.rt.length - n0; if (n < 3) continue; const avg = (q.rt.reduce((t, v) => t + v, 0) - s0) / n; if (!best || avg > best.avg) best = { id: +id, avg }; }
+  for (const [id, q] of Object.entries(S.pl)){ if (!inLg(id)) continue; const [n0, s0] = prev.pl[id] || [0, 0], n = q.rt.length - n0; if (n < 3) continue; const avg = (q.rt.reduce((t, v) => t + v, 0) - s0) / n; if (!best || avg > best.avg) best = { id: +id, avg }; }
   const mgr = D.clubs.map(c => ({ c: c.id, d: ptsOf(c.id) - (prev.pts[c.id] || 0) })).sort((a, b) => b.d - a.d || ptsOf(b.c) - ptsOf(a.c))[0];
   S.awards = S.awards || [];
   // the table as the month ends: the top, and your club with its neighbours, with who went up and who down
@@ -3941,6 +3971,46 @@ function setHome(k){
   if (L.cup && (L.cup.rounds || []).length >= 5){ CUP_NAMES = L.cup.rounds.slice(-6).map(r => r[0]); CUP = L.cup.name || 'Cup'; }
 }
 // the other top flights this season: a table, the fixture list (the real one in the data's season), a second tier
+/* every league in the game is played the same way: the five other top flights and the six second tiers (yours too) go
+   through the full match engine, so their players have real appearances, goals, assists, cards and ratings. The second
+   tiers are not shown anywhere (they only decide who goes up); their players' numbers are */
+const secNameOf = k => (D.lgs[k] && D.lgs[k].secName) || (k === HOME && D.second ? D.second.name : '') || 'Second division';
+/* clubs outside the twelve leagues the game plays (the foreign clubs from the European and world data): their leagues
+   are not played, but their players still get a season. Once a week through the season each club has a league game
+   against an opponent of its country's average strength: a score from the strength gap, a side of its best men (with some
+   rotation), goals and assists shared by position, ratings from the result and what each man did */
+let XS_M = null, XS_K = '';
+function xsWeek(d){
+  if (!D.eu || !S.rounds || !S.rounds.length || d < S.rounds[0].date || d > S.rounds[S.rounds.length - 1].date) return;
+  const key = `${S.season}|${(D.eu.players || []).length}`;
+  if (!XS_M || XS_K !== key){ XS_K = key; XS_M = new Map(); for (const p of D.eu.players || []){ if (!XS_M.has(p.club)) XS_M.set(p.club, []); XS_M.get(p.club).push(p); } }
+  const avg = {}; for (const c of D.eu.clubs){ (avg[c.ctry] = avg[c.ctry] || []).push(c.q || 70); }
+  const GW = { CF: 6, SS: 4, LWF: 4, RWF: 4, AMF: 3, LMF: 2, RMF: 2, CMF: 1.5, DMF: .7, CB: .5, LB: .5, RB: .5, GK: 0 }, AW = { AMF: 4, LWF: 3.5, RWF: 3.5, SS: 3, LMF: 3, RMF: 3, CMF: 2.5, CF: 2, LB: 2, RB: 2, DMF: 1.2, CB: .5, GK: .05 };
+  const pois = (l, r) => { let k = 0, p = Math.exp(-l), t = p, u = r(); while (u > t && k < 9){ k++; p *= l / k; t += p; } return k; };
+  for (const c of D.eu.clubs){ const sq = (XS_M.get(c.id) || []).filter(p => !(S.pl[p.id] && S.pl[p.id].injD)); if (sq.length < 13) continue;
+    const r = rng(`xs-${S.seed}-${c.id}-${d}`), A0 = avg[c.ctry] || [70], mean = A0.reduce((t, v) => t + v, 0) / A0.length, home = r() < .5;
+    const dq = ((c.q || 70) - (A0.length > 1 ? mean : (c.q || 70) - 2)) * .06 + (home ? .15 : -.15);
+    const gf = pois(clamp(1.35 + dq, .35, 3.2), r), ga = pois(clamp(1.35 - dq, .35, 3.2), r);
+    const gks = sq.filter(p => p.prim === 'GK').sort((a, b) => b.ovr - a.ovr), out = sq.filter(p => p.prim !== 'GK').map(p => [p, p.ovr + r() * 7]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    if (!gks.length || out.length < 12) continue;
+    const gk = gks[gks.length > 1 && r() < .12 ? 1 : 0], xi = [gk, ...out.slice(0, 10)], subs = out.slice(10, 15).filter(() => r() < .62).slice(0, 3);
+    const ev = new Map([...xi, ...subs].map(p => [p.id, { g: 0, a: 0 }])), pickW = (L, W) => { const w = L.map(p => (W[p.prim] ?? 1) * (subs.includes(p) ? .4 : 1)), t = w.reduce((x, y) => x + y, 0); let u = r() * t; for (let i = 0; i < L.length; i++){ u -= w[i]; if (u <= 0) return L[i]; } return L[L.length - 1]; };
+    const all = [...xi, ...subs];
+    for (let g = 0; g < gf; g++){ const sc = pickW(all, GW); ev.get(sc.id).g++; if (r() < .7){ const as = pickW(all.filter(p => p !== sc), AW); ev.get(as.id).a++; } }
+    const res = gf > ga ? .35 : gf < ga ? -.35 : 0;
+    for (const p of all){ const q = ps(p.id), e = ev.get(p.id), sb = subs.includes(p), def = p.prim === 'GK' || ['CB', 'LB', 'RB'].includes(p.prim);
+      const v = clamp(6.5 + res * (sb ? .6 : 1) + (p.ovr - 75) * .02 + e.g * .9 + e.a * .5 + (def && !ga ? .4 : def && ga >= 3 ? -.35 : 0) + (r() - .5) * .8 - (sb ? .1 : 0), 4.5, 10);
+      q.apps++; if (sb) q.sub++; q.min = (q.min || 0) + (sb ? 15 + Math.floor(r() * 25) : 90); q.g += e.g; q.a += e.a; q.rt.push(Math.round(v * 10) / 10);
+      if (p === gk && !ga) q.cs = (q.cs || 0) + 1; if (r() < .045) q.yc++; } }
+}
+function simLg(h, a, date, lgn){
+  try { const M = newMatch(h, a, { date: date || S.date, noPens: true }); M.lgn = lgn; playOut(M); apply(M, 'aw'); return [M.H.goals, M.A.goals]; }
+  catch (e) { console.warn('sim', h, a, e); return chMatch(h, a, rng(`simf-${S.seed}-${h}-${a}-${date}`)); } }
+// the players of those clubs get their legs back between games, and their injuries heal, like everyone else's
+let SIMP = null, SIMP_K = '';
+function simPlayers(){ const key = `${S.season}|${awayKs().join()}|${[...LG].length}`; if (SIMP && SIMP_K === key) return SIMP; SIMP_K = key;
+  const cl = new Set([...awayKs().flatMap(k => ctryClubs(k).map(c => c.id)), ...ctryClubs(HOME).map(c => c.id)].filter(id => !LG.has(id)));
+  SIMP = (D.pool || D.players).filter(p => cl.has(p.club)); return SIMP; }
 function awInit(k){
   const ids = topOf(k), L = D.lgs[k], seed = `${S.seed}-aw-${k}-${S.season}`, sec = ctryClubs(k).map(c => c.id).filter(id => !ids.includes(id));
   const rounds = addSplit(k, buildRounds(ids, seed, S.season, L.fixtures), ids.length, S.season);
@@ -3953,11 +4023,11 @@ function awTick(all, only){
     while (A.n < A.fx.length && (all || A.fx[A.n].d <= S.date)){ if (A.fx[A.n].sp && !A.fx[A.n].m.length && !A.split){ const pre = sortTbl(A.t).map(x => x.id), pr = splitPairs(k, pre);
         A.split = { A: pre.slice(0, LG_RULES[k].split.a), pre }; A.fx.slice(A.n).forEach((r, i) => { r.m = pr[i] || []; }); }
       const R = A.fx[A.n++], r = rng(`awm-${S.seed}-${k}-${S.season}-${A.n}`), res = [];
-      for (const [h, a] of R.m){ const [x, y] = chMatch(h, a, r); addRes(A.t, h, a, x, y); res.push([h, a, x, y]); }
+      for (const [h, a] of R.m){ const [x, y] = simLg(h, a, R.d, D.lgs[k].league); addRes(A.t, h, a, x, y); res.push([h, a, x, y]); }
       A.log.push({ n: A.n, d: R.d, res }); if (A.log.length > 8) A.log.shift(); }
     const B = A.ch; if (!B) continue;
     const due = all ? B.fx.length : Math.floor(B.fx.length * A.n / Math.max(1, A.fx.length));
-    while (B.n < due){ const k2 = B.n++, r = rng(`awc-${S.seed}-${k}-${S.season}-${k2}`); for (const [h, a] of B.fx[k2]){ const [x, y] = chMatch(h, a, r); addRes(B.t, h, a, x, y); } } }
+    while (B.n < due){ const k2 = B.n++; for (const [h, a] of B.fx[k2]){ const [x, y] = simLg(h, a, S.date, secNameOf(k)); addRes(B.t, h, a, x, y); } } }
 }
 /* who goes up and who goes down. England: the bottom three swap with the Championship's top two and the winner of its
    play-offs (3rd v 6th, 4th v 5th over two legs, then a final). France: the bottom two swap with Ligue 2's top two; Ligue
@@ -4019,7 +4089,7 @@ function chTick(all){
   const a = S.rounds[0].date, b = S.rounds[S.rounds.length - 1].date, N = S.ch.fx.length;
   const due = all ? N : Math.max(0, Math.min(N, Math.floor(N * (daysBetween(a, S.date) + 3) / Math.max(1, daysBetween(a, b)))));
   while (S.ch.n < due){ const k = S.ch.n++, r = rng(`chm-${S.seed}-${S.season}-${k}`), res = [];
-    for (const [h, a2] of S.ch.fx[k]){ const [x, y] = chMatch(h, a2, r), H = S.ch.t[h], A = S.ch.t[a2]; if (!H || !A) continue;
+    for (const [h, a2] of S.ch.fx[k]){ const H = S.ch.t[h], A = S.ch.t[a2]; if (!H || !A) continue; const [x, y] = simLg(h, a2, S.date, secNameOf(HOME));
       H.p++; A.p++; H.gf += x; H.ga += y; A.gf += y; A.ga += x;
       if (x > y){ H.w++; A.l++; } else if (x < y){ A.w++; H.l++; } else { H.d++; A.d++; }
       res.push([h, a2, x, y]); }
@@ -4224,8 +4294,7 @@ let LKN = null;
 function compLinks(){
   const m = new Map(), add = (n, v) => { if (n && !m.has(n)) m.set(n, v); };
   add(D.league, 'comp:table'); add(CUP, 'comp:cup'); if (S.lc) add(LC, 'comp:lc'); if (SHIELD && S.shield) add(SHIELD, 'comp:cup');
-  if (D.second && D.second.name) add(D.second.name, 'comp:ov');
-  for (const k of awayKs()){ const L = D.lgs[k]; add(L.league, 'awl:' + k); if (L.secName) add(L.secName, 'awl:' + k); }
+  for (const k of awayKs()){ const L = D.lgs[k]; add(L.league, 'awl:' + k); }
   if (S.eu && S.eu.c) for (const k of Object.keys(S.eu.c)) add(EU_NAME[k], 'eu:' + k);
   if (S.cwc) add(CWC, 'eu:cwc'); if (S.fic) add(FIC, 'eu:fic'); if (S.usc) add(USC, 'eu:usc');
   // the national teams' competitions
@@ -4943,7 +5012,7 @@ const posWord = (p, x) => { const best = Math.max(...Object.keys(POSXY).filter(c
 const avgRt = q => q.rt.length ? (q.rt.reduce((a, b) => a + b, 0) / q.rt.length).toFixed(2) : '-';
 const morWord = m => m >= 85 ? 'Superb' : m >= 70 ? 'Very Good' : m >= 55 ? 'Good' : m >= 40 ? 'Okay' : m >= 25 ? 'Poor' : 'Very Poor';
 function clubSquad(cid, o){
-  const mine = cid === me(), t = S.tac[cid] || (S.tac[cid] = autoTactic(cid)), slots = slotsOf(t), view_ = V.view && V.view !== 'gen0' ? V.view : 'gen', filt = V.filt || 'all';
+  const mine = cid === me(), t = S.tac[cid] || (S.tac[cid] = autoTactic(cid)), slots = slotsOf(t), view_ = V.view && V.view !== 'gen0' && V.view !== 'pos' ? V.view : 'gen', filt = V.filt || 'all';
   const ord = { GK: 0, DEF: 1, MID: 2, FWD: 3 }, POSO = ['GK', 'CB', 'LB', 'RB', 'DMF', 'CMF', 'LMF', 'RMF', 'AMF', 'LWF', 'RWF', 'SS', 'CF'];
   const last5 = q => q.rt.slice(-5), form = q => { const L = last5(q); return L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0; };
   const keyf = { pos: p => ord[GROUP[p.prim]] * 1000 + POSO.indexOf(p.prim) * 50 - ovrNow(p) / 2, num: p => p.no || 999, name: p => surname(p.n), age: p => p.age, ovr: p => -ovrNow(p),
@@ -4996,7 +5065,7 @@ function clubSquad(cid, o){
   const sum = `<div class="sqsum"><span><b>${all.length}</b> players</span><span>average age <b>${avgAge}</b></span><span class="${inj ? 'bad' : ''}"><b>${inj}</b> injured or banned</span><span class="${exp ? 'warn' : ''}"><b>${exp}</b> contracts ending</span>${mine ? `<span>picked <b>${t.xi.filter(Boolean).length}/11</b> + <b>${t.bench.length}/${BENCH}</b></span>` : ''}</div>`;
   const chips = (id, L2, cur) => `<span class="seg sqseg" id="${id}">${L2.map(([k, n]) => `<button data-v="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('')}</span>`;
   const n = k => all.filter({ all: () => true, gk: p => p.prim === 'GK', def: p => GROUP[p.prim] === 'DEF', mid: p => GROUP[p.prim] === 'MID', fwd: p => GROUP[p.prim] === 'FWD', avail: p => avail(p.id), out: p => !avail(p.id), first: p => t.xi.includes(p.id) || t.bench.includes(p.id), exp: p => S.con[p.id] && S.con[p.id].y <= S.season + 1 }[k]).length;
-  o.tools = `<div class="sqbar">${chips('sqv', [['cards', 'Album'], ['gen', 'General'], ['attr', 'Attributes'], ['stats', 'Stats'], ['con', 'Contracts'], ...(mine ? [['pos', 'Pick the side']] : [])], view_)}${chips('sqt', [['first', 'First Team'], ['res', 'Reserves'], ['all', 'Whole Squad']], team)}</div>${view_ === 'attr' ? `<div class="sqbar">${chips('sqa', AGRP.map(g => [g[0], g[1]]), ag[0])}</div>` : ''}
+  o.tools = `<div class="sqbar">${chips('sqv', [['gen', 'General'], ['attr', 'Attributes'], ['stats', 'Stats'], ['con', 'Contracts'], ['cards', 'Album']], view_)}${chips('sqt', [['first', 'First Team'], ['res', 'Reserves'], ['all', 'Whole Squad']], team)}</div>${view_ === 'attr' ? `<div class="sqbar">${chips('sqa', AGRP.map(g => [g[0], g[1]]), ag[0])}</div>` : ''}
     <div class="sqbar">${chips('sqf', [['all', 'All'], ['gk', 'GK'], ['def', 'DEF'], ['mid', 'MID'], ['fwd', 'FWD'], ['avail', 'Available'], ['out', 'Out'], ...(mine ? [['first', 'Picked']] : []), ['exp', 'Expiring']].map(([k, x]) => [k, `${x} <span class="dim">${n(k)}</span>`]), filt)}<span style="flex:1"></span>${mine ? '<span class="tgrp clr"><span class="tglbl">Clear</span><button class="btn sm" id="clearb">Bench</button><button class="btn sm" id="clearsq">Everything</button></span><span class="tgrp ask"><span class="tglbl">Assistant</span><button class="btn sm" id="autoxi" title="Empty places and bench spots only; your picks stay">Fill the rest</button></span>' : ''}</div>`;
   o.body = sum + body + (mine ? `<p class="small dim" style="margin:8px 2px 0">Tap a box to give that player the next free place in your ${esc(formLabel(t))}${nf ? ` (next: <b class="yel">${nf}</b>)` : ''}; tap it again to take it back. Or drag a place from the strip onto a player, a player onto a place, or one place onto another to swap them (with a finger, hold the player a moment first).</p>` : '');
   if (mine && team === 'res') o.body = resHTML() + o.body;
@@ -5297,7 +5366,7 @@ function clubOverview(cid, o){
   const ak = !lg && leagueOf(cid), A = ak && S.aw && S.aw[ak];
   const res = (A ? A.log.slice().reverse().flatMap(l => l.res.filter(r => r[0] === cid || r[1] === cid).map(([h, a, x, y]) => ({ h, a, s: [x, y], w: x > y ? h : y > x ? a : null, comp: 'League' })))
     : lg || !S.ch ? allResults().filter(r => r.h === cid || r.a === cid).sort((a, b) => a.date < b.date ? 1 : -1)
-    : S.ch.log.slice().reverse().flatMap(l => l.res.filter(r => r[0] === cid || r[1] === cid).map(([h, a, x, y]) => ({ h, a, s: [x, y], w: x > y ? h : y > x ? a : null, comp: 'League' })))).slice(0, 5);
+    : []).slice(0, 5);   // a second-tier club: its league is played but not shown
   const resRow = r => { const home = r.h === cid, op = home ? r.a : r.h, gf = r.s[home ? 0 : 1], ga = r.s[home ? 1 : 0], x = r.w === cid ? 'W' : r.w == null ? 'D' : 'L';
     return `<tr><td><span class="form"><span class="${x}">${x}</span></span></td><td>${home ? '' : '<span class="dim">at</span> '}<b>${esc(club(op).name)}</b></td><td class="small dim">${r.comp === 'League' ? esc(A ? D.lgs[leagueOf(cid)].league : lg ? D.league : D.second && D.second.name || 'League') : esc(r.comp === 'Cup' ? CUP : r.comp)}</td><td class="r"><b>${gf} - ${ga}</b>${r.p ? ' <span class="small dim">p</span>' : ''}</td></tr>`; };
   const nf = lg ? nextFixture(cid) : null, op = nf && nf.m ? (nf.m.h === cid ? nf.m.a : nf.m.h) : null;
@@ -5883,7 +5952,7 @@ function formSpark(q){
   const Mt = (q.rtm || []).slice(-(q.rt || []).length).slice(-10), off = L.length - Mt.length;
   const meta = i => { const m = Mt[i - off]; if (!m) return null; const opp = m.n != null ? m.n : club(m.o) ? club(m.o).name : '?', r = m.s[0] > m.s[1] ? 'W' : m.s[0] < m.s[1] ? 'L' : 'D';
     return { t: `${shortDate(m.d)}: ${m.h ? 'v' : 'at'} ${opp}, ${r} ${m.s[0]}-${m.s[1]}${m.c ? ` (${String(m.c).replace(/<[^>]+>/g, '')})` : ''}`, a: abbr3(m.n != null ? m.n : opp), r, sc: `${m.s[0]}-${m.s[1]}`, ha: m.h ? 'H' : 'A' }; };
-  return `<div class="fspark"><span class="small dim">Form, last ${L.length}</span><div class="fsb">${L.map((v, i) => { const m = meta(i); return `<div class="fsbar" ${m ? `data-tip="${esc(m.t)} · rating ${v.toFixed(1)}"` : `data-tip="Rating ${v.toFixed(1)} (played before match details were kept)"`}><i style="height:${Math.max(8, (v - 4) / 6 * 100)}%;background:${col(v)}"></i><span>${v.toFixed(1)}</span>${m ? `<em class="${m.r}">${esc(m.a)} (${m.ha})</em><em class="${m.r} fsc">${m.r} ${m.sc}</em>` : ''}</div>`; }).join('')}</div></div>`;
+  return `<div class="fspark"><span class="small dim">Form, last ${L.length}</span><div class="fsb">${L.map((v, i) => { const m = meta(i); return `<div class="fsbar" ${m ? `data-tip="${esc(m.t)} · rating ${v.toFixed(1)}"` : `data-tip="Rating ${v.toFixed(1)}"`}><i style="height:${Math.max(8, (v - 4) / 6 * 100)}%;background:${col(v)}"></i><span>${v.toFixed(1)}</span>${m ? `<em class="${m.r}">${esc(m.a)} (${m.ha})</em><em class="${m.r} fsc">${m.r} ${m.sc}</em>` : ''}</div>`; }).join('')}</div></div>`;
 }
 // a player's international career: his country, caps and goals, whether he is in its squad, his goals and recent games
 function playerIntl(p){
@@ -8420,9 +8489,9 @@ function scrNations(){
 function allComps(){
   const L = [], add = (n, type, where, v) => { if (n) L.push({ n, type, where, v }); };
   const H = HL() || {}, hc = (D.lgs[HOME] || {}).country || 'England';
-  add(D.league, 'League', hc, { s: 'comp', tab: 'table' }); if (D.second && D.second.name) add(D.second.name, 'League', hc, { s: 'comp', tab: 'ov' });
+  add(D.league, 'League', hc, { s: 'comp', tab: 'table' });
   add(CUP, 'Cup', hc, { s: 'comp', tab: 'cup' }); if (S.lc) add(LC, 'Cup', hc, { s: 'comp', tab: 'lc' }); if (SHIELD && S.shield) add(SHIELD, 'Super cup', hc, { s: 'comp', tab: 'cup' });
-  for (const k of awayKs()){ const L2 = D.lgs[k]; add(L2.league, 'League', L2.country, { s: 'awl', k, tab: 'table' }); if (L2.secName) add(L2.secName, 'League', L2.country, { s: 'awl', k, tab: 'table' }); }
+  for (const k of awayKs()){ const L2 = D.lgs[k]; add(L2.league, 'League', L2.country, { s: 'awl', k, tab: 'table' }); }
   if (S.eu && S.eu.c) for (const k of Object.keys(S.eu.c)) add(EU_NAME[k], 'Continental', 'Europe', { s: 'eu', k });
   if (S.cwc) add(CWC, 'Intercontinental', 'World', { s: 'eu', k: 'cwc' }); if (S.fic) add(FIC, 'Intercontinental', 'World', { s: 'eu', k: 'fic' }); if (S.usc) add(USC, 'Intercontinental', 'Europe', { s: 'eu', k: 'usc' });
   const TY = ['League', 'Cup', 'Super cup', 'Continental', 'Intercontinental'];   // the countries A to Z, then Europe and the world
