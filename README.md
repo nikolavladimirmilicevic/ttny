@@ -916,4 +916,6 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 
 - Relationships: you appear by name (Surname, I.) like everyone else; likes and dislikes list clubs A–Z, then players A–Z, then managers and staff A–Z; empty rows (Likes, Dislikes, Friends here) are left out. "Has also played for": his other clubs A–Z, then his national team; left out when there is none.
 
-- The first section is now "My Office" (was Today), with Home, News, Career and a new Holiday page (moved out of Options). Options lose the Random events and Staff reports ticks and the Other Matches setting: events, staff reports and tips, and live other matches are on for everyone. In a player's likes and dislikes your name is a plain link to your profile.
+- The first section is now "Office" (was Today), with Home, News, Career and a new Holiday page (moved out of Options). Options lose the Random events and Staff reports ticks and the Other Matches setting: events, staff reports and tips, and live other matches are on for everyone. In a player's likes and dislikes your name is a plain link to your profile.
+
+- Relationships: "His view of you" again; with nothing to show, the whole Relationships block (heading included) is left out. The first section is called "Office".
