@@ -919,3 +919,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The first section is now "Office" (was Today), with Home, News, Career and a new Holiday page (moved out of Options). Options lose the Random events and Staff reports ticks and the Other Matches setting: events, staff reports and tips, and live other matches are on for everyone. In a player's likes and dislikes your name is a plain link to your profile.
 
 - Relationships: "His view of you" again; with nothing to show, the whole Relationships block (heading included) is left out. The first section is called "Office".
+
+- Menus tidied. Office: Career (History, Contract, Goals, Coaching Badges, Relationships, Wealth, Season Review) and a separate Managers group (Rankings, Awards, Jobs, Hall of Fame). Matches: your league under its own name, the domestic cups as their own item (Cups, or the one cup), Europe ("Matchdays" for the matches), a single intercontinental cup as one item, Internationals, and the other leagues grouped at the end. Market: Player Search, Short List, Scouting, Transfers, Free Agents, More Searches.
