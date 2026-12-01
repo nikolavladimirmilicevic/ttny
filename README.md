@@ -921,3 +921,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Relationships: "His view of you" again; with nothing to show, the whole Relationships block (heading included) is left out. The first section is called "Office".
 
 - Menus tidied. Office: Career (History, Contract, Goals, Coaching Badges, Relationships, Wealth, Season Review) and a separate Managers group (Rankings, Awards, Jobs, Hall of Fame). Matches: your league under its own name, the domestic cups as their own item (Cups, or the one cup), Europe ("Matchdays" for the matches), a single intercontinental cup as one item, Internationals, and the other leagues grouped at the end. Market: Player Search, Short List, Scouting, Transfers, Free Agents, More Searches.
+
+- Manager reputation and job-security pills (and the Hall of Fame scores) are readable again: light tints with dark ink, red for the bad end, green for the good end, solid green at the top.
