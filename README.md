@@ -925,3 +925,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Manager reputation and job-security pills (and the Hall of Fame scores) are readable again: light tints with dark ink, red for the bad end, green for the good end, solid green at the top.
 
 - Whether another club's player would join you is no longer known by default: it shows once a scout has reported on him, you have sounded out his agent or made a bid ("Nobody knows yet" before). Some of a player's likes and dislikes are public from the start, more for famous men and for men playing in your country or born there; the rest still comes out over time.
+
+- Staff abilities are shown from 40 to 99, like the players' ratings (kept 1–20 underneath): staff cards and profiles, the hire list, the scouts, the "judging ability" notes, the coaches' level in training, the deal agents.

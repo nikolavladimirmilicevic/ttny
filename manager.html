@@ -2826,6 +2826,8 @@ function trainReg(){
     const fo = { Fitness: 'phys', Tactics: 'tac', Skills: 'tech', Shooting: 'kick', Goalkeeping: null }[f.sched]; if (fo) f.reg.out[fo] = 3; }
   return f.reg;
 }
+// staff abilities are kept from 1 to 20 and shown from 40 to 99, like the players' ratings
+const S99 = v => v == null || isNaN(v) ? '-' : Math.round(40 + (Math.max(1, Math.min(20, +v)) - 1) * 59 / 19);
 const coachLevel = gk => { const st = (S.staff || []).filter(x => x.role === (gk ? 'gk' : 'coach') || x.role === 'ass'); if (!st.length) return 8; return st.reduce((t, x) => t + (gk ? x.cg : x.co), 0) / st.length * (st.length >= (gk ? 1 : 3) ? 1 : .85); };
 // how far a young player can go: each player has his own rate of growth (hidden; the same all game), from slow to
 // a rare gem who shoots up; and the young grow faster when they play
@@ -5457,7 +5459,7 @@ function clubTraining(cid, o){
         <div class="trk"><span>Workload</span>${meter(lo, 3, lo >= 2.4 ? 'var(--loss)' : lo >= 1.6 ? 'var(--gold)' : 'var(--win)')}<b>${lo >= 2.4 ? 'Heavy' : lo >= 1.6 ? 'Normal' : 'Light'}</b></div>
         <div class="trk"><span>Recovery</span>${meter(rec, 7, rec >= 5 ? 'var(--win)' : rec >= 4 ? 'var(--gold)' : 'var(--loss)')}<b>+${rec.toFixed(1)}% a day</b></div>
         <div class="trk"><span>Injury risk</span>${meter(risk ? 3 : reg.out.phys >= 3 ? 2 : 1, 3, risk ? 'var(--loss)' : reg.out.phys >= 3 ? 'var(--gold)' : 'var(--win)')}<b>${risk ? 'Raised' : 'Normal'}</b></div>
-        <div class="trk"><span>Coaches</span>${meter(coachLevel(false), 20, 'var(--sky)')}<b>${Math.round(coachLevel(false))}/20 · GK ${Math.round(coachLevel(true))}/20</b></div></div></div>
+        <div class="trk"><span>Coaches</span>${meter(coachLevel(false), 20, 'var(--sky)')}<b>${S99(coachLevel(false))} · GK ${S99(coachLevel(true))}</b></div></div></div>
     <div class="cols2"><div><div class="ptitle">Outfield</div>${Object.keys(reg.out).map(k => part('out', k)).join('')}</div><div><div class="ptitle">Goalkeepers</div>${Object.keys(reg.gk).map(k => part('gk', k)).join('')}</div></div>
     <p class="small dim">More work means faster change, but tired legs on match days; an intensive physical load brings the odd knock. Young players grow fastest; from about 30 the physical side fades, slower with physical work.</p>
     ${trWeekHTML()}${trIndHTML(sq.filter(p => !onLoan(p)))}
@@ -6667,7 +6669,7 @@ function dealHTML(p){
   const ask = askingPrice(p), [rx, rf, rw] = dealRec(p), FS = [[1, 'Up to his asking price'], [1.15, 'Up to 15% more'], [1.3, 'Up to 30% more']];
   return `<div class="ptitle">Or hand it to your staff</div><p class="small dim">They make the offers, haggle with ${esc(club(p.club).name)} and agree his contract; you can step in at any time. Best for a straightforward deal.</p>
     <p class="small">Recommended: <b>${esc(rx.n)}</b> (${rx.role === 'dof' ? 'he knows the market best' : 'the best judge of a player and of a deal on your staff'}), ${FS.find(f => f[0] === rf)[1].toLowerCase()}: ${rw}.</p>
-    <div class="tools"><select class="dd" id="dealby">${A.map(x => `<option value="${x.id}" ${x === rx ? 'selected' : ''}>${esc(x.n)} (${ROLE_SHORT[x.role] || x.role}; judging ${x.ju}, man management ${x.mm})${x === rx ? ', recommended' : ''}</option>`).join('')}</select>
+    <div class="tools"><select class="dd" id="dealby">${A.map(x => `<option value="${x.id}" ${x === rx ? 'selected' : ''}>${esc(x.n)} (${ROLE_SHORT[x.role] || x.role}; judging ${S99(x.ju)}, man management ${S99(x.mm)})${x === rx ? ', recommended' : ''}</option>`).join('')}</select>
     <select class="dd" id="dealmax">${FS.map(([f, n]) => `<option value="${f}" ${f === rf ? 'selected' : ''}>${n}: ${cash(roundFee(ask * f))}${f === rf ? ', recommended' : ''}</option>`).join('')}</select>
     <button class="btn sm y" id="dealgo">Let him do it</button></div>`;
 }
@@ -7553,7 +7555,7 @@ function clubTeamRep(cid, o){
     <div class="ovc"><div class="ovh"><span>Strengths and weaknesses</span></div><p class="small dim" style="margin:2px 0">Above the league</p><ul class="hon">${diff.slice(0, 4).map(([k]) => `<li style="color:var(--win)">${nm(k)}</li>`).join('')}</ul><p class="small dim" style="margin:2px 0">Below the league</p><ul class="hon">${diff.slice(-3).map(([k]) => `<li style="color:var(--loss)">${nm(k)}</li>`).join('')}</ul></div>
     <div class="ovc"><div class="ovh"><span>The squad</span></div><dl class="kv"><dt>Players</dt><dd>${sq.length}</dd><dt>Average age</dt><dd>${age.toFixed(1)} (the first eleven ${xa.toFixed(1)})</dd><dt>Average height</dt><dd>${hAvg ? Math.round(hAvg) + ' cm' : '-'}</dd><dt>Nationalities</dt><dd>${nats}</dd><dt>From the club's country</dt><dd>${home}</dd><dt>Squad value</dt><dd>${cash(sq.reduce((t, p) => t + (p.val || 0) * 1e6, 0))}</dd></dl></div></div>
     <div class="negres"><b>${cid === me() ? 'Your assistant' : 'Your assistant on them'}:</b> ${esc(`${nmG[best.G]} is the strongest part of the side, ${nmG[worst.G].toLowerCase()} the weakest.`)} ${diff[0] ? esc(`They stand out for ${TT(ATTR_NAME[diff[0][0]]).toLowerCase()}, and fall short in ${TT(ATTR_NAME[diff[diff.length - 1][0]]).toLowerCase()}.`) : ''}${thin.length ? esc(` There is little cover in ${thin.join(' and ')}.`) : ''}${xa >= 29.5 ? ' An old side: it will need renewing soon.' : xa <= 24.5 ? ' A young side, with time on its side.' : ''}</div>
-    <p class="small dim">All through your assistant's eye (judging ability ${assOf() ? assOf().ju : 8}/20): close, never exact.</p>`;
+    <p class="small dim">All through your assistant's eye (judging ability ${S99(assOf() ? assOf().ju : 8)}): close, never exact.</p>`;
   frame(o);
 }
 /* ==== team talks as in a modern game: before kick-off, at half-time and at full time you choose what to say and how
@@ -7802,7 +7804,7 @@ function coachRepHTML(p){
     <div class="ovc"><div class="ovh"><span>${a ? esc(a.n) : 'Your coaches'} on him</span></div><dl class="kv"><dt>Ability now</dt><dd>${gradeH(ga)}</dd><dt>Potential</dt><dd>${gradeH(gp)}</dd><dt>In your side</dt><dd>${roleName(role)}</dd><dt>Personality</dt><dd>${persWord(p)}</dd></dl>${pw ? `<p class="small">${pw}</p>` : ''}</div>
     <div class="ovc"><div class="ovh"><span>Best roles</span></div><ul class="hon">${roles.map(([k]) => `<li><b>${PR[k].n}</b> <span class="small dim">${esc(PR[k].t)}</span></li>`).join('')}</ul></div>
     <div class="ovc"><div class="ovh"><span>Strengths and weaknesses</span></div><p class="small dim" style="margin:2px 0">Strengths</p><ul class="hon">${est.slice(0, 3).map(([k]) => `<li style="color:var(--win)">${nm(k)}</li>`).join('')}</ul><p class="small dim" style="margin:2px 0">Weaknesses</p><ul class="hon">${est.slice(-2).map(([k]) => `<li style="color:var(--loss)">${nm(k)}</li>`).join('')}</ul></div></div>
-    <p class="small dim">The letters compare him with your side as it is now, from A (better than your best) to E. ${a ? `${esc(a.n)} judges with an ability of ${a.ju}/20: the better the judge, the closer he is.` : 'Without an assistant the coaches\' word is rougher.'}</p>`;
+    <p class="small dim">The letters compare him with your side as it is now, from A (better than your best) to E. ${a ? `${esc(a.n)} judges with an ability of ${S99(a.ju)}: the better the judge, the closer he is.` : 'Without an assistant the coaches\' word is rougher.'}</p>`;
 }
 /* ==== squad planner: your squad position by position, this season and the next two, as your assistant sees it:
    who is under contract, who is getting old, who should grow, and where the gaps are ==== */
@@ -8232,7 +8234,7 @@ function repHTML(p){
     <div class="ovc"><div class="ovh"><span>Verdict</span></div><p style="font-size:18px;margin:4px 0" class="yel"><b>${v.rec[0]}</b></p><p class="small">${v.rec[1]}</p><dl class="kv"><dt>Ability now</dt><dd>${gradeH(v.ga)}</dd><dt>Potential</dt><dd>${gradeH(v.gp)}</dd><dt>He would be here</dt><dd>${roleName(v.role)}</dd></dl></div>
     <div class="ovc"><div class="ovh"><span>Strengths and weaknesses</span></div><p class="small dim" style="margin:2px 0">Strengths</p><ul class="hon">${v.pros.map(k => `<li style="color:var(--win)">${nm(k)}</li>`).join('')}</ul><p class="small dim" style="margin:2px 0">Weaknesses</p><ul class="hon">${v.cons.map(k => `<li style="color:var(--loss)">${nm(k)}</li>`).join('')}</ul></div>
     <div class="ovc"><div class="ovh"><span>The deal</span></div><dl class="kv"><dt>Likely price</dt><dd>${v.fee ? cash(v.fee) : 'No fee'}</dd><dt>Wage he would want</dt><dd>${wage(v.w)}</dd><dt>Contract</dt><dd>${S.con[p.id] ? 'until 30.6.' + String(S.con[p.id].y).slice(2) : '-'}</dd><dt>Agent</dt><dd>${esc(agentOf(p).n)}</dd><dt>Would he come?</dt><dd>${keen}</dd></dl></div></div>
-    ${relPlayerHTML(p)}${v.q ? `<p class="small">Your scout heard that he ${esc(v.q)}.</p>` : ''}<p class="small dim">Report by ${esc(sc[v.k].n)} (judging ability ${sc[v.k].ju}/20), ${fmtDate(v.d)}. The letters compare him with your side as it is now, from A (better than your best) to E. A scout's eye is never perfect: the better the judge, the closer he is.</p>${btn}`;
+    ${relPlayerHTML(p)}${v.q ? `<p class="small">Your scout heard that he ${esc(v.q)}.</p>` : ''}<p class="small dim">Report by ${esc(sc[v.k].n)} (judging ability ${S99(sc[v.k].ju)}), ${fmtDate(v.d)}. The letters compare him with your side as it is now, from A (better than your best) to E. A scout's eye is never perfect: the better the judge, the closer he is.</p>${btn}`;
 }
 function scrScoutC(){
   const sc = scStaff(), F = S.rf || [], Q = S.scQ || [], f0 = V.rfd || { pos: 'CB', amax: 0, fee: 0, reg: '' };
@@ -8247,7 +8249,7 @@ function scrScoutC(){
   const ctry = REGIONS.slice(0, 6).map(([k, n, f]) => { const L = [...P.values()].filter(p => p && p.club && p.club !== me() && C.has(p.club) && f(p)); const kn = L.filter(p => knowPct(p) >= 70).length; return [n, L.length ? Math.round(kn / L.length * 100) : 0]; });
   const sel = (k, opts) => `<select class="dd" data-rf="${k}">${opts.map(([v, t]) => `<option value="${v}" ${String(f0[k]) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   findFrame('scout', '', `<div class="ovgrid">
-      <div class="ovc"><div class="ovh"><span>Your scouts</span></div><table><tbody>${sc.map((s, k) => `<tr><td><b>${esc(s.n)}</b><br><span class="small dim">Judging ability ${s.ju}, judging potential ${s.jp}</span></td><td class="small">${esc(job(k))}</td><td class="r"><button class="btn sm" data-hv='${JSON.stringify({ s: 'find', tab: k ? 'sc2' : 'sc1' })}'>Assign</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="ovc"><div class="ovh"><span>Your scouts</span></div><table><tbody>${sc.map((s, k) => `<tr><td><b>${esc(s.n)}</b><br><span class="small dim">Judging ability ${S99(s.ju)}, judging potential ${S99(s.jp)}</span></td><td class="small">${esc(job(k))}</td><td class="r"><button class="btn sm" data-hv='${JSON.stringify({ s: 'find', tab: k ? 'sc2' : 'sc1' })}'>Assign</button></td></tr>`).join('')}</tbody></table></div>
       <div class="ovc"><div class="ovh"><span>Knowledge</span></div><table><tbody>${ctry.map(([n, v]) => `<tr><td>${esc(n)}</td><td style="width:55%"><div class="meter"><i style="width:${v}%;background:var(--sky)"></i></div></td><td class="r">${v}%</td></tr>`).join('')}</tbody></table><p class="small dim">Share of the players there you know well. Scouting a club, a region, a man, or a recruitment focus raises it.</p></div>
       <div class="ovc"><div class="ovh"><span>Players being watched</span></div>${Q.length ? `<table><tbody>${Q.map(x => { const p = P.get(x.id); return p ? `<tr class="click" data-rpl="${p.id}"><td><b>${esc(cmName(p.n))}</b> <span class="small dim">${esc(club(p.club).name)}</span></td><td class="small">${esc(sc[x.k].n)}</td><td class="r small">due ${shortDate(x.due)}</td></tr>` : ''; }).join('')}</tbody></table>` : '<p class="dim">Nobody. Ask for a report on a player from his Report screen, or from the search with the boxes.</p>'}</div></div>
     <div class="ptitle">Recruitment Focus</div><p class="small dim">Up to three briefs. Every second week your scouts look at men who fit and report on the one they like best.</p>
@@ -8301,7 +8303,7 @@ const physioRate = () => { const ph = (S.staff || []).filter(x => x.role === 'ph
 const manMgmt = () => { const a = (S.staff || []).find(x => x.role === 'ass'); return a ? a.mm : 8; };
 function scrStaff(tab){
   ensureStaff(); const pool = staffPool(), mine = S.staff, wageAll = mine.reduce((t, x) => t + x.w, 0);
-  const cell = (v, hi) => `<td class="c ${hi ? 'yel' : ''}"><b>${v}</b></td>`, exTag = x => x.ex ? ` <span class="tag" title="Played for ${esc(x.exClub || '')}">Ex-player</span>` : '';
+  const cell = (v, hi) => `<td class="c ${hi ? 'yel' : ''}"><b>${S99(v)}</b></td>`, exTag = x => x.ex ? ` <span class="tag" title="Played for ${esc(x.exClub || '')}">Ex-player</span>` : '';
   const row = (x, act) => { const m = STAFF_MAIN[x.role];
     return `<tr><td>${x.nat ? flag(x.nat) : ''}<b>${esc(x.n)}</b>${exTag(x)}${x.int && act === 'hire' ? ' <span class="tag" style="background:#1E6B43;color:#fff">Interested</span>' : ''}</td><td class="dim">${STAFF_ROLES[x.role][0]}</td><td class="c">${x.age}</td>${cell(x.co, m === 'co')}${cell(x.cg, m === 'cg')}${cell(x.ju, m === 'ju')}${cell(x.mm, false)}${cell(x.ph, m === 'ph')}<td class="r">${wage(x.w)}</td>
       <td class="r">${act === 'hire' ? ((S.stOff || []).some(o => o.id === x.id && !o.done) ? '<span class="small dim">Offer made</span>' : `<button class="btn sm" data-hire="${x.id}">Offer Contract</button>`) : `<button class="btn sm" data-fire="${x.id}">Release</button>`}</td></tr>`; };
@@ -9004,7 +9006,7 @@ function clubMedical(cid, o){
   const sq = squadOf(me()).filter(p => !onLoan(p)), inj = sq.filter(p => ps(p.id).injD).sort((a, b) => ps(b.id).injD - ps(a.id).injD), ph = physioOf(), ft = firstTeam(me());
   const risk = sq.filter(p => !ps(p.id).injD && p.prim !== 'GK' || !ps(p.id).injD && ft.has(p.id)).map(p => ({ p, r: injRiskSeen(p) })).sort((a, b) => b.r[2] - a.r[2] || ps(a.p.id).cond - ps(b.p.id).cond);
   const pl = p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`, q = p => ps(p.id);
-  o.body = `<p class="small dim">${ph ? `Head physio: <b>${esc(ph.n)}</b> (Physiotherapy ${ph.ph}/20).` : 'No physio on the staff.'} Medical centre: ${['basic', 'improved', 'top class'][Math.min(2, (S.fac || {}).medical || 0)]}. The risk is the physio's judgement: the better he is, the closer to the truth.</p>
+  o.body = `<p class="small dim">${ph ? `Head physio: <b>${esc(ph.n)}</b> (Physiotherapy ${S99(ph.ph)}).` : 'No physio on the staff.'} Medical centre: ${['basic', 'improved', 'top class'][Math.min(2, (S.fac || {}).medical || 0)]}. The risk is the physio's judgement: the better he is, the closer to the truth.</p>
     <div class="ptitle">Injured</div>${inj.length ? `<table><tbody>${inj.map(p => `<tr><td>${pl(p)}</td><td>${cmPos(p.pos, p)}</td><td class="r" style="color:var(--hot)">about ${Math.max(1, Math.ceil(q(p).injD / 7))} week(s)</td><td class="r small">back about ${shortDate(day(S.date, Math.ceil(q(p).injD / physioRate())))}</td></tr>`).join('')}</tbody></table>` : '<p class="dim">Nobody is injured.</p>'}
     <div class="ptitle">Injury risk</div><table><thead><tr><th>Player</th><th>Pos</th><th class="r">Condition</th><th class="r">Games, last 14 days</th><th class="r">Risk</th></tr></thead><tbody>${risk.map(({ p, r }) => `<tr><td>${pl(p)}${q(p).light ? ' <span class="small dim">just back</span>' : ''}</td><td>${cmPos(p.pos, p)}</td><td class="r">${Math.round(q(p).cond)}%</td><td class="r">${(q(p).md || []).filter(d => daysBetween(d, S.date) <= 14).length}</td><td class="r" style="color:${r[1]};font-weight:700">${r[0]}</td></tr>`).join('')}</tbody></table>
     <p class="small dim">Tired legs, a crowded fortnight, age, a body that breaks easily and a recent injury all add to it. A better medical centre (a board request) lowers it and speeds recovery.</p>`;
@@ -9788,7 +9790,7 @@ function trialTick(){
    (1 to 20; the one that matters for the job highlighted), wages and responsibilities. For another club: its manager and,
    where Transfermarkt's staff page is in the game (the Premier League), its backroom staff by name ---- */
 function clubStaff(cid, o){
-  const mine = cid === me(), c = club(cid), num = (v, hi) => `<span class="sab ${v >= 16 ? 'hi' : v >= 11 ? 'md' : 'lo'}${hi ? ' main' : ''}">${v}</span>`;
+  const mine = cid === me(), c = club(cid), num = (v, hi) => `<span class="sab ${v >= 16 ? 'hi' : v >= 11 ? 'md' : 'lo'}${hi ? ' main' : ''}">${S99(v)}</span>`;
   const person = (nm, nat, age, extra, lk) => `<div class="stp"><div>${nat ? flag(nat) : ''}<b${lk ? ` class="lk" ${lk}` : ''}>${esc(nm)}</b>${age ? ` <span class="small dim">${age}</span>` : ''}</div>${extra || ''}</div>`;
   if (!mine){
     const mgCard = cid => { const M = (club(cid) || {}).mgmt || []; return M.length ? `<div class="ovc"><div class="ovh"><span>Board and management</span></div>${M.map(x => person(x.n, x.nat, x.age, `<div class="small dim">${MG_ROLES[x.r] || ''}</div>`, `data-lpe="${cid}|${esc(x.n)}"`)).join('')}</div>` : ''; };
@@ -10079,14 +10081,14 @@ function scrPerson(){
 /* ---- a member of staff, yours or one on the market: his job, his abilities, what he looks after, and hire or release ---- */
 function scrStaffP(){
   ensureStaff(); const x = (S.staff || []).find(y => y.id === V.id) || staffPool().find(y => y.id === V.id); if (!x){ V = { s: 'find', tab: 'staff' }; view(); return; }
-  const mine = (S.staff || []).includes(x), main = STAFF_MAIN[x.role], num = (v, hi) => `<span class="sab ${v >= 16 ? 'hi' : v >= 11 ? 'md' : 'lo'}${hi ? ' main' : ''}">${v}</span>`;
+  const mine = (S.staff || []).includes(x), main = STAFF_MAIN[x.role], num = (v, hi) => `<span class="sab ${v >= 16 ? 'hi' : v >= 11 ? 'md' : 'lo'}${hi ? ' main' : ''}">${S99(v)}</span>`;
   const ab = [['co', 'Coaching'], ['cg', 'Goalkeeper coaching'], ['ju', 'Judging ability'], ...(x.jp != null ? [['jp', 'Judging potential']] : []), ['mm', 'Man management'], ['ph', 'Physiotherapy']];
   const R = RESP.filter(([k, , , can]) => whoDoes(k) === x.role && can.includes(x.role)).map(r => r[1].toLowerCase());
   const what = { ass: 'Picks the side while you are away, briefs you every week, and coaches.', coach: 'Coaches the players: the better he coaches, the faster they improve.', gk: 'Coaches the goalkeepers.', phys: 'Gets injured players back sooner.', dof: 'Can take on transfers, loans and contracts for you.', hoy: 'Brings better youngsters through the academy and reports on them.', sci: 'Cuts the risk of injury and speeds recovery.', ana: 'Sharpens your opposition instructions and your assistant\'s reading of the game.', spc: 'Makes your corner routines more dangerous.', fit: 'Gets the players\' legs back sooner after games.', doc: 'Shortens the time out with injury a little more.', scout: 'Watches clubs, regions and players for you, and writes the reports.', ysc: 'Finds better boys for the youth intake.' }[x.role] || '';
   frame(ofClub(me(), { title: esc(x.n), short: esc(x.n), sub: `${mine ? '' : 'Available: '}${STAFF_ROLES[x.role][0]}${mine ? ` at ${esc(club(me()).name)}` : ''}`,
     act: mine ? `<button class="btn sm" id="spfire">Release</button>` : `<button class="btn sm y" id="sphire">Offer Contract</button>`,
     body: `<div class="ovgrid"><div class="ovc"><div class="ovh"><span>Details</span></div><dl class="kv"><dt>Job</dt><dd>${STAFF_ROLES[x.role][0]}</dd>${x.nat ? `<dt>Nationality</dt><dd>${flag(x.nat)}${esc(x.nat)}</dd>` : ''}<dt>Age</dt><dd>${x.age}</dd><dt>Wage</dt><dd>${wage(x.w)}</dd>${x.ex && x.exClub ? `<dt>As a player</dt><dd>${esc(x.exClub)}</dd>` : ''}</dl><p class="small">${what}</p>${R.length ? `<p class="small">Looks after: ${R.join(', ')}.</p>` : ''}</div>
-      <div class="ovc"><div class="ovh"><span>Abilities</span></div><div class="stab">${ab.map(([k, l]) => `<span><i>${l}</i>${num(x[k], main === k)}</span>`).join('')}</div><p class="small dim">From 1 to 20; the one that matters most for his job is marked.</p></div></div>` }));
+      <div class="ovc"><div class="ovh"><span>Abilities</span></div><div class="stab">${ab.map(([k, l]) => `<span><i>${l}</i>${num(x[k], main === k)}</span>`).join('')}</div><p class="small dim">From 40 to 99; the one that matters most for his job is marked.</p></div></div>` }));
   const h = $('#sphire'), f = $('#spfire');
   if (h) h.addEventListener('click', () => { V = { s: 'find', tab: 'staff' }; view(); const b = document.querySelector(`[data-hire="${x.id}"]`); if (b) b.click(); });
   if (f) f.addEventListener('click', () => { V = { s: 'find', tab: 'staff' }; view(); const b = document.querySelector(`[data-fire="${x.id}"]`); if (b) b.click(); });
