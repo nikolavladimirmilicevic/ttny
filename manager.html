@@ -2832,7 +2832,7 @@ function passDays(n){
   scoutTick();
   transferTick();
   try { promTick(); sqPromTick(); relTick(); visEnsure(); } catch (e) { console.warn(e); }
-  try { cgTick(); fanTick(); affTick(); agTick(); respTick(); dofTick(); delegTick(); frTick(); stTick(); jobAppTick(); deadlineTick(); buildTick(); trialTick(); } catch (e) { console.warn(e); }
+  try { cgTick(); fanTick(); affTick(); agTick(); respTick(); dofTick(); delegTick(); frTick(); stTick(); jobAppTick(); nudgeTick(); deadlineTick(); buildTick(); trialTick(); } catch (e) { console.warn(e); }
   contractWarn(); try { capTick(); medDay(); } catch (e) { console.warn(e); }
   if (!S.mstat || S.mstat.m !== S.date.slice(0, 7)) monthAwards();
   intlTick(); ntTick();
@@ -4420,7 +4420,7 @@ function view(){
   CTX = LIVE && LIVE.nt && !LIVE.peek ? LIVE.ntC : null;
   if (LIVE && !LIVE.peek){ viewMatch(); return; }
   ({ home: scrHome, press: scrPress, event: scrEvent, deadline: scrDeadline, nt: scrNT, ntjob: scrNTJob, holiday: scrHoliday, friendlies: scrFriendlies, nation: scrNation, news: scrNews, club: scrClub, player: scrPlayer, comp: scrComp, awl: scrAway, eu: scrEU, clubs: scrClubs, find: scrFind, manager: scrManager, options: scrOptions, compare: scrCompare, managers: scrManagers, records: scrRecords, review: scrReview, transfers: scrTransfers, resp: scrResp, onboard: scrOnboard, coach: scrCoach, staffp: scrStaffP, person: scrPerson })[V.s]();
-  linkify(document.body); autoSort(); try { obSeen(); } catch (e) {} try { recNote(); } catch (e) {}
+  linkify(document.body); autoSort(); try { obSeen(); } catch (e) {} try { nudgeSeen(); } catch (e) {} try { recNote(); } catch (e) {}
 }
 /* every table sorts: a table with a header and no sorting of its own sorts by any column on a click on its head (again
    for the other way), numbers as numbers (money, places, dates too); the order stays while the screen is redrawn */
@@ -9427,6 +9427,8 @@ function scrResp(){
 /* ---- what your staff do for you, and how you step in: every job they do on their own is in the news (Staff Reports), and
    each such message has buttons to undo it or take it back, and to go to the screen where it is done ---- */
 const NDO = {
+  nudgeHand: k => { const it = RESP_ALL.find(x => x[0] === k), r = it && respRec(it); if (!r) return 'Nobody on the staff can do it.'; (S.resp = S.resp || {})[k] = r.role; S.respPre = null; return `${r.x.n} looks after it now (Responsibilities).`; },
+  nudgeOff: k => { (S.nudgeOff = S.nudgeOff || {})[k] = 1; return 'No more reminders about this.'; },
   jobTake: cid => { if (!(S.jobOff || {})[cid] || !(S.vac || {})[cid]) return 'The job is no longer open.'; delete S.jobOff[cid]; takeJob(cid); setTimeout(() => go({ s: 'club', cid, tab: 'squad' }), 0); return `You are the new manager of ${club(cid).name}.`; },
   jobNo: cid => { if (S.jobOff) delete S.jobOff[cid]; return 'You have turned the job down.'; },
   dofTake: () => { if (S.dofOff !== S.season || S.mode) return 'The offer is no longer open.'; S.mode = 'dof'; S.dofOff = null; const r = rng(`hc-${S.date}`); S.hc = `${COACH_FIRST[Math.floor(r() * COACH_FIRST.length)]} ${COACH_LAST[Math.floor(r() * COACH_LAST.length)]}`; return `You have moved upstairs: ${S.hc} is the new head coach.`; },
@@ -10245,6 +10247,34 @@ function jobAppTick(all){ for (const x of (S.jobApps || []).filter(x => !x.done 
     (S.jobOff = S.jobOff || {})[x.cid] = S.date;
     news('board', `${c.name} offer you the job`, `The ${esc(c.name)} board would like you to be their new manager.`, { do: [['Accept the job', 'jobTake', x.cid], ['Turn it down', 'jobNo', x.cid]] }); }
   S.jobApps = (S.jobApps || []).filter(x => !x.done || daysBetween(x.due, S.date) < 30); }
+/* ---- the assistant's reminders: a manager can go weeks without opening some screens (training, the medical centre, the
+   scouts, the dressing room...). The game notes when you last looked at each; once a week, if one has been left alone
+   too long and there is something there worth your time, your assistant says so, with what he would do: open it, leave
+   the job to the man best suited to it, or stop hearing about it. One reminder a week at most, the most overdue first ---- */
+function nudgeKey(){ const v = V || {}; if (v.s === 'club' && v.cid === me()) return 'c:' + (v.tab || 'ov') + (v.tab === 'squad' && v.view === 'con' ? ':con' : ''); if (v.s === 'find') return 'f:' + (v.tab || 'search'); if (v.s === 'manager') return 'm:' + (v.tab || 'hist'); return v.s || null; }
+function nudgeSeen(){ if (!S || !S.club || S.ntOnly) return; const k = nudgeKey(); if (!k) return; S.vk = S.vk || {}; if (S.vk[k] !== S.date) S.vk[k] = S.date; }
+const NUDGES = [
+  // key, screens that count as a visit, days before a reminder, what is there (null: nothing worth a reminder), where to go, the job staff can take on
+  ['train', ['c:training'], 28, () => { const sq = squadOf(me()).filter(p => !onLoan(p)), down = sq.filter(p => Object.values(ps(p.id).d || {}).reduce((t, v) => t + v, 0) < -.5); return down.length >= 2 ? `${down.length} players are going backwards in training (${down.slice(0, 3).map(p => esc(surname(p.n))).join(', ')}${down.length > 3 ? '…' : ''}). I would change the programme or their individual work.` : `Nobody has looked at the training programme in a while. I would check it still suits this part of the season.`; }, () => ({ s: 'club', cid: me(), tab: 'training' }), 'tprog', 'Training'],
+  ['med', ['c:med'], 21, () => { const L = squadOf(me()).filter(p => !ps(p.id).injD && injRiskSeen(p)[2] === 2); return L.length ? `The physio rates ${L.slice(0, 3).map(p => esc(surname(p.n))).join(', ')}${L.length > 3 ? ` and ${L.length - 3} more` : ''} at high risk of injury. I would rest them or lighten their training.` : null; }, () => ({ s: 'club', cid: me(), tab: 'med' }), 'rest', 'Medical Centre'],
+  ['dress', ['c:dress'], 28, () => { const L = squadOf(me()).filter(p => !onLoan(p) && (concerns(p).length || ps(p.id).mor < 45)); return L.length ? `${L.length === 1 ? `${esc(surname(L[0].n))} is` : `${L.length} players are`} unhappy${L.length > 1 ? ` (${L.slice(0, 3).map(p => esc(surname(p.n))).join(', ')})` : ''}. A word from you would help before it spreads.` : null; }, () => ({ s: 'club', cid: me(), tab: 'dress' }), null, 'Dressing Room'],
+  ['scout', ['f:sc1', 'f:sc2', 'f:scout'], 35, () => { const S2 = S.scouts || [null, null]; const idle = [0, 1].filter(k => !(S2[k] && (S2[k].c || S2[k].reg))).length; return idle ? `${idle === 2 ? 'Both our scouts are' : 'One of our scouts is'} sitting idle. I would send ${idle === 2 ? 'them' : 'him'} to watch a region or a player we need.` : null; }, () => ({ s: 'find', tab: 'sc1' }), 'scas', 'Scouting'],
+  ['con', ['c:squad:con'], 35, () => { const L = squadOf(me()).filter(p => !onLoan(p) && S.con[p.id] && S.con[p.id].y <= S.season + 1); return L.length ? `${L.length} contract${L.length > 1 ? 's end' : ' ends'} this season (${L.slice(0, 3).map(p => esc(surname(p.n))).join(', ')}${L.length > 3 ? '…' : ''}). I would decide who stays before other clubs start talking to them.` : null; }, () => ({ s: 'club', cid: me(), tab: 'squad', view: 'con' }), 'con', 'Contracts'],
+  ['dev', ['c:dev'], 42, () => { const L = squadOf(me()).filter(p => !onLoan(p) && p.age <= 21); return L.length >= 3 ? `We have ${L.length} players aged 21 or under. I would look at how they are coming on and whether some need games out on loan.` : null; }, () => ({ s: 'club', cid: me(), tab: 'dev' }), 'itr', 'Development Centre'],
+  ['loans', ['c:loans'], 45, () => { const L = Object.entries(S.loans || {}).filter(([, l]) => l.from === me() && !l.pre); return L.length ? `${L.length} of our players ${L.length > 1 ? 'are' : 'is'} out on loan. Worth seeing how ${L.length > 1 ? 'they are' : 'he is'} getting on.` : null; }, () => ({ s: 'club', cid: me(), tab: 'loans' }), null, 'Loans'],
+  ['staff', ['c:staff'], 60, () => { const miss = ['phys', 'coach', 'scout'].filter(r => !(S.staff || []).some(x => x.role === r)); return miss.length ? `We have no ${miss.map(r => STAFF_ROLES[r][0].toLowerCase()).join(', ')} on the staff. I would fill the gap.` : null; }, () => ({ s: 'club', cid: me(), tab: 'staff' }), 'hire', 'Staff'],
+  ['board', ['c:board'], 60, () => `The board's view of the job changes week by week. Worth a look at what they expect and how they see it going.`, () => ({ s: 'club', cid: me(), tab: 'board' }), null, 'Board'],
+  ['goals', ['m:goals'], 75, () => !((S.cg || {}).amb || []).length ? `You have set yourself no ambitions. Pick up to three career goals: they count for your name in the game.` : null, () => ({ s: 'manager', tab: 'goals' }), null, 'Career Goals'],
+  ['frd', ['friendlies'], 21, () => { const first = (S.rounds[0] || {}).date; if (!first || S.date >= day(first, -7)) return null; const n = (S.frs || []).filter(f => !f.x && f.d >= S.date && f.d < first).length; return n < 2 ? `Only ${n} friendl${n === 1 ? 'y' : 'ies'} before the season starts. I would add a game or two to get the legs going.` : null; }, () => ({ s: 'friendlies' }), 'frd', 'Friendlies'],
+];
+function nudgeTick(){ if (!S.club || S.ntOnly || S.done) return; if (S.nudgeD && daysBetween(S.nudgeD, S.date) < 7) return; S.nudgeD = S.date;
+  S.vk = S.vk || {}; S.vk0 = S.vk0 || S.date; const off = S.nudgeOff || {}, last = S.nudgeLast = S.nudgeLast || {};
+  const L = NUDGES.map(([k, keys, days, why, v, resp, name]) => { if (off[k] || (resp && whoDoes(resp) !== 'me')) return null; if (last[k] && daysBetween(last[k], S.date) < days * 2) return null;
+      const seen = keys.map(x => S.vk[x]).filter(Boolean).sort().pop() || S.vk0, gap = daysBetween(seen, S.date); if (gap < days) return null;
+      let r = null; try { r = why(); } catch (e) {} return r ? { k, r, v, resp, name, o: gap / days } : null; }).filter(Boolean).sort((a, b) => b.o - a.o);
+  const x = L[0]; if (!x) return; last[x.k] = S.date; const a = assOf(), it = x.resp && RESP_ALL.find(y => y[0] === x.resp), rec = it && respRec(it);
+  news(SR, `${a ? a.n : 'Your assistant'}: ${x.name}`, `${a ? `${esc(a.n)}, your assistant` : 'Your assistant'}: ${x.r}`, { go: [{ l: `To ${x.name}`, v: x.v() }], do: [...(rec ? [[`Leave it to ${rec.x.n}`, 'nudgeHand', x.resp]] : []), ["Don't remind me", 'nudgeOff', x.k]] });
+}
 function scrManagers(){
   const tab = V.tab || 'rep', M = managers();
   const body = tab === 'aw' ? awardsTab() : tab === 'rep' ? `<div class="ptitle">Reputation in ${esc(HL().country)}</div><table><tbody>${M.map((m, i) => `<tr class="${m.mine ? 'me' : ''}"><td><span class="pill">${ordinal(i + 1)}</span></td><td><b style="font-size:15px">${esc(m.name)}</b><span class="mo small yel">${esc(club(m.cid).name)}</span></td><td class="yel mh">${esc(club(m.cid).name)}</td><td class="r"><span class="pill rw ${WORD_TONE(m.rep)}">${m.rep}</span></td></tr>`).join('')}</tbody></table>${D.clubs.some(c => c.coach) ? '' : '<p class="small dim">The other managers\' names come in with the next data update.</p>'}`

@@ -965,3 +965,7 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A real move dated after the game's first day shows that first day.
 
 - Odds back to two decimals, the second 0 or 5 (1.85, 2.10, 3.45).
+
+### 2026-12-01: the assistant's reminders
+- The game notes when you last opened each screen. Once a week, if one has been left alone too long and there is something there worth your time, your assistant says so in the inbox (one reminder a week at most, the most overdue first): training (28 days), the medical centre when someone is at high risk (21), the dressing room when someone is unhappy (28), idle scouts (35), contracts ending this season (35), the youngsters (42), players out on loan (45), gaps in the staff (60), the board (60), career goals when none are set (75), and too few pre-season friendlies.
+- Each reminder opens the screen, offers to leave the job to the best man on the staff (when it is a job staff can do), or turns that reminder off. A job already handed to staff is never a reminder.
