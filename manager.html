@@ -1083,7 +1083,15 @@ function ntSquad(n){
   const gk = L.filter(p => p.prim === 'GK').sort((a, b) => key(b) - key(a)).slice(0, 3), out = L.filter(p => p.prim !== 'GK').sort((a, b) => key(b) - key(a)).slice(0, 23 - Math.min(3, gk.length));
   return [...gk, ...out];
 }
-const ntXI = sq => { const gk = sq.filter(p => p.prim === 'GK').sort((a, b) => ovrNow(b) - ovrNow(a))[0], o = sq.filter(p => p.prim !== 'GK').sort((a, b) => ovrNow(b) - ovrNow(a)); return [...(gk ? [gk] : []), ...o.slice(0, gk ? 10 : 11)]; };
+/* a national side's eleven in a real shape (4-3-3, or 4-2-3-1 when the country has a better number ten than wingers):
+   each place goes to the best man for it, judged by his rating there (the positions he plays, with a penalty for the rest),
+   the scarcest places first; p.slot says where he plays */
+const NT_SHAPES = [['GK', 'LB', 'CB', 'CB', 'RB', 'DMF', 'CMF', 'CMF', 'LWF', 'CF', 'RWF'], ['GK', 'LB', 'CB', 'CB', 'RB', 'DMF', 'DMF', 'AMF', 'LWF', 'CF', 'RWF']];
+const ntAt = (p, code) => { const r = p.r && p.r[code]; if (r) return r - (p.pos.includes(code) ? 0 : 8); return ovrNow(p) - (p.pos.includes(code) ? 0 : p.prim === 'GK' || code === 'GK' ? 40 : 12); };
+function ntShape(sq, slots){ const left = new Set(sq), out = [], ord = slots.map((c, i) => [c, i]).sort((a, b) => sq.filter(p => p.pos.includes(a[0])).length - sq.filter(p => p.pos.includes(b[0])).length);
+  let tot = 0; for (const [c, i] of ord){ let best = null, bv = -1e9; for (const p of left){ const v = ntAt(p, c); if (v > bv){ bv = v; best = p; } } if (!best) continue; left.delete(best); out[i] = best; tot += bv; }
+  return { xi: out.filter(Boolean), slots: out.map((p, i) => p ? slots[i] : null).filter(Boolean), tot }; }
+const ntXI = sq => { const T = NT_SHAPES.map(sl => ntShape(sq, sl)).sort((a, b) => b.tot - a.tot)[0]; return T.xi.map((p, i) => Object.assign(p, { slot: T.slots[i] })); };
 const ntAll = () => Object.values((S.nl && S.nl.groups) || NL26).flat();
 /* the competition, set up once: the groups, their six matchdays (four teams: home and away; three: two each) */
 function nlInit(){
@@ -1845,8 +1853,8 @@ function ntPreHTML(L){
   const f = L.nt, M = L.M, R = n => [...ntArchFx(), ...ntAllFx()].filter(x => x.s && (x.h === n || x.a === n)).sort((a, b) => a.d < b.d ? 1 : -1).slice(0, 5).map(x => { const u = x.h === n, g = x.s[u ? 0 : 1], h = x.s[u ? 1 : 0], r = g > h || x.pw === n ? 'W' : g < h || (x.pw && x.pw !== n) ? 'L' : 'D'; return `<span class="${r}">${r}</span>`; }).join('');
   const H2 = [...ntArchFx(), ...ntAllFx()].filter(x => x.s && ((x.h === f.h && x.a === f.a) || (x.h === f.a && x.a === f.h))).sort((a, b) => a.d < b.d ? 1 : -1).slice(0, 5);
   const lg = ntLeg(f);
-  return `<dl class="kv"><dt>Competition</dt><dd>${esc(ntLabel(f))}</dd><dt>Venue</dt><dd>${f.n ? 'Neutral ground' : `${esc(f.h)}, at home`}</dd>${lg.second && lg.prev.s ? `<dt>First leg</dt><dd>${esc(lg.prev.h)} ${lg.prev.s[0]}-${lg.prev.s[1]} ${esc(lg.prev.a)}</dd>` : ''}<dt>Form</dt><dd>${esc(f.h)} <span class="form">${R(f.h)}</span> · ${esc(f.a)} <span class="form">${R(f.a)}</span></dd>
-    <dt>Meetings</dt><dd>${H2.length ? H2.map(x => `${esc(x.h)} ${x.s[0]}-${x.s[1]} ${esc(x.a)} <span class="dim small">(${shortDate(x.d)})</span>`).join('<br>') : 'None in the game yet'}</dd></dl>`;
+  return `<dl class="kv"><dt>Competition</dt><dd>${esc(ntLabel(f))}</dd>${f.n ? '<dt>Venue</dt><dd>Neutral ground</dd>' : ''}${lg.second && lg.prev.s ? `<dt>First leg</dt><dd>${esc(lg.prev.h)} ${lg.prev.s[0]}-${lg.prev.s[1]} ${esc(lg.prev.a)}</dd>` : ''}${R(f.h) || R(f.a) ? `<dt>Form</dt><dd>${R(f.h) ? `${esc(f.h)} <span class="form">${R(f.h)}</span>` : ''}${R(f.h) && R(f.a) ? ' &nbsp;·&nbsp; ' : ''}${R(f.a) ? `${esc(f.a)} <span class="form">${R(f.a)}</span>` : ''}</dd>` : ''}
+    ${H2.length ? `<dt>Meetings</dt><dd>${H2.map(x => `${esc(x.h)} ${x.s[0]}-${x.s[1]} ${esc(x.a)} <span class="dim small">(${shortDate(x.d)})</span>`).join('<br>')}</dd>` : ''}</dl>`;
 }
 
 /* ---- the screens: the Nations League (each league's groups with their tables and matches, the knockouts), the
@@ -8559,17 +8567,19 @@ function ntSquadTab(n, o, mine){
   frame(o);
 }
 // the odds of a national match, from the model that plays it (goals as a Poisson process, from the two nations' strength)
+// odds as bookmakers show them: to the nearest 0.05
+const oddsRound = x => Math.max(1.05, Math.round(Math.min(99, x) * 20) / 20).toFixed(2);
 function ntOdds(f){
   const dq = ntQ(f.h) - ntQ(f.a), lh = Math.exp(.3 + (f.n ? 0 : .1) + .045 * dq), la = Math.exp(.3 - .045 * dq), po = (l, k) => { let p = Math.exp(-l); for (let i = 1; i <= k; i++) p *= l / i; return p; };
   let w = 0, d = 0, l = 0; for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++){ const p = po(lh, i) * po(la, j); if (i > j) w += p; else if (i === j) d += p; else l += p; }
-  return [w, d, l].map(x => (1 / Math.max(.01, x)).toFixed(2));
+  return [w, d, l].map(x => oddsRound(1 / Math.max(.01, x)));
 }
 // the next match: the two sides in their colours, the preview, each side's likely eleven
 function ntNextTab(n, o){
   const f = ntAllFx().filter(x => !x.s && (x.h === n || x.a === n)).sort((a, b) => a.d < b.d ? -1 : 1)[0];
   if (!f){ o.body = '<p class="empty">Nothing arranged yet.</p>'; frame(o); return; }
   const [kh, kh2] = kitN(f.h), [ka, ka2] = kitAgainst(kitN(f.a), kitN(f.h)), od = ntOdds(f);
-  const side = m => { const G4 = { GK: 0, DEF: 1, MID: 2, FWD: 3 }, xi = (ntWorld().includes(m) ? ntXI(ntSquadOf(m)) : []).sort((a, b) => (G4[GROUP[a.prim]] ?? 2) - (G4[GROUP[b.prim]] ?? 2)); return xi.length ? xi.map(p => `<div class="arow"><span><span class="yel small" style="display:inline-block;width:40px">${esc(p.prim)}</span><b class="lk" data-lp="${p.id}">${esc(cmName(p.n))}</b></span><span class="small dim">${esc(club(p.club).name)}</span></div>`).join('') + (xi.length < 11 ? '<p class="small dim">The rest: players from home, not in the game.</p>' : '') : '<p class="dim small">None of its players are in the game.</p>'; };
+  const side = m => { const G4 = { GK: 0, DEF: 1, MID: 2, FWD: 3 }, xi = ntWorld().includes(m) ? ntXI(ntSquadOf(m)) : []; return xi.length ? xi.map(p => `<div class="arow"><span><span class="yel small" style="display:inline-block;width:40px">${esc(p.slot || p.prim)}</span><b class="lk" data-lp="${p.id}">${esc(cmName(p.n))}</b></span><span class="small dim">${esc(club(p.club).name)}</span></div>`).join('') + (xi.length < 11 ? '<p class="small dim">The rest: players from home, not in the game.</p>' : '') : '<p class="dim small">None of its players are in the game.</p>'; };
   o.body = `<div class="mteams"><div class="t" style="background:${kh};color:${kh2}">${flag(f.h)}<span>${esc(f.h)}</span></div><div class="t" style="background:${ka};color:${ka2}">${flag(f.a)}<span>${esc(f.a)}</span></div></div>
     <div class="ptitle">${fmtDate(f.d, true)}</div>${ntPreHTML({ nt: f })}<dl class="kv"><dt>Odds</dt><dd><span class="pill">${esc(f.h)} ${od[0]}</span> <span class="pill">Draw ${od[1]}</span> <span class="pill">${esc(f.a)} ${od[2]}</span></dd></dl>
     <div class="cols2"><div><div class="ptitle">${esc(f.h)}: likely eleven</div>${side(f.h)}</div><div><div class="ptitle">${esc(f.a)}: likely eleven</div>${side(f.a)}</div></div>`;
