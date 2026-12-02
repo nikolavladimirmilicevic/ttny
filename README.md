@@ -1007,3 +1007,6 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 
 - European qualifying news covers only your own league's clubs (and you).
 - New game: besides name and date of birth, a favourite club and a favourite player (search only). All of it, and the nationality, is remembered on this device for every new game (later: from the player's account on the site). The favourites show under Manager > Relationships (Your favourites) and on the player's relationships; your favourite player is keener to join you; taking charge of your favourite club is news, and the board is a little warmer.
+
+- The director of football's recruitment (players put on your short list) also takes only scouted players.
+- A player's Talk page is now Personal (morale, happiness, relationships, what is on his mind, a word with him). Empty parts are left out: no role, no recent form, nothing on his mind.
