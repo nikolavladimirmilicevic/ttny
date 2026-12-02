@@ -1066,3 +1066,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 
 - Seasons after the first end in late May: free weekends first, then Boxing Day, New Year and a few midweek rounds (never Christmas Eve or Day); before, generated seasons ran into June and clashed with the international window.
 - Medical centre lists only players at some risk. Match preview: Your side / Their likely side / The opposition (no repeated club names), league name instead of "League". Finances: transfer budget shown once. Staff abilities note corrected. Departures merge "The dressing room feels it".
+
+- Scouting: when a scout is idle the chief scout suggests where to send him, with one tap to do it; the empty "being watched" box is gone. Season Review only once a season is over. Career history without a club column while there is one club. Preview record hidden before a game.
