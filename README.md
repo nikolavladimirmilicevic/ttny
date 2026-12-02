@@ -1122,3 +1122,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Go to Match always asks "Are you sure?" (opponent and shape) before the side goes out, even when the side and bench are complete.
 
 - Live tactics Undo takes back substitutions too, one change at a time, for everything done since the board was opened (the match waits meanwhile).
+
+- Links work on the full-time screen of a live match (a player or club opens, Back returns to the match). Potential in reports: only men under 24 can grade above their ability; from 24 potential equals ability, and past 30 it falls a little each year (Mkhitaryan at 37 no longer shows room to grow).

@@ -4387,7 +4387,7 @@ const valueOf = p => cash(p.val * 1e6);
 let V = { s: 'home' }, HIST = [], FWD = [], PICK = null, SORT = { k: 'pos', d: 1 };
 function go(v, keep, stay){ const y0 = scrollY;
   // leaving a live match for any other screen: the match waits (paused), and Back comes back to it where you were
-  if (LIVE && !LIVE.M.over && (!LIVE.peek || !HIST.some(x => x._match))){ const L = LIVE; if (L.started && !L.paused){ L.paused = true; L.wasRun = true; clearTimeout(TIMER); } L.peek = true; HIST.push({ _match: 1, _y: y0 }); FWD = []; }
+  if (LIVE && (!LIVE.peek || !HIST.some(x => x._match))){ const L = LIVE; if (!L.M.over && L.started && !L.paused){ L.paused = true; L.wasRun = true; clearTimeout(TIMER); } L.peek = true; HIST.push({ _match: 1, _y: y0 }); FWD = []; }
   else if (!keep && V && (LIVE == null || LIVE.peek)) { HIST.push({ ...V, _y: y0 }); if (HIST.length > 60) HIST.shift(); FWD = []; } V = v; PICK = null; view(); scrollTo(0, stay ? y0 : 0); }   // stay: moving sideways (previous / next player or club) keeps the page where it was   // the screen you leave remembers where you were on it
 const restoreY = () => { const y = V._y || 0; requestAnimationFrame(() => scrollTo(0, y)); };
 const SCREEN_SET = s => go(s);   // (kept for the calendar code)
@@ -8124,7 +8124,7 @@ function mentPers(m, y, r){ const hm = hid(m), hy = hid(y); for (const k of ['pr
    against your side, the roles he suits, his strengths and weaknesses, his personality), never exact ==== */
 function coachRepHTML(p){
   const a = assOf(), sp = assSpread(), r = rng(`cr-${p.id}-${S.date.slice(0, 7)}`), nz = () => (r() * 2 - 1) * sp, lv = myLevel();
-  const ab = ovrNow(p) + nz() * .6, pt = Math.max(ab, ovrNow(p) + (p.age < 24 ? (24 - p.age) * 1.7 * potOf(p) : 0) + nz()), ga = gradeOf(ab - lv), gp = gradeOf(pt - lv);
+  const ab = ovrNow(p) + nz() * .6, pt = p.age < 24 ? Math.max(ab, ovrNow(p) + (24 - p.age) * 1.7 * potOf(p) + nz()) : ab - Math.max(0, p.age - 29) * .9   /* from 24 he is what he is; past 30 only downhill */, ga = gradeOf(ab - lv), gp = gradeOf(pt - lv);
   const est = (POS_KEYS[p.prim] || POS_KEYS.CMF).filter(x => ATTR_NAME[x]).map(x => [x, A(p, x) + nz()]).sort((x, y) => y[1] - x[1]);
   const roles = Object.keys(PR).filter(k => p.pos.some(c => prFits(k, c))).map(k => [k, prScore(p, k, assA)]).sort((x, y) => y[1] - x[1]).slice(0, 3);
   const nm = k => esc(TT(ATTR_NAME[k] || k)), role = roleAt(p, rankHere(p, ab)), pw = prospectWord(p);
@@ -8543,11 +8543,11 @@ const gradeOf = d => d >= 4 ? 'A' : d >= 1 ? 'B' : d >= -2 ? 'C' : d >= -6 ? 'D'
 const gradeH = g => `<span class="grade g${g}">${g}</span>`;
 function makeReport(p, k){
   const sp = scSpread(k), r = rng(`rp-${p.id}-${S.date}-${k}`), nz = () => (r() * 2 - 1) * sp;
-  const ab = ovrNow(p) + nz() * .6, pt = Math.max(ab, ovrNow(p) + (p.age < 24 ? (24 - p.age) * 1.7 * potOf(p) : 0) + nz());
+  const ab = ovrNow(p) + nz() * .6, pt = p.age < 24 ? Math.max(ab, ovrNow(p) + (24 - p.age) * 1.7 * potOf(p) + nz()) : ab - Math.max(0, p.age - 29) * .9   /* from 24 he is what he is; past 30 only downhill */;
   const est = (POS_KEYS[p.prim] || POS_KEYS.CMF).filter(x => ATTR_NAME[x]).map(x => [x, A(p, x) + nz()]).sort((a, b) => b[1] - a[1]);
   S.rpt = S.rpt || {}; S.rpt[p.id] = { d: S.date, k, ab: Math.round(ab), pt: Math.round(pt), pros: est.slice(0, 3).map(x => x[0]), cons: est.slice(-2).map(x => x[0]), fee: FAP.has(p.id) ? 0 : roundFee(askingPrice(p) * (1 + nz() / 40)), w: Math.round((FAP.has(p.id) ? faWage(p) : wageDemand(p)) * (1 + nz() / 50) / 500) * 500 };
   (S.kn = S.kn || {})[p.id] = 1; if (r() < .5){ const q = revSlip(p, r); if (q) S.rpt[p.id].q = q; } return S.rpt[p.id]; }
-function repView(p){ const x = (S.rpt || {})[p.id]; if (!x) return null; const lv = myLevel(), ga = gradeOf(x.ab - lv), gp = gradeOf(x.pt - lv), role = roleAt(p, rankHere(p, x.ab)), afford = FAP.has(p.id) || x.fee <= S.fin.budget * 1.1;
+function repView(p){ const x = (S.rpt || {})[p.id]; if (!x) return null; const lv = myLevel(), ga = gradeOf(x.ab - lv), gp = gradeOf((p.age >= 24 ? Math.min(x.pt, x.ab) : x.pt) - lv), role = roleAt(p, rankHere(p, x.ab)), afford = FAP.has(p.id) || x.fee <= S.fin.budget * 1.1;
   const rec = ga === 'A' || ga === 'B' ? (afford ? ['Sign him', 'He would improve your side.', 3] : ['Beyond your means', 'Good enough for your side, but he would cost more than you have.', 1]) : p.age <= 21 && (gp === 'A' || gp === 'B') ? ['One for the future', 'Not ready yet, but he could grow into a first-team player here.', 2] : ga === 'C' ? ['A squad player', 'He would give you cover and some games.', 1] : ['Not for us', 'Not good enough for your side.', 0];
   return { ...x, ga, gp, role, rec }; }
 function scoutPlayer(p){ S.scQ = S.scQ || []; if (S.scQ.some(x => x.id === p.id)) return 'He is being watched already.'; if (S.scQ.length >= 8) return 'Your scouts have eight men to watch already.';
