@@ -1076,3 +1076,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Continue stops on the day an international window opens, so the call-ups arrive on time rather than after the break. Match-day previews keep a morning time after the other morning news.
 
 - Deadline day: the empty bids and offers boxes are gone (a one-line hint instead), the chief scout lists last-minute ideas from scouted players, early deals say Early, and the day strip shows PM from midday.
+
+- Odds count internationals back by the day of the game (a League Cup tie right after a break had the hosts at 14.55). A press conference left waiting is handled by the assistant the next day instead of blocking every later one. Team report: an even side is called even. Data hub: level with xG, legend dot. Friendlies scores from our side. Only the last dozen games behind ratings are kept (smaller saves).
