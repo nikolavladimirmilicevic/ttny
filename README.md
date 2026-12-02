@@ -1010,3 +1010,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 
 - The director of football's recruitment (players put on your short list) also takes only scouted players.
 - A player's Talk page is now Personal (morale, happiness, relationships, what is on his mind, a word with him). Empty parts are left out: no role, no recent form, nothing on his mind.
+
+- A player who has just signed (in the game, or for real in the summer before it) is not for sale for about half a year: no bids for him (your new signings included, unless you transfer-list him) and no club buys him.
