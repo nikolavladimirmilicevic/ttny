@@ -9706,10 +9706,11 @@ function delegTick(){
   if (!me() || S.done || !S.club || S.ntOnly) return; const t = S.tac[me()], nx = nextFixture(me()), dd = nx ? daysBetween(S.date, nx.date) : 99, opp = nx && nx.m ? (nx.m.h === me() ? nx.m.a : nx.m.h) : null;
   const by = k => { const it = RESP_ALL.find(x => x[0] === k), w = whoDoes(k); return w === 'me' ? null : respMan(it, w); };
   // team instructions for the next opponent, the day before (or on the day): left alone otherwise, they stay as you set them
-  if (opp && dd <= 1 && by('tinst') && S.tiAuto !== `${nx.date}|${opp}`){ try { S.tiAuto = `${nx.date}|${opp}`; const said = askAssistant('team');
-    news(SR, `Team instructions for ${club(opp).name}`, `${esc(by('tinst').n)} has set the team instructions: ${esc(said.join('; '))}.`, { go: [{ l: 'Tactics', v: { s: 'club', cid: me(), tab: 'tactics' } }] }); } catch (e) { console.warn(e); } }
+  // (only an idea for now, from what we know of them: nothing is set until you send the side out, on the screen before kick-off)
+  if (opp && dd <= 1 && by('tinst') && S.tiAuto !== `${nx.date}|${opp}`){ try { S.tiAuto = `${nx.date}|${opp}`; const keep = JSON.stringify(t); const said = askAssistant('team'); Object.keys(t).forEach(k => delete t[k]); Object.assign(t, JSON.parse(keep));
+    news(SR, `The plan for ${club(opp).name}`, `${esc(by('tinst').n)} has an idea for ${esc(club(opp).name)}: ${esc(said.join('; ').replace(/\.+$/, ''))}. He sets it, with the individual instructions for the men who play, when you send the side out; you see it all before kick-off.`); } catch (e) { console.warn(e); } }
   // opposition instructions, a few days before each game
-  if (opp && dd <= 3 && by('oi') && (S.oiAuto || {})[opp] !== nx.date){ try { (S.oi = S.oi || {})[opp] = oiSuggest(opp, oiPlayers({ live: false }, opp)); (S.oiAuto = S.oiAuto || {})[opp] = nx.date;
+  if (false && opp && dd <= 3 && by('oi') && (S.oiAuto || {})[opp] !== nx.date){   /* now set before kick-off (preStaff), once the side is known */ try { (S.oi = S.oi || {})[opp] = oiSuggest(opp, oiPlayers({ live: false }, opp)); (S.oiAuto = S.oiAuto || {})[opp] = nx.date;
     const n0 = Object.keys(S.oi[opp] || {}).length; news(SR, `Instructions for ${club(opp).name}`, `${esc(by('oi').n)} has set how to treat ${esc(club(opp).name)}'s dangerous men${n0 ? ` (${n0} of them)` : ''} for the game on ${fmtDate(nx.date)}.`, { do: [['Clear them', 'oiClear', opp]], go: [goTac('opp', 'See them')] }); } catch (e) {} }
   // set-piece routines: once a month, to the side as it is
   if (t && by('setp') && S.spM !== S.date.slice(0, 7)){ S.spM = S.date.slice(0, 7); const prevSet = JSON.parse(JSON.stringify(t.set || {})); const xi = t.xi.map(id => P.get(id)).filter(Boolean), tall = xi.filter(p => p.prim !== 'GK' && A(p, 'he') >= 74).sort((a, b) => A(b, 'he') - A(a, 'he')), tech = xi.filter(p => A(p, 'lp') >= 78).length;
@@ -11098,6 +11099,22 @@ function mframe(side, body){
   $('#app').innerHTML = `${header()}${dayStrip()}<div class="cm"><aside class="side">${side}</aside><div class="main">${body}</div></div>`;
   stripAnim(); linkify(document.body);
 }
+/* what the staff set for this game, at the moment you send the side out: the team instructions, the individual ones for
+   the men who actually play, the opposition instructions. Done once per game, shown on the screen before kick-off with an
+   Undo for each, so you can change anything before the match starts ---- */
+function preStaff(L){
+  const M = L.M, opp = M.h === me() ? M.a : M.h, key = `${S.date}|${opp}`; if (L.nt || !me()) return [];
+  if (S.preS && S.preS.key === key) return S.preS.items;
+  const t = S.tac[me()], items = [], who = k => { const it = RESP_ALL.find(x => x[0] === k), w = whoDoes(k); return w === 'me' ? null : respMan(it, w); };
+  try { const w = who('tinst'); if (w){ const prev = JSON.stringify(t), said = [...askAssistant('team'), ...askAssistant('pi')]; items.push({ k: 'tinst', n: w.n, txt: said.join('; ').replace(/\.+$/, ''), prev }); } } catch (e) { console.warn(e); }
+  try { const w = who('oi'); if (w){ const prev = JSON.stringify((S.oi || {})[opp] || null); (S.oi = S.oi || {})[opp] = oiSuggest(opp, oiPlayers({ live: false }, opp)); const n0 = Object.keys(S.oi[opp] || {}).length;
+    items.push({ k: 'oi', n: w.n, txt: n0 ? `how to treat ${n0} of ${club(opp).name}'s dangerous men` : `nothing special for ${club(opp).name}'s men`, prev }); } } catch (e) { console.warn(e); }
+  S.preS = { key, items }; return items;
+}
+function preStaffUndo(k){ const z = S.preS; if (!z) return; const it = z.items.find(x => x.k === k); if (!it || it.undone) return; const L = LIVE, M = L && L.M, opp = M ? (M.h === me() ? M.a : M.h) : null, t = S.tac[me()];
+  if (k === 'tinst'){ const t0 = JSON.parse(it.prev); Object.keys(t).forEach(x => delete t[x]); Object.assign(t, t0); }
+  if (k === 'oi' && opp){ const o = JSON.parse(it.prev); S.oi = S.oi || {}; if (o) S.oi[opp] = o; else delete S.oi[opp]; }
+  it.undone = 1; save(); }
 function viewPre(){
   CTX = LIVE && LIVE.nt ? LIVE.ntC : null;
   const L = LIVE, M = L.M, opp = M.h === me() ? M.a : M.h, st = standings(), [kh, kh2] = kitOf(M.h), [ka, ka2] = kitOf(M.a);
@@ -11107,6 +11124,7 @@ function viewPre(){
   mframe(`<button class="sb go" id="tomatch">Go to Match</button><button class="sb" id="totac">${esc(club(me()).name)} Tactics</button>`,
     `<div class="banner"><span></span><h1>Next Match<span class="sub">${L.shield ? SHIELD + (HL().shieldAt ? ' · ' + HL().shieldAt.replace(/ Stadium$/, '') : '') : L.lc ? `${LC} · ${esc(L.cup)}${L.cup === 'Final' ? ' · Wembley' : ''}` : L.nt || L.euq || L.fr || L.eu || L.usc || L.cwc || L.fic ? esc(L.cup) : L.cup ? esc(CUP) + ' · ' + esc(L.cup) : esc(D.league)}</span></h1><span></span></div>
     <div class="mteams"><div class="t" style="background:${kh};color:${kh2}">${crest(M.h, 'mcr')}<span>${esc(club(M.h).name)}</span></div><div class="t" style="background:${ka};color:${ka2}">${crest(M.a, 'mcr')}<span>${esc(club(M.a).name)}</span></div></div>
+    ${(() => { const I = preStaff(L); return I.length ? `<section class="pane prestaff"><div class="ptitle">Set by your staff for this game</div>${I.map(x => `<p class="small" style="margin:6px 0">${x.undone ? '<s>' : ''}<b>${esc(x.n)}</b>, ${x.k === 'tinst' ? 'team and individual instructions' : 'opposition instructions'}: ${esc(x.txt)}.${x.undone ? '</s> <span class="dim">Undone.</span>' : ` <button class="btn sm" data-pundo="${x.k}">Undo</button>`}</p>`).join('')}<p class="small dim">Change anything on the Tactics screen before you go to the match.</p></section>` : ''; })()}
     <section class="pane">${L.nt ? ntPreHTML(L) : (() => { const fm = !L.cup && ((S.rounds[S.round] || {}).m || []).find(x => x.h === M.h && x.a === M.a), wd = new Date(S.date + 'T12:00:00Z').getUTCDay();
       return previewHTML(M.h, M.a, { M, date: S.date, ko: fm ? fm.ko || (wd === 0 || wd === 6 ? '15:00' : '19:45') : null, tv: fm && fm.tv, venue: L.shield ? (HL().shieldAt || 'Neutral ground') : (L.lc && L.cup === 'Final') ? 'Wembley Stadium' : club(M.h).venue, ref: M.ref, weather: M.weather, temp: M.temp, wxNote: wxNote.replace(/^ \(|\)$/g, '') }); })()}</section>
     <div class="bn"><button id="totac2">Back</button><button id="tomatch2">Next</button></div>`);
@@ -11114,6 +11132,7 @@ function viewPre(){
   const goMatch = () => sideCheck(() => { if (!LIVE) return; if (LIVE.side !== JSON.stringify([S.tac[me()].xi, S.tac[me()].bench])) startLive(...LIVE.args); LIVE.pre = false; viewMatch(); }), toTac = () => { if (LIVE && LIVE.nt){ LIVE.pre = false; openMatchTac(); return; } LIVE = null; go({ s: 'club', cid: me(), tab: 'tactics' }); toast('Press Continue Game when you are ready for the match.'); };
   $('#tomatch').addEventListener('click', goMatch); $('#tomatch2').addEventListener('click', goMatch);
   $('#totac').addEventListener('click', toTac); $('#totac2').addEventListener('click', toTac);
+  document.querySelectorAll('[data-pundo]').forEach(b => b.addEventListener('click', () => { preStaffUndo(b.dataset.pundo); viewPre(); }));
   previewWire(() => viewPre()); const q = $('#qtac'); if (q) q.addEventListener('click', toTac);
 }
 // the overview during a match: both sides as they stand with ratings and legs left, the main numbers, the other scores
