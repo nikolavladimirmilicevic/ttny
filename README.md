@@ -1150,3 +1150,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Foreign clubs have an academy: each summer a youngster or so comes through (more when old men leave), deterministic and never in the save; past 34 only a man still among his club's best fourteen stays on the foreign list. Club World Cup: each match carries its own group in its label and news.
 
 - Saving: one compression at a time; saves that come while one is being written wait, and only the newest is written next. A quick run of saves no longer piles big strings and compressions up in memory (the page stayed near 300 MB over a season in the test, it used to grow by gigabytes).
+
+- New staff responsibility "Players who want a word" (assistant; in the Manager and Director presets and Matchday): a day after a player asks for you, the assistant sees him (praise for form, the plans, or why a bid was turned down; never a promise) and reports it. Found in an 8-season run where unanswered requests sank the dressing room.

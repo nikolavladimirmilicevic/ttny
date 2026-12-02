@@ -2985,7 +2985,7 @@ function passDays(n){
   scoutTick();
   transferTick();
   try { promTick(); sqPromTick(); relTick(); visEnsure(); } catch (e) { console.warn(e); }
-  try { cgTick(); fanTick(); affTick(); agTick(); respTick(); dofTick(); delegTick(); frTick(); stTick(); jobAppTick(); nudgeTick(); totwTick(); euDrawTick(); cupDrawTick(); deadlineTick(); buildTick(); trialTick(); } catch (e) { console.warn(e); }
+  try { cgTick(); fanTick(); affTick(); agTick(); respTick(); wordTick(); dofTick(); delegTick(); frTick(); stTick(); jobAppTick(); nudgeTick(); totwTick(); euDrawTick(); cupDrawTick(); deadlineTick(); buildTick(); trialTick(); } catch (e) { console.warn(e); }
   contractWarn(); try { capTick(); medDay(); } catch (e) { console.warn(e); }
   if (!S.mstat || S.mstat.m !== S.date.slice(0, 7)) monthAwards();
   intlTick(); ntTick();
@@ -3067,10 +3067,21 @@ function pendingActs(){
   for (const [id, d] of Object.entries(S.word || {})){ const p = P.get(+id);
     if (!p || p.club !== me() || onLoan(p)){ delete S.word[id]; continue; }
     if (talkWait(p)) continue;   // you spoke to him a few days ago: he waits until he can be seen again
+    if (respAss('word')) continue;   // your assistant sees him (wordTick)
     out.push({ txt: `<b>${esc(p.n)}</b> wants a word with you.`, btn: 'Talk to him', v: { s: 'player', id: p.id, tab: 'talk' } }); }
   return out;
 }
 const wantsWord = p => { (S.word = S.word || {})[p.id] = S.date; };
+// a player who asked for a word, when your assistant has that job: a day later he sees him; no promises in your name
+function wordTick(){
+  if (!S || !S.word || !respAss('word')) return; const a = assOf(); if (!a) return; const said = [];
+  for (const [id, d] of Object.entries(S.word)){ const p = P.get(+id); if (!p || p.club !== me() || onLoan(p)){ delete S.word[id]; continue; }
+    if (daysBetween(d, S.date) < 1 || talkWait(p)) continue;
+    const q = ps(p.id), cs = concerns(p).map(c => c.k), fr = recentRt(q), k = cs.includes('rej') ? 'rejk' : fr != null && fr >= 7 ? 'praise' : 'calm';
+    let r = null; try { r = talkTo(p, k); } catch (e) { console.warn(e); } delete S.word[id];
+    if (r) said.push(`<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>: ${esc(r.say)}`); }
+  if (said.length) news('staff', said.length === 1 ? `${a.n} has spoken to ${said[0].replace(/<[^>]+>/g, '').split(':')[0]}` : `${a.n} has spoken to ${said.length} players`, `Your assistant saw the player${said.length > 1 ? 's' : ''} who asked for you. ${said.join('<br>')}`);
+}
 // before kick-off, from the pre-match screen (Go to Match): eleven are needed, and a short bench is pointed out once a day
 function sideCheck(ok){
   const toTac = () => { if (LIVE && LIVE.nt){ LIVE.pre = false; openMatchTac(); return; } LIVE = null; go({ s: 'club', cid: me(), tab: 'tactics' }); toast('Press Continue Game when you are ready for the match.'); };
@@ -9731,7 +9742,8 @@ const RESP_SEC = [
     ['itr', 'Individual training', 'He gives each young player a focus to work on.', ['coach', 'ass'], 'co'],
     ['resv', "The reserves' roles", "When the reserves play the first team's way, he picks each reserve's role and runs their training.", ['hoy', 'coach', 'ass'], 'co'],
     ['postr', 'Position training', 'Teaches squad players a neighbouring position where the squad is short.', ['coach', 'ass'], 'co'],
-    ['ment', 'Mentoring', 'Pairs your youngsters with mentors, once a month.', ['ass'], 'mm']]],
+    ['ment', 'Mentoring', 'Pairs your youngsters with mentors, once a month.', ['ass'], 'mm'],
+    ['word', 'Players who want a word', 'Sees a player who has asked for you, a day later: praises his form or tells him he is part of the plans (no promises).', ['ass'], 'mm']]],
   ['Media', [
     ['press', 'Press conferences', 'Faces the press for you: nothing gained, nothing lost.', ['ass'], 'mm']]],
   ['Transfers and scouting', [
@@ -9757,10 +9769,10 @@ const whoDoes = k => { const v = (S.resp || {})[k] || 'me'; if (v === 'me') retu
 const respAss = k => whoDoes(k) === 'ass';
 const RESP_PRE = [
   ['me', 'Hands-on', 'You do everything yourself, down to the friendlies.', []],
-  ['boss', 'Manager', 'You run the side and the market; your staff look after the details.', ['setp', 'itr', 'postr', 'resv', 'ment', 'rest', 'frd', 'capt', 'scas', 'yc', 'press', 'hire']],
+  ['boss', 'Manager', 'You run the side and the market; your staff look after the details.', ['setp', 'itr', 'postr', 'resv', 'ment', 'word', 'rest', 'frd', 'capt', 'scas', 'yc', 'press', 'hire']],
   ['coach', 'Head coach', 'You run the side and the training; your staff run the market, the contracts and the media.', ['press', 'frd', 'scas', 'recruit', 'buy', 'sell', 'loan', 'con', 'yc', 'hire']],
   ['match', 'Matchday', 'You pick the side, the tactics and the team talks; your staff do everything else.', RESP_ALL.map(x => x[0]).filter(k => k !== 'talk')],
-  ['dir', 'Director', 'You run the market and the contracts; your staff run the matches and the training.', ['talk', 'tinst', 'oi', 'setp', 'rest', 'frd', 'capt', 'tprog', 'itr', 'postr', 'resv', 'ment', 'press', 'scas', 'yc', 'hire']]];
+  ['dir', 'Director', 'You run the market and the contracts; your staff run the matches and the training.', ['talk', 'tinst', 'oi', 'setp', 'rest', 'frd', 'capt', 'tprog', 'itr', 'postr', 'resv', 'ment', 'word', 'press', 'scas', 'yc', 'hire']]];
 function respPreset(id){ const P0 = RESP_PRE.find(x => x[0] === id); if (!P0) return; S.resp = {}; for (const it of RESP_ALL){ const r = P0[3].includes(it[0]) ? respRec(it) : null; S.resp[it[0]] = r && r.v >= 9 ? r.role : 'me'; } S.respPre = id; }
 
 /* ---- your first days in a new job: a guided list of what a manager does on arriving at a club (the board, the squad,
