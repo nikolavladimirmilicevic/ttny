@@ -1148,3 +1148,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A side is never short in a match while its club has men: empty places go to whoever is left. Each club's academy replaces the men who retire from it (up to six a summer), so the world no longer shrinks year on year.
 
 - Foreign clubs have an academy: each summer a youngster or so comes through (more when old men leave), deterministic and never in the save; past 34 only a man still among his club's best fourteen stays on the foreign list. Club World Cup: each match carries its own group in its label and news.
+
+- Saving: one compression at a time; saves that come while one is being written wait, and only the newest is written next. A quick run of saves no longer piles big strings and compressions up in memory (the page stayed near 300 MB over a season in the test, it used to grow by gigabytes).

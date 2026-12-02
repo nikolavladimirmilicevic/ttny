@@ -1008,10 +1008,18 @@ async function gzText(str){ const buf = await new Response(new Blob([str]).strea
 async function unGz(txt){ const bin = atob(txt.slice(4)), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
   return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
 async function readSlot(key){ try { const t = localStorage.getItem(key); if (!t) return null; return JSON.parse(t.startsWith('GZ1:') ? await unGz(t) : t); } catch (e) { console.warn(e); return null; } }
-function storeSlot(key, str){ const n = ++SAVE_SEQ;
-  const plain = () => { try { localStorage.setItem(key, str); return true; } catch (e) { return false; } };
-  if (!GZ){ if (!plain()) toast('This device could not save the game: there is no room left. Delete an old save.'); return; }
-  gzText(str).then(z => { if (n !== SAVE_SEQ) return; try { localStorage.setItem(key, z); } catch (e) { toast('This device could not save the game: there is no room left. Delete an old save.'); } }).catch(() => { if (!plain()) toast('This device could not save the game: there is no room left. Delete an old save.'); }); }
+/* one compression at a time: a save that comes while one is being written waits, and only the newest waiting one is
+   written after it (a quick run of saves no longer piles up big strings and compressions in memory) */
+let SAVE_BUSY = false, SAVE_NEXT = null;
+function storeSlot(key, str){ ++SAVE_SEQ;
+  const plain = (k, x) => { try { localStorage.setItem(k, x); return true; } catch (e) { return false; } };
+  if (!GZ){ if (!plain(key, str)) toast('This device could not save the game: there is no room left. Delete an old save.'); return; }
+  SAVE_NEXT = [key, str]; if (SAVE_BUSY) return; SAVE_BUSY = true;
+  (async () => { try { while (SAVE_NEXT){ const [k, x] = SAVE_NEXT; SAVE_NEXT = null; let z = null; try { z = await gzText(x); } catch (e) { z = null; }
+      if (z == null){ if (!plain(k, x)) toast('This device could not save the game: there is no room left. Delete an old save.'); continue; }
+      try { localStorage.setItem(k, z); } catch (e) { toast('This device could not save the game: there is no room left. Delete an old save.'); } } }
+    finally { SAVE_BUSY = false; } })();
+}
 const save = () => { if (!S) return; S.slot = S.slot || (typeof NEWG !== 'undefined' && NEWG.file) || 'Game in play';
   try { storeSlot(slotKey(S.slot), packS(S)); localStorage.setItem('ttny.manager.last', S.slot); } catch (e) { toast('This device could not save the game: there is no room left. Delete an old save.'); return; }
   try { const L = slotList().filter(x => x.name !== S.slot); L.unshift({ name: S.slot, at: Date.now(), ...slotInfo(S) }); localStorage.setItem(SLOTS, JSON.stringify(L)); } catch (e) {} };
