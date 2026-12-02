@@ -1094,3 +1094,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Live match: a player opened from the tactics board (the profile button now works during the game too) and Back returns to the tactics board, still paused, instead of the match overview.
 
 - Odds boxes have one fixed width (and a fixed width in the small calendar version), so rows of odds line up edge to edge.
+
+- Fixtures: every row the same height; results sit in a box the width and height of the odds row (W/D/L tab plus the score), and the odds there are one line, so played and coming games read alike.
