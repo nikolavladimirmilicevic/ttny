@@ -988,3 +988,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Sorting by position, everywhere (squad, search, line-ups, ratings), as in the draft game: by the main position, then the second, the third and so on (fewer positions first on a tie), in the draft order GK, CB, RB, LB, DMF, CMF, RMF, LMF, AMF, RWF, LWF, SS, CF; then the shirt number.
 
 - The inbox button is always in the menu bar: red with the count while something is unread (also on the inbox itself), plain "Inbox" when everything is read.
+
+- Nobody at the club puts a player forward unless the scouts have a report on him: the monthly Scouts recommend and the director of football's own signings come only from scouted players.
