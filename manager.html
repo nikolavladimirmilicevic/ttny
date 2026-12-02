@@ -3057,7 +3057,8 @@ function onContinue(){
 }
 // the days Continue stops on: the first of a month and the eve of a match; otherwise straight to the match day
 function nextStop(target){
-  for (let d = day(S.date, 1); d < target; d = day(d, 1)) if (d.slice(8) === '01' || d === day(target, -1)) return d;
+  const iw = (() => { try { return intlWindows(S.season).map(w => w[0]); } catch (e) { return []; } })();   // an international window opens: the call-ups are news that day
+  for (let d = day(S.date, 1); d < target; d = day(d, 1)) if (d.slice(8) === '01' || d === day(target, -1) || iw.includes(d)) return d;
   return target;
 }
 function monthly(){
@@ -3929,7 +3930,8 @@ function afterMatchday(res, kind, stage){
     try { const R0 = S.news[0]; if (R0 && R0.d === S.date && R0.c === 'match' && / (v|at) /.test(R0.t)){ let j = 1; while (j < S.news.length && S.news[j].d === S.date && (S.news[j].tm || '') >= '12') j++;
       if (j > 1){ const blk = S.news.slice(1, j), pre = blk.filter(n => n.c === 'club' && / on [A-Z]/.test(n.t) && !/^(Win|Draw|Defeat)/.test(n.t)), post = blk.filter(n => !pre.includes(n)), tms = [R0, ...post].map(n => n.tm).sort();
         const ord = [R0, ...post.slice().reverse()];   /* oldest first: the result, then what followed it */ ord.forEach((n, i) => { n.tm = tms[i]; });
-        let m = 8 * 60 + 10; pre.slice().reverse().forEach(n => { m += 7 + Math.floor(Math.random() * 20); n.tm = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; });   // the previews were the morning's
+        let m = 8 * 60 + 10; { let k0 = 0; while (k0 < S.news.length && S.news[k0].d === S.date && (S.news[k0].tm || '') >= '12') k0++; const lt = S.news[k0] && S.news[k0].d === S.date && S.news[k0].tm; if (lt){ const [hh, mm] = lt.split(':').map(Number); m = Math.max(m, hh * 60 + mm); } }   // after the morning's other news
+        pre.slice().reverse().forEach(n => { m += 7 + Math.floor(Math.random() * 20); n.tm = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; });   // the previews were the morning's
         S.news.splice(0, j, ...ord.slice().reverse()); let k = 0; while (k < S.news.length && S.news[k].d === S.date && (S.news[k].tm || '') >= '12') k++; S.news.splice(k, 0, ...pre); } } } catch (e) {}
     // the board's confidence: the result against what it promised, and the league position against the target
     const exp = clamp(.5 + (club(me()).q - opp.q) / 14 + (us ? .08 : -.08), .1, .9), got = won ? 1 : drew ? .45 : 0;
