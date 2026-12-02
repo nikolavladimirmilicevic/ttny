@@ -2131,7 +2131,7 @@ function newsMore(cat, title, body, a){
     if (p.club === me()){ const f = recentRt(q), c = (S.con || {})[p.id];
       if (cat === 'injury' && q.injD) out.push(`He should be back around ${fmtDate(day(S.date, Math.ceil(q.injD)))}.`);
       const signing = /\bsign(ed|s|ing)\b|\bjoins?\b/i.test(plain + ' ' + title);
-      if (!/games|goals/.test(plain) && !signing && !justIn(p)) out.push(`${sn}'s season so far: ${q.apps || 0} game${q.apps === 1 ? '' : 's'}, ${q.g || 0} goal${q.g === 1 ? '' : 's'}${q.a ? `, ${q.a} assist${q.a === 1 ? '' : 's'}` : ''}${f != null ? `, recent rating ${f.toFixed(1)}` : ''}.`);
+      if (!/games|goals/.test(plain) && !signing && !justIn(p) && q.apps > 0) out.push(`${sn}'s season so far: ${q.apps} game${q.apps === 1 ? '' : 's'}${p.prim === 'GK' ? '' : `, ${q.g || 0} goal${q.g === 1 ? '' : 's'}`}${q.a ? `, ${q.a} assist${q.a === 1 ? '' : 's'}` : ''}${f != null ? `, recent rating ${f.toFixed(1)}` : ''}.`);
       if (c && !/contract|until 30\.6\./i.test(plain)) out.push(`His contract runs until 30.6.${String(c.y).slice(2)}; his morale is ${morWord(q.mor).toLowerCase()}.`); }
     else if (p.club && club(p.club) && !/ is \d+/.test(plain)) out.push(`${sn} is ${p.age}, a ${cmPos(p.pos, p)} at ${esc(club(p.club).name)}${known(p) ? `, valued at ${valueOf(p)}` : ''}.`); }
   if (cat === 'board' && S.conf != null && !/confidence/i.test(plain)) out.push(`The board's confidence in you: ${S.conf >= 75 ? 'high' : S.conf >= 55 ? 'steady' : S.conf >= 35 ? 'wavering' : 'low'}.`);
@@ -7141,9 +7141,11 @@ function likesJoin(p){ const L = likesOf(p), sq = squadOf(me());
   const dp = L.dppl.find(id => sq.some(y => y.id === id)); if (dp && rng(`lkj-${p.id}-${S.season}`)() < .5 && revAdd(p, 'p-:' + dp) !== null) return { no: `${p.n} does not want to share a dressing room with ${P.get(dp).n}.` };
   if (L.you <= -5){ revAdd(p, 'y'); return { no: `${p.n} will not play for you.` }; }
   const lp = L.ppl.find(id => sq.some(y => y.id === id)), lc = L.cl.includes(me()); return lp || lc || L.you >= 5 ? { yes: 1 } : {}; }
-function likesHTML(p){ const L0 = likesOf(p), sh = (pre, A) => A.filter(x => revHas(p, pre + x) || pubKnown(p, pre + x)), L = { cl: sh('c+:', L0.cl), dcl: sh('c-:', L0.dcl), ppl: sh('p+:', L0.ppl), dppl: sh('p-:', L0.dppl), mg: sh('m+:', L0.mg), dmg: sh('m-:', L0.dmg), st: [], dst: [], you: L0.you }, cR = id => `${crest(id)}${esc(club(id).name)}`, pR = id => { const q = P.get(id); return `<span class="lk" data-lp="${q.id}">${esc(cmName(q.n))}</span>`; };
+function likesHTML(p, frX, foX){ const L0 = likesOf(p), sh = (pre, A) => A.filter(x => revHas(p, pre + x) || pubKnown(p, pre + x)), L = { cl: sh('c+:', L0.cl), dcl: sh('c-:', L0.dcl), ppl: sh('p+:', L0.ppl), dppl: sh('p-:', L0.dppl), mg: sh('m+:', L0.mg), dmg: sh('m-:', L0.dmg), st: [], dst: [], you: L0.you }, cR = id => `${crest(id)}${esc(club(id).name)}`, pR = id => { const q = P.get(id); return `<span class="lk" data-lp="${q.id}">${esc(cmName(q.n))}</span>`; };
   const az = (A, f) => A.slice().sort((a, b) => fold(f(a)).localeCompare(fold(f(b)))), cN = id => club(id).name, pN = id => cmName(P.get(id).n), me0 = S.manager ? cmName(S.manager) : 'You';
-  const people = (M, St, y) => az([...M, ...St, ...(y ? [me0] : [])], x => cmName(x)).map(x => x === me0 && y ? `<span class="lk" data-lme="1">${esc(x)}</span>` : esc(cmName(x)));
+  // managers he likes or not: linked to their page; his team-mates he gets on with (or not) are among the players
+  const people = (M, St, y) => az([...M.map(x => ({ x, m: 1 })), ...St.map(x => ({ x })), ...(y ? [{ x: me0, me: 1 }] : [])], o => cmName(o.x)).map(o => o.me ? `<span class="lk" data-lme="1">${esc(o.x)}</span>` : o.m ? `<span class="lk" data-lk="${esc(o.x)}">${esc(cmName(o.x))}</span>` : esc(cmName(o.x)));
+  if (frX) L.ppl = [...new Set([...L.ppl, ...frX.map(x => x.id)])]; if (foX) L.dppl = [...new Set([...L.dppl, ...foX.map(x => x.id)])].filter(id => !L.ppl.includes(id));
   const yes = [...az(L.cl, cN).map(cR), ...az(L.ppl, pN).map(pR), ...people(L.mg, L.st, L.you >= 2 && revHas(p, 'y'))], no = [...az(L.dcl.slice(0, 4), cN).map(cR), ...az(L.dppl, pN).map(pR), ...people(L.dmg, L.dst, L.you <= -2 && revHas(p, 'y'))];
   return `${yes.length ? `<dt>Likes</dt><dd>${yes.join(', ')}</dd>` : ''}${no.length ? `<dt>Dislikes</dt><dd><span style="color:var(--loss)">${no.join(', ')}</span></dd>` : ''}`; }
 /* ==== likes and dislikes are hidden until the man says so: in an interview, after a game against a club he feels for,
@@ -7307,9 +7309,7 @@ function relPlayerHTML(p){
   const why = x => { const r = []; if (x.nat === p.nat) r.push('compatriots'); else if (langOf(x) === langOf(p)) r.push(`both speak ${langOf(p)}`); if (p.fr && x.fr === p.fr) r.push(`both came from ${p.fr}`); else { const w = wereMates(p, x); if (w) r.push(`team-mates at ${tmName(w)}`); } if ((S.ment || []).some(m => (m.m === p.id && m.y === x.id) || (m.y === p.id && m.m === x.id))) r.push('mentor and pupil'); return r.join(', '); };
   const pl = x => `<span class="lk" data-lp="${x.id}">${esc(cmName(x.n))}</span>`;
   const body = `${(S.fav || {}).p === p.id ? '<dt>To you</dt><dd><b>Your favourite player</b></dd>' : ''}${revHas(p, 'y') ? `<dt>His view of you</dt><dd style="color:${op[1]}"><b>${op[0]}</b></dd>` : ''}
-    ${fr.length ? `<dt>Friends here</dt><dd>${fr.slice().sort((a, b) => fold(cmName(a.n)).localeCompare(fold(cmName(b.n)))).map(pl).join(', ')}</dd>` : ''}
-    ${fo.length ? `<dt>At odds with</dt><dd style="color:var(--loss)">${fo.slice().sort((a, b) => fold(cmName(a.n)).localeCompare(fold(cmName(b.n)))).map(pl).join(', ')}</dd>` : ''}
-    ${likesHTML(p)}`;
+    ${likesHTML(p, fr, fo)}`;
   return body.trim() ? `<div class="ptitle">Relationships</div><dl class="kv" style="max-width:640px;margin:0 auto">${body}</dl>` : ''; }
 function relSquadHTML(){
   const sq = squadOf(me()).filter(p => !onLoan(p)), pairs = [];

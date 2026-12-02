@@ -1019,3 +1019,6 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 
 - News carry a time of day (09:03 rather than AM): the morning's from 8:00, injuries from 13:00, match and discipline news from 19:00, each later than the one before it that day. Older news keep AM / PM / EVE.
 - A signing comes before the news that he already has friends in the squad.
+
+- A player's relationships: just Likes and Dislikes (his friends in the squad are among the likes, the men he is at odds with among the dislikes); managers there link to their page.
+- The news no longer add a "season so far" for a man who has not played; a goalkeeper's leaves out goals.
