@@ -1112,3 +1112,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Staff match settings wait for the side: the day before, the assistant only sends his plan for the opponent; the team instructions, the individual instructions for the men who play and the opposition instructions are set when you send the side out, and listed on the screen before kick-off with an Undo for each, so you can change anything before the match starts.
 
 - Report grades say what they are measured against: a line under them (and the Ability column tip) explains they are for your club, against your best eleven, so the same man grades higher at a smaller club.
+
+- New game: the name screen is now "About You" and holds the nationality too (a list, set to the one you chose last time), so the separate nationality screen is gone.
