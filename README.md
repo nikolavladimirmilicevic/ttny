@@ -1053,3 +1053,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Tactics: the men not in the squad are listed by position (no longer by hidden ability). Data Hub with no official game yet: one line.
 - Internationals in a second season: a scorer who has left the game no longer breaks the screens.
 - The live match no longer names both sides twice: the pre-match preview drops its pair of name boxes under the score bar, and the full-time card shows just the score; match statistics leave out rows that are nil for both sides (offsides, sendings off).
+- Tables drop a column with nothing in it for anyone (all - or 0, early in a season): the squad before a ball is kicked shows no Form, Av R, Apps, Gls, Ast; squad filter chips and summary leave out the ones at nil.
+- Cup rounds are drawn a few weeks before they are played: until 30 days before, the fixtures say "Drawn a few weeks before" (no opponent known in July for January), and the draw comes as news with your opponents. The bookmakers price the next three games only, not the whole season.
