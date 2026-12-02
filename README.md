@@ -1029,3 +1029,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 
 ### 2026-12-02 night: on my own
 - Empty sections are swept from every screen after it is drawn: a fact with nothing to say (-, None), a box with nothing under its heading, a heading followed directly by another. Also by hand: the loans page (each part only when it has someone), mentoring pairs, next season's gaps, Wants a word, a player's height, weight, playing style and traits when unknown or none.
+- Before the first round: no "Position: the season has not started", no "no games yet" form box on the club overview, no "Season not started" in the match preview.
+- Checked overnight: 143 screens visited in July and in September without an error or a second big crest; the European draw news on 28 August and the hidden league phase before it; the assistant's weekly reminders (Friendlies, Training, Scouting, Contracts).
