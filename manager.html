@@ -1212,7 +1212,7 @@ function nlStage(){
 }
 // every day: the matches due are played, the stages move on
 function ntTick(){
-  capMigrate(); try { numFix(); staffNatFix(); } catch (e) {} nlInit(); if (!S.nl) return; eqInit(); e28Init(); try { ntFriendlies(); } catch (e) {}
+  capMigrate(); try { numFix(); staffNatFix(); mgMigrate(); } catch (e) {} nlInit(); if (!S.nl) return; eqInit(); e28Init(); try { ntFriendlies(); } catch (e) {}
   // your nation's match of the day waits for you (it is played live); one already past is played for you
   for (let i = 0; i < 9; i++){ for (const f of ntAllFx()) if (!f.s && f.d <= S.date && !(ntMineF(f) && f.d === S.date && !S.hol)){ ntPlay(f); if (ntMineF(f)) ntAfter(f); } nlStage(); eqStage(); eqInit(); e28Init(); e28Stage(); nl2Init(); nl2Stage(); wqInit(); wqStage(); wcInit(); wcStage(); }
   try { ntJobsTick(); } catch (e) { console.warn(e); }
@@ -6743,6 +6743,9 @@ function numsFor(prim){
   return [...new Set([...(NUM_FREQ[prim] || []), ...(NUM_USUAL[prim] || []), ...Array.from({ length: 99 }, (_, i) => i + 1)])];
 }
 function moveP(p, to, fee, note){
+  // the coach he leaves stays in his memory: liked if he was a regular for him, disliked if he was not
+  try { const from0 = p.club, n0 = from0 && coachOf(from0); if (n0 && !/ manager$/.test(n0) && from0 !== me()){ S.mgL = S.mgL || {}; const x = S.mgL[n0] = S.mgL[n0] || { l: [], d: [] }, rk = squadRank(p);
+    if (rk < 9 && !x.l.includes(p.id)) x.l.push(p.id); else if (rk >= 18 && p.age >= 23 && !x.d.includes(p.id)) x.d.push(p.id); x.l = x.l.slice(-30); x.d = x.d.slice(-20); LK_.m.delete(p.id); } } catch (e) {}
   if (EUP.has(p.id)) p = euSign(p);
   if (FAP.has(p.id)) p = (S.relFA || {})[p.id] ? relUnFA(p) : faSign(p);
   const from = p.club, fc = club(from), tc = club(to);
@@ -7146,7 +7149,7 @@ function likesHTML(p, frX, foX){ const L0 = likesOf(p), sh = (pre, A) => A.filte
   // managers he likes or not: linked to their page; his team-mates he gets on with (or not) are among the players
   const people = (M, St, y) => az([...M.map(x => ({ x, m: 1 })), ...St.map(x => ({ x })), ...(y ? [{ x: me0, me: 1 }] : [])], o => cmName(o.x)).map(o => o.me ? `<span class="lk" data-lme="1">${esc(o.x)}</span>` : o.m ? `<span class="lk" data-lk="${esc(o.x)}">${esc(cmName(o.x))}</span>` : esc(cmName(o.x)));
   if (frX) L.ppl = [...new Set([...L.ppl, ...frX.map(x => x.id)])]; if (foX) L.dppl = [...new Set([...L.dppl, ...foX.map(x => x.id)])].filter(id => !L.ppl.includes(id));
-  const yes = [...az(L.cl, cN).map(cR), ...az(L.ppl, pN).map(pR), ...people(L.mg, L.st, L.you >= 2 && revHas(p, 'y'))], no = [...az(L.dcl.slice(0, 4), cN).map(cR), ...az(L.dppl, pN).map(pR), ...people(L.dmg, L.dst, L.you <= -2 && revHas(p, 'y'))];
+  const yes = [...az(L.cl, cN).map(cR), ...az(L.ppl, pN).map(pR), ...people(L.mg, L.st, L.you >= 2 && revHas(p, 'y') && !(p.club === me() && (S.joinD || {})[p.id] && daysBetween(S.joinD[p.id], S.date) < 60))], no = [...az(L.dcl.slice(0, 4), cN).map(cR), ...az(L.dppl, pN).map(pR), ...people(L.dmg, L.dst, L.you <= -2 && revHas(p, 'y') && !(p.club === me() && (S.joinD || {})[p.id] && daysBetween(S.joinD[p.id], S.date) < 60))];
   return `${yes.length ? `<dt>Likes</dt><dd>${yes.join(', ')}</dd>` : ''}${no.length ? `<dt>Dislikes</dt><dd><span style="color:var(--loss)">${no.join(', ')}</span></dd>` : ''}`; }
 /* ==== likes and dislikes are hidden until the man says so: in an interview, after a game against a club he feels for,
    on meeting an old team-mate, when a friend leaves, in a row, when he turns you down, in a talk with you, in a scout's
@@ -7159,9 +7162,9 @@ function pubKnown(p, k){
   if (!S || !me() || k === 'y') return false;
   if (!LGC_MAP){ LGC_MAP = new Map(); for (const [lk, L] of Object.entries(D.lgs || {})) for (const c of L.clubs || []) LGC_MAP.set(c.id, lk); }
   const cc = id => (club(id) || {}).ctry || LGC_MAP.get(id) || (LG.has(id) ? HOME : null), myC = cc(me()), pc = cc(p.club);
-  const v = p.val || 0, fame = v >= 60 ? .5 : v >= 30 ? .35 : v >= 12 ? .22 : v >= 4 ? .12 : .05;
-  const geo = (pc && pc === myC ? .25 : 0) + (p.nat && myC && D.lgs[myC] && ntName(p.nat) === D.lgs[myC].country ? .1 : 0);
-  return rng(`pub-${p.id}-${k}`)() < Math.min(.85, fame + geo); }
+  const v = p.val || 0, fame = v >= 60 ? .25 : v >= 30 ? .16 : v >= 12 ? .09 : v >= 4 ? .05 : .02;
+  const geo = (pc && pc === myC ? .1 : 0) + (p.nat && myC && D.lgs[myC] && ntName(p.nat) === D.lgs[myC].country ? .05 : 0);
+  return rng(`pub-${p.id}-${k}`)() < Math.min(.4, fame + geo); }
 function revAdd(p, k){ if (!p) return false; S.rev = S.rev || {}; const L = S.rev[p.id] = S.rev[p.id] || []; if (L.includes(k)) return false; L.push(k); if (L.length > 30) L.shift(); return true; }
 // the friends here he has been seen with, and the man he is at odds with: both ways
 function revPair(a, b, sign){ revAdd(a, `p${sign}:${b.id}`); revAdd(b, `p${sign}:${a.id}`); }
@@ -7302,13 +7305,14 @@ function friendGone(p){ const L = friendsOf(p, squadOf(me()).filter(x => x.id !=
   for (const x of L){ const q = ps(x.id); q.mor = clamp(q.mor - 4, 15, 100); revPair(p, x, '+'); }
   if (L.length) news('club', `${L.length === 1 ? L[0].n : 'Some of the players'} will miss ${p.n}`, `${L.map(x => `<span class="lk" data-lp="${x.id}">${esc(x.n)}</span>`).join(', ')} ${L.length === 1 ? 'was' : 'were'} close to <b>${esc(p.n)}</b> and ${L.length === 1 ? 'is' : 'are'} sorry to see him go.`); }
 // a man arrives: a friend already here helps him settle
-function friendHere(p){ revMeet(p); const L = friendsOf(p, squadOf(me()).filter(x => x.id !== p.id)); if (!L.length) return; for (const x of L) revPair(p, x, '+'); const q = ps(p.id); q.mor = clamp(q.mor + 4, 15, 100);
+function friendHere(p){ revMeet(p); const L = friendsOf(p, squadOf(me()).filter(x => x.id !== p.id)).sort((a, b) => ppOf(p, b) - ppOf(p, a)).slice(0, 2); if (!L.length) return; for (const x of L) revPair(p, x, '+'); const q = ps(p.id); q.mor = clamp(q.mor + 4, 15, 100);
   news('club', `${p.n} among friends`, `<b>${esc(p.n)}</b> knows ${L.slice(0, 3).map(x => `<span class="lk" data-lp="${x.id}">${esc(x.n)}</span>`).join(', ')}${L.length > 3 ? ' and others' : ''} already: he will settle in quickly.`); }
 function relPlayerHTML(p){
   const mine = p.club === me(), op = opWord(opOf(p.id)), L = squadOf(p.club).filter(x => x.id !== p.id), fr = friendsOf(p, L).filter(x => revHas(p, 'p+:' + x.id)).sort((a, b) => ppOf(p, b) - ppOf(p, a)).slice(0, 6), fo = foesOf(p, L).filter(x => revHas(p, 'p-:' + x.id)), pc = pastClubs(p);
   const why = x => { const r = []; if (x.nat === p.nat) r.push('compatriots'); else if (langOf(x) === langOf(p)) r.push(`both speak ${langOf(p)}`); if (p.fr && x.fr === p.fr) r.push(`both came from ${p.fr}`); else { const w = wereMates(p, x); if (w) r.push(`team-mates at ${tmName(w)}`); } if ((S.ment || []).some(m => (m.m === p.id && m.y === x.id) || (m.y === p.id && m.m === x.id))) r.push('mentor and pupil'); return r.join(', '); };
   const pl = x => `<span class="lk" data-lp="${x.id}">${esc(cmName(x.n))}</span>`;
-  const body = `${(S.fav || {}).p === p.id ? '<dt>To you</dt><dd><b>Your favourite player</b></dd>' : ''}${revHas(p, 'y') ? `<dt>His view of you</dt><dd style="color:${op[1]}"><b>${op[0]}</b></dd>` : ''}
+  const fresh = p.club === me() && (S.joinD || {})[p.id] && daysBetween(S.joinD[p.id], S.date) < 60;   // too soon to know what he thinks of you
+  const body = `${(S.fav || {}).p === p.id ? '<dt>To you</dt><dd><b>Your favourite player</b></dd>' : ''}${revHas(p, 'y') && !fresh ? `<dt>His view of you</dt><dd style="color:${op[1]}"><b>${op[0]}</b></dd>` : ''}
     ${likesHTML(p, fr, fo)}`;
   return body.trim() ? `<div class="ptitle">Relationships</div><dl class="kv" style="max-width:640px;margin:0 auto">${body}</dl>` : ''; }
 function relSquadHTML(){
@@ -10406,6 +10410,11 @@ function careerMoves(p){
   if (!L.length) return '';
   return `<div class="ptitle">Transfers</div><table><tbody>${L.map(x => `<tr${x.game ? ' class="me"' : ''}><td><span class="pill">${shortDate(x.d)}</span></td><td>${x.from ? `${esc(x.from)} → ` : ''}<b>${esc(x.to)}</b></td><td class="r yel">${esc(x.fee || '')}</td></tr>`).join('')}</tbody></table>`;
 }
+// older saves: the men who moved before the game remembered the coach they left get that memory back (once)
+function mgMigrate(){ if (S.mgMig) return; S.mgMig = 1; S.mgL = S.mgL || {};
+  for (const t of S.transfers || []){ const p = t.id != null && P.get(t.id), fc = lfClub(t.from); if (!p || fc == null || fc === me()) continue; const n0 = coachOf(fc); if (!n0 || / manager$/.test(n0)) continue;
+    const better = squadOf(fc).filter(x => x.id !== p.id && ovrNow(x) > ovrNow(p)).length, x = S.mgL[n0] = S.mgL[n0] || { l: [], d: [] };
+    if (better < 9 && !x.l.includes(p.id)) x.l.push(p.id); x.l = x.l.slice(-30); } }
 function lfClub(nm){ if (!nm) return null; const b = nm.replace(/^AFC | FC$| AFC$/g, ''); const c = (D.allClubs || D.clubs).find(c => c.name === nm || c.full === nm || (c.full || '').startsWith(nm) || c.name === b || c.full === b); return c ? c.id : null; }
 const tmName = nm => { const id = lfClub(nm); return id ? club(id).name : nm.replace(/^AFC | FC$/g, ''); };
 /* transfer records: the game's own biggest fees, the league's 2026/27 signings and the all-time list (Transfermarkt,

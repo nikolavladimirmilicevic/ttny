@@ -1022,3 +1022,7 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 
 - A player's relationships: just Likes and Dislikes (his friends in the squad are among the likes, the men he is at odds with among the dislikes); managers there link to their page.
 - The news no longer add a "season so far" for a man who has not played; a goalkeeper's leaves out goals.
+
+- A player who moves keeps his feeling for the coach he leaves (liked if he was a regular for him, disliked if not); older saves get it back once.
+- Likes and dislikes come out more slowly: what everyone knows of a man is far less (at most 40% of his likes, the famous most); a newcomer shows only his two closest friends at first.
+- What a new signing thinks of you (His view of you, you among his likes) shows only after two months together.
