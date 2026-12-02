@@ -5139,7 +5139,8 @@ function playerFlags(p){
 const nameCls = p => { const q = ps(p.id); return q.injD ? 'c-inj' : q.sus ? 'c-sus' : ''; };
 // how well a man plays a position, in words (the numbers behind it stay hidden, as in CM)
 const posWord = (p, x) => { const best = Math.max(...Object.keys(POSXY).filter(c => c !== 'SS').map(c => fitIn(p, c))), d = best - fitIn(p, x); return d <= 2 ? 'Natural' : d <= 5 ? 'Accomplished' : d <= 10 ? 'Competent' : d <= 18 ? 'Unconvincing' : 'Awkward'; };
-const avgRt = q => q.rt.length ? (q.rt.reduce((a, b) => a + b, 0) / q.rt.length).toFixed(1) : '-';
+const avgRt = q => q.apps && q.rt.length ?   // no average before his first official game
+  (q.rt.reduce((a, b) => a + b, 0) / q.rt.length).toFixed(1) : '-';
 const morWord = m => m >= 85 ? 'Superb' : m >= 70 ? 'Very Good' : m >= 55 ? 'Good' : m >= 40 ? 'Okay' : m >= 25 ? 'Poor' : 'Very Poor';
 const AGRP_ALL = [['att', 'Attacking', ['oa', 'fi', 'ls', 'he', 'kp', 'cu', 'pk']], ['tec', 'Technique', ['bc', 'dr', 'tp', 'lp', 'lf', 'cr']], ['phy', 'Physical', ['sp', 'ac', 'ay', 'ba', 'ju', 'pc', 'st']], ['def', 'Defending', ['da', 'mk', 'bw', 'ag']], ['men', 'Mental', ['an', 'bv', 'cv', 'de', 'dt', 'fl', 'ld', 'tw', 'wr']], ['gk', 'Goalkeeping', GK_KEYS]];
 // undo in the squad: every change to your side (picks, bench, swaps, clears, the assistant's fill, first team or reserves)
@@ -6139,6 +6140,7 @@ function playerIntl(p){
 }
 function scrPlayer(){
   const p = P.get(V.id); if (!p){ V = { s: 'news' }; view(); return; }
+  if (V.tab === 'talk' && p.club !== me()) V = { ...V, tab: 'profile' };   // a word only with your own players
   const q = ps(p.id), con = S.con[p.id], tab = V.tab || 'profile', b = p.bd || null;
   const born = (() => { const y = new Date(S.date + 'T12:00:00Z').getUTCFullYear(); return b ? `Born ${shortDate(b)} (Age ${p.age})` : `Age ${p.age}`; })();
   const keys = Object.keys(ATTR_NAME).sort((a, b) => ATTR_NAME[a].localeCompare(ATTR_NAME[b]));
@@ -6161,13 +6163,13 @@ function scrPlayer(){
   if (tab === 'con' && p.club === me() && !onLoan(p) && !(S.loans || {})[p.id] && S.con[p.id]) body += releaseHTML(p);
   if (tab === 'talk') body = talkTab(p);
   const hon = (S.awards || []).filter(a => a.id === p.id);
-  if (tab === 'hist') body = `${careerMoves(p)}${hon.length ? `<div class="ptitle">Honours</div><ul class="hon">${hon.map(a => `<li>${esc(a.k)}, ${a.s}/${String((a.s + 1) % 100).padStart(2, '0')}${a.why ? ` <span class="dim">(${a.why})</span>` : ''}</li>`).join('')}</ul>` : ''}<div class="ptitle">History</div><div class="tw"><table><thead><tr><th>Season</th><th>Club</th><th class="r">Apps</th><th class="r">Gls</th><th class="r">Asts</th><th class="r">Av R</th></tr></thead><tbody>${(q.hs || []).map(h => `<tr><td>${h.s}/${String((h.s + 1) % 100).padStart(2, '0')}</td><td>${h.c && C.has(h.c) ? esc(club(h.c).name) : '-'}</td><td class="r">${h.apps}</td><td class="r">${h.g}</td><td class="r">${h.a}</td><td class="r">${h.rt ?? '-'}</td></tr>`).join('')}
-    <tr class="me"><td>${S.season}/${String((S.season + 1) % 100).padStart(2, '0')}</td><td>${esc(club(p.club).name)}</td><td class="r">${q.apps}</td><td class="r">${q.g}</td><td class="r">${q.a}</td><td class="r">${avgRt(q)}</td></tr></tbody></table></div>`;
+  if (tab === 'hist') body = `${careerMoves(p)}${hon.length ? `<div class="ptitle">Honours</div><ul class="hon">${hon.map(a => `<li>${esc(a.k)}, ${a.s}/${String((a.s + 1) % 100).padStart(2, '0')}${a.why ? ` <span class="dim">(${a.why})</span>` : ''}</li>`).join('')}</ul>` : ''}${!careerMoves(p) && pastLine(p) ? `<p class="small dim">${pastLine(p)}</p>` : ''}${!(q.hs || []).some(h => h.apps) && !q.apps ? '' : `<div class="ptitle">History</div><div class="tw"><table><thead><tr><th>Season</th><th>Club</th><th class="r">Apps</th><th class="r">Gls</th><th class="r">Asts</th><th class="r">Av R</th></tr></thead><tbody>${(q.hs || []).filter(h => h.apps).map(h => `<tr><td>${h.s}/${String((h.s + 1) % 100).padStart(2, '0')}</td><td>${h.c && C.has(h.c) ? esc(club(h.c).name) : '-'}</td><td class="r">${h.apps}</td><td class="r">${h.g}</td><td class="r">${h.a}</td><td class="r">${h.rt ?? '-'}</td></tr>`).join('')}
+    <tr class="me"><td>${S.season}/${String((S.season + 1) % 100).padStart(2, '0')}</td><td>${esc(club(p.club).name)}</td><td class="r">${q.apps}</td><td class="r">${q.g}</td><td class="r">${q.a}</td><td class="r">${q.apps ? avgRt(q) : '-'}</td></tr></tbody></table></div>`}`;
   if (tab === 'tr') body = transferTab(p);
   if (tab === 'rep') body = repHTML(p);
   if (tab === 'dev') body = devHTML(p);
   if (tab === 'int') body = playerIntl(p);
-  if (tab !== 'profile') body += `<div class="strip"><div>Apps<b>${q.apps}</b></div><div>Gls<b>${q.g}</b></div><div>Asts<b>${q.a}</b></div><div>MoM<b>${q.mom}</b></div><div>Yel<b>${q.yc}</b></div><div>Av R<b>${avgRt(q)}</b></div></div>`;
+  if (tab !== 'profile' && q.apps) body += `<div class="strip"><div>Apps<b>${q.apps}</b></div><div>Gls<b>${q.g}</b></div><div>Asts<b>${q.a}</b></div><div>MoM<b>${q.mom}</b></div><div>Yel<b>${q.yc}</b></div><div>Av R<b>${avgRt(q)}</b></div></div>`;
   const list = V.list || squadOf(p.club).map(x => x.id), at = list.indexOf(p.id);
   const mine = p.club === me(), t = S.tac[me()], pickedXI = mine && t.xi.includes(p.id), pickedB = mine && t.bench.includes(p.id);
   frame(ofClub(p.club, { nav: playerNav(p), short: esc(p.n), title: `${p.no ? p.no + '. ' : ''}${esc(p.n)} <span class="bclub">(${p.club === 0 ? 'Free agent' : `<a class="bclk" data-lc="${p.club}" href="#" title="Open ${esc(fullName(p.club))}">${esc(fullName(p.club))}</a>`})</span>`,

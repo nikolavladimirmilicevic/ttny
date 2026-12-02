@@ -1070,3 +1070,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Scouting: when a scout is idle the chief scout suggests where to send him, with one tap to do it; the empty "being watched" box is gone. Season Review only once a season is over. Career history without a club column while there is one club. Preview record hidden before a game.
 
 - Live match: European, Club World Cup and Intercontinental nights no longer titled as the domestic cup; preview pitches headed Your side / Their side.
+
+- Players: no average rating before a first official game; the stats strip and the history table only once he has played; the history tab names his previous clubs when there are no transfers to show. A word (Personal) only with your own players.
