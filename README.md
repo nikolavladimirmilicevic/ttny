@@ -1038,3 +1038,7 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Transfer rumours rotate their suitors (no Barcelona three times running) and leave out new signings; the supporters' delight after a derby win is told once.
 
 - Home before a ball is kicked: no zero chips (days in charge, matches, trophies), no "Not started" lines, no empty Form, This season or Career boxes, no zero records; the league table brief appears from the first round; the inbox is listed once (the box), and the front page lead takes the full width when nothing stands beside it. "The board want win the title" reads "The board's target: win the title".
+- Before the first round: the league overview shows the press's predicted order instead of a table of zeros; finances leave out income and wages still at nil, sponsors leave out empty slots, "Premier League, -" is just the league; a player's season strip appears from his first game.
+- A player's profile shows the goalkeeping attributes for goalkeepers only (as in CM), and no up/down arrows until there is a month to compare with.
+- A youngster stepping up from the club's own youth or reserve side is not listed as an arrival.
+- Your date of birth reads in full (15 March 1980) on the Career page; This season appears there once you have played.
