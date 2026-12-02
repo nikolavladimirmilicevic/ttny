@@ -1124,3 +1124,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Live tactics Undo takes back substitutions too, one change at a time, for everything done since the board was opened (the match waits meanwhile).
 
 - Links work on the full-time screen of a live match (a player or club opens, Back returns to the match). Potential in reports: only men under 24 can grade above their ability; from 24 potential equals ability, and past 30 it falls a little each year (Mkhitaryan at 37 no longer shows room to grow).
+
+- Penalty shootouts are played live, kick by kick: a pause before them ("Penalties to Come"), each kick in the commentary with the running score, a dot strip under the score, sudden death after five each. The full-time card lines up the scorers under their own side of the score.
