@@ -982,3 +982,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Media predictions carry the bookmakers' prices: to win the league (the top four, and you) and to go down (the bottom four, and you if in the bottom half).
 
 - Squad sorted by position: the line, the exact position, then the eleven, the bench and the rest, then the shirt number (no longer by hidden ability).
+
+- Sorting by position, everywhere (squad, search, line-ups, ratings): the main position (from the goalkeeper on), then his other green positions, then his lowest yellow, the next yellow and so on, then the reds the same way; a man with fewer comes after. Then the shirt number.

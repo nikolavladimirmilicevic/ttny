@@ -5057,8 +5057,8 @@ function clubSquad(cid, o){
   const mine = cid === me(), t = S.tac[cid] || (S.tac[cid] = autoTactic(cid)), slots = slotsOf(t), view_ = V.view && V.view !== 'gen0' && V.view !== 'pos' ? V.view : 'gen', filt = V.filt || 'all';
   const ord = { GK: 0, DEF: 1, MID: 2, FWD: 3 }, POSO = ['GK', 'CB', 'LB', 'RB', 'DMF', 'CMF', 'LMF', 'RMF', 'AMF', 'LWF', 'RWF', 'SS', 'CF'];
   const last5 = q => q.rt.slice(-5), form = q => { const L = last5(q); return L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0; };
-  // by position: the line, the exact position, then who is in the side (the eleven, the bench, the rest), then the shirt number
-  const keyf = { pos: p => ord[GROUP[p.prim]] * 1e6 + POSO.indexOf(p.prim) * 1e4 + (t.xi.includes(p.id) ? 0 : t.bench.includes(p.id) ? 1 : 2) * 1000 + (p.no || 999), num: p => p.no || 999, name: p => surname(p.n), age: p => p.age, ovr: p => -ovrNow(p),
+  // by position (posKey), then the shirt number
+  const keyf = { pos: p => posKey(p) + String(p.no || 999).padStart(3, '0'), num: p => p.no || 999, name: p => surname(p.n), age: p => p.age, ovr: p => -ovrNow(p),
     cond: p => -ps(p.id).cond, mor: p => -ps(p.id).mor, form: p => -form(ps(p.id)), apps: p => -ps(p.id).apps, sub: p => -ps(p.id).sub, gls: p => -ps(p.id).g, ast: p => -ps(p.id).a, mom: p => -ps(p.id).mom,
     pick: p => { const i = t.xi.indexOf(p.id), b = t.bench.indexOf(p.id); return i >= 0 ? i : b >= 0 ? 20 + b : 99; }, yc: p => -ps(p.id).yc, rt: p => -(+avgRt(ps(p.id)) || 0), val: p => -p.val, wage: p => -S.con[p.id].w, con: p => S.con[p.id].y };
   const fl = { all: () => true, gk: p => p.prim === 'GK', def: p => GROUP[p.prim] === 'DEF', mid: p => GROUP[p.prim] === 'MID', fwd: p => GROUP[p.prim] === 'FWD', avail: p => avail(p.id), out: p => !avail(p.id), first: p => t.xi.includes(p.id) || t.bench.includes(p.id), exp: p => S.con[p.id] && S.con[p.id].y <= S.season + 1 }[filt] || (() => true);
@@ -5552,7 +5552,7 @@ function lastRatings(rr){
   if (!rr.date) return ''; const G = {}, A = {}; for (const x of rr.hs || []){ if (x.id != null) G[x.id] = (G[x.id] || 0) + 1; if (x.as != null) A[x.as] = (A[x.as] || 0) + 1; }
   const side = (cid, opp) => { const L = []; for (const p of [...squadOf(cid), ...(D.players || []).filter(p => p.club !== cid && (S.pl[p.id] || {}).rtm)]){ const q = S.pl[p.id]; if (!q || !q.rtm) continue; const i = q.rtm.findIndex(m => m.d === rr.date && m.o === opp); if (i < 0) continue;
       const rt = (q.rt || [])[(q.rt || []).length - (q.rtm.length - i)]; L.push({ p, rt }); }
-    return L.sort((a, b) => POS_ORDER.indexOf(a.p.prim) - POS_ORDER.indexOf(b.p.prim)); };
+    return L.sort((a, b) => posKey(a.p).localeCompare(posKey(b.p))); };
   const tbl = (cid, L) => L.length ? `<div><div class="ptitle">${esc(club(cid).name)}</div><table><tbody>${L.map(({ p, rt }) => `<tr><td class="small yel" style="width:46px">${esc(p.prim)}</td><td><span class="lk" data-lp="${p.id}">${esc(cmName(p.n))}</span>${G[p.id] ? ` ${'⚽'.repeat(Math.min(4, G[p.id]))}` : ''}${A[p.id] ? ` <span class="small dim">${A[p.id] > 1 ? A[p.id] + ' ' : ''}assist${A[p.id] > 1 ? 's' : ''}</span>` : ''}${rr.mom === p.id ? ' <span class="tag">MoM</span>' : ''}</td><td class="r"><b>${rt != null ? (+rt).toFixed(1) : '-'}</b></td></tr>`).join('')}</tbody></table></div>` : '';
   const H = tbl(rr.h, side(rr.h, rr.a)), Aw = tbl(rr.a, side(rr.a, rr.h));
   return H || Aw ? `<div class="ptitle" style="margin-top:12px">Player ratings</div><div class="cols2">${H}${Aw}</div>` : ''; }
@@ -5991,7 +5991,12 @@ function playerCard(p, q, con, born){
 }
 // the next or previous player of the same club (in squad order), or club of the same group (the league, or the others)
 const POS_ORDER = ['GK', 'CB', 'LB', 'RB', 'DMF', 'CMF', 'LMF', 'RMF', 'AMF', 'LWF', 'RWF', 'SS', 'CF'];
-const squadOrder = cid => squadOf(cid).slice().sort((a, b) => ['GK', 'DEF', 'MID', 'FWD'].indexOf(GROUP[a.prim]) - ['GK', 'DEF', 'MID', 'FWD'].indexOf(GROUP[b.prim]) || POS_ORDER.indexOf(a.prim) - POS_ORDER.indexOf(b.prim) || (a.no || 99) - (b.no || 99));
+// sorting by position, everywhere: the main position first (from the goalkeeper on), then his other green positions, then
+// his lowest yellow one, the next yellow and so on, then the reds the same way (a man with fewer comes after)
+const posKey = p => { if (!p) return '~'; const pad = n => String(n).padStart(2, '0'), lv = { 1: [], 2: [], 3: [] };
+  for (const c of POS_ORDER) if (c !== p.prim){ const l = posLv(p, c); if (lv[l]) lv[l].push(POS_ORDER.indexOf(c)); }
+  return pad(POS_ORDER.indexOf(p.prim)) + [1, 2, 3].map(l => lv[l].map(pad).join('') + '99'.repeat(13 - lv[l].length)).join(''); };
+const squadOrder = cid => squadOf(cid).slice().sort((a, b) => posKey(a).localeCompare(posKey(b)) || (a.no || 99) - (b.no || 99));
 const stepIn = (L, cur, d) => L[(L.indexOf(cur) + d + L.length) % L.length];
 function playerNav(p){ const L = squadOrder(p.club).map(x => x.id); if (L.length < 2 || !L.includes(p.id)) return null;
   return { what: 'player', prev: { s: 'player', id: stepIn(L, p.id, -1), tab: V.tab }, next: { s: 'player', id: stepIn(L, p.id, 1), tab: V.tab } }; }
@@ -6398,7 +6403,7 @@ function renderFlow(F){
 }
 
 // a player of the side you are looking at before taking control: his card (all of it known, as he would be yours)
-const byPosName = (a, b) => (POS_ORDER.indexOf(a.prim) - POS_ORDER.indexOf(b.prim)) || cmName(a.n).localeCompare(cmName(b.n));
+const byPosName = (a, b) => posKey(a).localeCompare(posKey(b)) || cmName(a.n).localeCompare(cmName(b.n));
 function setupPlayer(p){
   if (!p) return; const iv = [88, 72, 56][(p.inj || 2) - 1], ks = [...Object.keys(ATTR_NAME), 'inj'].sort((a, b) => (ATTR_NAME[a] || 'Injury resistance').localeCompare(ATTR_NAME[b] || 'Injury resistance')), per = Math.ceil(ks.length / 3);
   const row = k => { const v = k === 'inj' ? iv : A(p, k); return `<div class="crow"><span>${ATTR_NAME[k] || 'Injury resistance'}</span><b class="${vcls(v)}">${v}</b></div>`; };
@@ -8678,7 +8683,7 @@ function ntInfoTab(n, o){
 function ntPlayersTab(n, o){
   const L = allPlayers().filter(p => ntName(p.nat) === n || ntName(p.nat2) === n);
   const R = resTable(L, [{ k: 'name', label: 'Name', v: p => surname(p.n), h: p => `<b>${esc(cmName(p.n))}</b>` }, { k: 'club', label: 'Club', v: p => club(p.club).name, h: p => `${crest(p.club, 'mcr')}${esc(club(p.club).name)}`, cls: 'sky' },
-    { k: 'based', label: 'Based', v: p => basedOf(p.club), h: p => esc(basedOf(p.club)), cls: 'yel mh' }, { k: 'pos', label: 'Position', v: p => ['GK', 'DEF', 'MID', 'FWD'].indexOf(GROUP[p.prim]) * 100 + POS_ORDER.indexOf(p.prim), h: p => esc(cmPos(p.pos, p)) },
+    { k: 'based', label: 'Based', v: p => basedOf(p.club), h: p => esc(basedOf(p.club)), cls: 'yel mh' }, { k: 'pos', label: 'Position', v: posKey, h: p => esc(cmPos(p.pos, p)) },
     { k: 'age', label: 'Age', v: p => p.age, h: p => p.age, cls: 'r' }, { k: 'val', label: 'Value', v: p => p.val || 0, h: p => valueOf(p), cls: 'r', desc: true }], { def: 'val', attrs: p => `class="click" data-pl="${p.id}"` });
   o.body = `<div class="ptitle">${L.length} player${L.length === 1 ? '' : 's'} in the game</div>${R.html}`;
   frame(o); R.wire(); wirePlayers(R.rows.map(p => p.id));
@@ -8748,14 +8753,14 @@ function scrFind(){
   const tagOrd = p => { const x = inf(p); return x ? x.replace(/<[^>]+>/g, '') : '~'; };
   // the same views as the squad: general, attributes (by group), stats, contracts
   const fv = ['gen', 'attr', 'stats', 'con'].includes(V.fv) ? V.fv : 'gen', fag = AGRP_ALL.find(g => g[0] === V.fag) || AGRP_ALL[0], qq = p => S.pl[p.id] || {}, cn = p => S.con[p.id] || contractFor(p);
-  const cName = { k: 'name', label: 'Name', v: p => surname(p.n), h: p => `${flag(p.nat)}<b>${esc(cmName(p.n))}</b>` }, cClub = { k: 'club', label: 'Club', v: p => club(p.club).name, h: p => esc(club(p.club).name), cls: 'sky' }, cPos = { k: 'pos', label: 'Position', v: p => ['GK', 'DEF', 'MID', 'FWD'].indexOf(GROUP[p.prim]) * 100 + POS_ORDER.indexOf(p.prim), h: p => esc(cmPos(p.pos, p)) };
+  const cName = { k: 'name', label: 'Name', v: p => surname(p.n), h: p => `${flag(p.nat)}<b>${esc(cmName(p.n))}</b>` }, cClub = { k: 'club', label: 'Club', v: p => club(p.club).name, h: p => esc(club(p.club).name), cls: 'sky' }, cPos = { k: 'pos', label: 'Position', v: posKey, h: p => esc(cmPos(p.pos, p)) };
   const VIEWC = fv === 'attr' ? [cName, cPos, ...fag[2].filter(k => ATTR_NAME[k]).map(k => ({ k: 'x' + k, label: esc(k.toUpperCase()), tip: ATTR_NAME[k], v: p => seenA(p, k) ? A(p, k) : -1, h: p => seenA(p, k) ? A(p, k) : '?', cls: 'r', desc: true }))]
     : fv === 'stats' ? [cName, cClub, cPos, { k: 'apps', label: 'Apps', v: p => qq(p).apps || 0, h: p => qq(p).apps || 0, cls: 'r', desc: true }, { k: 'gls', label: 'Gls', v: p => qq(p).g || 0, h: p => qq(p).g || 0, cls: 'r', desc: true }, { k: 'ast', label: 'Ast', v: p => qq(p).a || 0, h: p => qq(p).a || 0, cls: 'r', desc: true }, { k: 'rt', label: 'Av R', v: p => (qq(p).rt || []).length ? +avgRt(qq(p)) : 0, h: p => (qq(p).rt || []).length ? avgRt(qq(p)) : '-', cls: 'r', desc: true }]
     : fv === 'con' ? [cName, cClub, cPos, { k: 'age', label: 'Age', v: p => p.age, h: p => p.age, cls: 'r' }, { k: 'val', label: 'Value', v: p => p.val || 0, h: p => valueOf(p), cls: 'r', desc: true }, { k: 'wage', label: 'Wage', v: p => cn(p).w || 0, h: p => cn(p).w ? wage(cn(p).w) : '-', cls: 'r', desc: true }, { k: 'con', label: 'Expires', v: p => cn(p).y || 0, h: p => cn(p).y ? `30.6.${String(cn(p).y).slice(2)}` : '-', cls: 'r' }]
     : null;
   const R = resTable(L, VIEWC || [{ k: 'inf', label: 'Inf', v: tagOrd, h: inf }, { k: 'name', label: 'Name', v: p => surname(p.n), h: p => `${flag(p.nat)}<b>${esc(cmName(p.n))}</b>` },
     { k: 'club', label: 'Club', v: p => club(p.club).name, h: p => esc(club(p.club).name), cls: 'sky' }, { k: 'based', label: 'Based', v: p => basedOf(p.club), h: p => esc(basedOf(p.club)), cls: 'yel mh' },
-    { k: 'pos', label: 'Position', v: p => ['GK', 'DEF', 'MID', 'FWD'].indexOf(GROUP[p.prim]) * 100 + POS_ORDER.indexOf(p.prim), h: p => esc(cmPos(p.pos, p)) }, { k: 'age', label: 'Age', v: p => p.age, h: p => p.age, cls: 'r' },
+    { k: 'pos', label: 'Position', v: posKey, h: p => esc(cmPos(p.pos, p)) }, { k: 'age', label: 'Age', v: p => p.age, h: p => p.age, cls: 'r' },
     ...(sk ? [{ k: 'a', label: esc(TT(ATTR_NAME[sk])), v: av, h: p => seenA(p, sk) ? A(p, sk) : '?', cls: 'r', desc: true }] : []), { k: 'val', label: 'Value', v: p => p.val || 0, h: p => valueOf(p), cls: 'r', desc: true },
     { k: 'kn', label: 'Kn', tip: 'How well you know him', v: p => knowPct(p), h: p => `<span class="${knowPct(p) >= 100 ? '' : 'dim'}">${knowPct(p)}%</span>`, cls: 'r small', desc: true }, { k: 'rep', label: 'Scout', tip: 'Your scouts\' verdict: ability against your side', v: p => { const v = repView(p); return v ? 5 - 'ABCDE'.indexOf(v.ga) : -1; }, h: p => { const v = repView(p); return v ? gradeH(v.ga) : ''; }, cls: 'c', desc: true }],
     { per, def: VIEWC ? 'name' : sk ? 'a' : 'name', pre: { head: '<th></th>', cell: p => `<td><button class="box ${PICK2.includes(p.id) ? 'on' : ''}" data-cmp="${p.id}">${PICK2.includes(p.id) ? PICK2.indexOf(p.id) + 1 : ''}</button></td>` }, attrs: p => `class="click" data-pl="${p.id}"` }), rows = R.rows;
