@@ -1031,3 +1031,8 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Empty sections are swept from every screen after it is drawn: a fact with nothing to say (-, None), a box with nothing under its heading, a heading followed directly by another. Also by hand: the loans page (each part only when it has someone), mentoring pairs, next season's gaps, Wants a word, a player's height, weight, playing style and traits when unknown or none.
 - Before the first round: no "Position: the season has not started", no "no games yet" form box on the club overview, no "Season not started" in the match preview.
 - Checked overnight: 143 screens visited in July and in September without an error or a second big crest; the European draw news on 28 August and the hidden league phase before it; the assistant's weekly reminders (Friendlies, Training, Scouting, Contracts).
+
+- Staff wages follow the job and the club: a director of football earns about four times a coach's base, an assistant two and a half, a scout less; a big club pays up to twice the base, a small one a quarter of it. Older saves are rescaled once.
+- The window summary comes the day after deadline day (not on its morning); the deadline-day close is "Deadline day is over"; deadline-day news carry the hour on the clock.
+- Several men with the same news on one day make one message (players want a word, want to leave, are fit again); the month's staff reports arrive as one message with a part for each.
+- Transfer rumours rotate their suitors (no Barcelona three times running) and leave out new signings; the supporters' delight after a derby win is told once.

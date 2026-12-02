@@ -1212,7 +1212,7 @@ function nlStage(){
 }
 // every day: the matches due are played, the stages move on
 function ntTick(){
-  capMigrate(); try { numFix(); staffNatFix(); mgMigrate(); } catch (e) {} nlInit(); if (!S.nl) return; eqInit(); e28Init(); try { ntFriendlies(); } catch (e) {}
+  capMigrate(); try { numFix(); staffNatFix(); mgMigrate(); staffPayFix(); } catch (e) {} nlInit(); if (!S.nl) return; eqInit(); e28Init(); try { ntFriendlies(); } catch (e) {}
   // your nation's match of the day waits for you (it is played live); one already past is played for you
   for (let i = 0; i < 9; i++){ for (const f of ntAllFx()) if (!f.s && f.d <= S.date && !(ntMineF(f) && f.d === S.date && !S.hol)){ ntPlay(f); if (ntMineF(f)) ntAfter(f); } nlStage(); eqStage(); eqInit(); e28Init(); e28Stage(); nl2Init(); nl2Stage(); wqInit(); wqStage(); wcInit(); wcStage(); }
   try { ntJobsTick(); } catch (e) { console.warn(e); }
@@ -2139,10 +2139,16 @@ function newsMore(cat, title, body, a){
 }
 // each piece of news gets its time of day: the morning's from 8:00, injuries after training from 13:00, match and
 // discipline news from the evening; always later than the one before it that day, so the list reads in order
-function newsTime(cat){ const base = cat === 'match' || cat === 'discipline' ? 19 * 60 : cat === 'injury' ? 13 * 60 : 8 * 60, k = S.nclk && S.nclk.d === S.date ? S.nclk.m : 0;
+function newsTime(cat){ const base = S.dd && S.dd.d === S.date && S.dd.h ? S.dd.h * 60 : cat === 'match' || cat === 'discipline' ? 19 * 60 : cat === 'injury' ? 13 * 60 : 8 * 60, k = S.nclk && S.nclk.d === S.date ? S.nclk.m : 0;
   const m = Math.min(23 * 60 + 55, Math.max(base + Math.floor(Math.random() * 40), k + 3 + Math.floor(Math.random() * 18))); S.nclk = { d: S.date, m };
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
+// several men with the same thing on the same day make one message, not a column of them
+const NEWS_GRP = [[/^(.+) wants a word$/, n => `${n} players want a word`], [/^(.+) wants to leave$/, n => `${n} players want to leave`], [/^(.+) is fit again$/, n => `${n} players are fit again`]];
+function newsMerge(cat, title, body){ const g = NEWS_GRP.findIndex(([re]) => re.test(title)); if (g < 0) return false; const top = S.news[0];
+  if (!top || top.d !== S.date || !top.n || top.c !== cat || top.do || top.go || (top.grp !== g && !NEWS_GRP[g][0].test(top.t))) return false;
+  top.cnt = (top.cnt || 1) + 1; if (top.grp == null){ top.b = `<p>${top.b}</p>`; } top.grp = g; top.t = NEWS_GRP[g][1](top.cnt); top.b += `<p>${body}</p>`; delete top.a; return true; }
 function news(cat, title, body, a){ try { body = body + newsMore(cat, title, body, a); } catch (e) {}
+  try { if (newsMerge(cat, title, body)) return; } catch (e) {}
   if (a && (a.go || a.do)){ const { go: g0, do: d0, ...rest } = a; a = Object.keys(rest).length ? rest : null; S.news.unshift({ c: cat, t: title, b: body, d: S.date, tm: newsTime(cat), n: 1, ...(a ? { a } : {}), ...(g0 ? { go: g0 } : {}), ...(d0 ? { do: d0 } : {}) }); S.news = S.news.slice(0, 120); return; }
   const by = cat === 'board' && S.club && !/^Back from holiday/.test(title) && (mgOf(S.club, 'pres') || mgOf(S.club, 'ceo')); S.news.unshift({ c: cat, t: title, b: body, d: S.date, tm: newsTime(cat), n: 1, ...(a ? { a } : {}), ...(by ? { by: `${by.n}, ${MG_ROLES[by.r].toLowerCase()}` } : {}) }); S.news = S.news.slice(0, 120); }
 
@@ -3631,7 +3637,7 @@ function frTick(){
 }
 // a member of staff offered a job answers in a day or two: one with no wish to come says no
 // after deadline day: the window's business in one message, the window's business in one message (yours, then the biggest fees)
-function deadlineTick(){ const w = WINDOWS().find(([a, b]) => S.date >= b && daysBetween(b, S.date) <= 4); if (!w || S.dlDone === w[1]) return; S.dlDone = w[1];
+function deadlineTick(){ const w = WINDOWS().find(([a, b]) => S.date > b && daysBetween(b, S.date) <= 4); if (!w || S.dlDone === w[1]) return; S.dlDone = w[1];
   const feeN = x => { const m = String(x.fee || '').match(/([\d.]+)\s*(M|K)/i); return m ? +m[1] * (m[2].toUpperCase() === 'M' ? 1e6 : 1e3) : 0; };
   const L = (S.transfers || []).filter(x => x.d >= w[0] && x.d <= w[1]), nm = club(me()).name, mine = L.filter(x => x.to === nm || x.from === nm), big = L.slice().sort((a, b) => feeN(b) - feeN(a)).slice(0, 5);
   const line = x => `${esc(x.n)}: ${esc(x.from)} to ${esc(x.to)}${x.fee ? ` (${esc(x.fee)})` : ''}`;
@@ -6790,13 +6796,15 @@ function rumours(open){
   if (Math.random() > (open ? .55 : .3)) { S.lastRum = S.date; return; }
   S.lastRum = S.date;
   const myq = club(me()).q, avg = q => { const L = q.rt.slice(-5); return L.length >= 3 ? L.reduce((t, v) => t + v, 0) / L.length : 0; };
-  const pool = squadOf(me()).filter(p => !onLoan(p) && !S.rum.some(x => x.id === p.id) && !justIn(p)).map(p => ({ p, w: Math.max(0, avg(ps(p.id)) - 6.6) * 3 + p.val / 40 })).filter(x => x.w > .25).sort((a, b) => b.w - a.w).slice(0, 8);
+  const pool = squadOf(me()).filter(p => !onLoan(p) && !S.rum.some(x => x.id === p.id) && !justIn(p) && !newSign(p)).map(p => ({ p, w: Math.max(0, avg(ps(p.id)) - 6.6) * 3 + p.val / 40 })).filter(x => x.w > .25).sort((a, b) => b.w - a.w).slice(0, 8);
   if (!pool.length) return;
   const x = pool[Math.floor(Math.pow(Math.random(), 1.5) * pool.length)].p;
   // a club a step up, for whom he would be good enough (no Real Madrid for a squad man of a middling side)
   const ov = ovrNow(x), big = everyClub().filter(c => c.id !== me() && (c.q || 0) >= myq + .5 && (c.q || 0) <= ov + 3 && !(c.cwc && !c.conf));
   if (!big.length) return;
-  const c = big.sort((a, b) => Math.abs((a.q || 0) - ov) - Math.abs((b.q || 0) - ov)).slice(0, 10)[Math.floor(Math.random() * Math.min(10, big.length))];
+  // not the same suitor again and again: clubs linked lately step aside while there are others
+  const fresh = big.filter(c => !S.rum.some(r => r.c === c.id)), B = fresh.length ? fresh : big;
+  const c = B.sort((a, b) => Math.abs((a.q || 0) - ov) - Math.abs((b.q || 0) - ov)).slice(0, 10)[Math.floor(Math.random() * Math.min(10, B.length))];
   S.rum.push({ id: x.id, c: c.id, d: S.date });
   const riv = derbyOf(me(), c.id), lines = [`${esc(c.name)} are said to be watching <b>${esc(x.n)}</b> closely.`, `Reports claim <b>${esc(x.n)}</b> is on ${esc(c.name)}'s shortlist.`, `${esc(c.name)} sent scouts to see <b>${esc(x.n)}</b>, the papers say.`];
   news('club', `Rumour: ${c.name} watching ${x.n}`, `${lines[Math.floor(Math.random() * lines.length)]}${riv ? ` A move to a rival would not go down well with the fans.` : ''} Nothing has been offered yet.`);
@@ -6849,7 +6857,7 @@ function ddClose(){
   for (const b of S.bids || []) if (['wait', 'counter', 'yes'].includes(b.st)){ b.st = 'off'; const p = P.get(b.id); if (p) news('club', `Too late for ${p.n}`, `The deal for <b>${esc(p.n)}</b> was not done by the deadline.`); }
   for (const o of S.offers || []) if (o.st === 'open'){ o.st = 'gone'; try { bidRefused(o, true); } catch (e) {} }
   const T = (S.transfers || []).filter(t => t.d === S.date), name = club(me()).name, ours = T.filter(t => t.to === name || t.from === name);
-  news('club', 'The window has shut', `The transfer window is closed. ${T.length} deal${T.length === 1 ? '' : 's'} on deadline day${ours.length ? `, ${ours.length} of them yours` : ''}. The next window opens on ${(windowNext() || [])[0] ? fmtDate(windowNext()[0]) : 'next season'}.`);
+  news('club', 'Deadline day is over', `The transfer window is closed. ${T.length} deal${T.length === 1 ? '' : 's'} on deadline day${ours.length ? `, ${ours.length} of them yours` : ''}. The next window opens on ${(windowNext() || [])[0] ? fmtDate(windowNext()[0]) : 'next season'}.`);
 }
 function scrDeadline(){
   const D0 = S.dd || { h: 9, over: true, d: S.date }, h = D0.h, left = Math.max(0, 23 - h), name = club(me()).name;
@@ -7412,7 +7420,10 @@ function staffBy(role){ const L = (S.staff || []).filter(x => x.role === role); 
 // a report: who sends it, the points, and where to go
 function staffRep(role, title, lines, go, from){ if (!lines.length || S.noTips) return; const x = role === 'scout' ? null : staffBy(role), a = assOf();
   const who = role === 'scout' ? `${esc(scStaff()[0].n)}, your chief scout` : role === 'club' ? (mgOf(me(), 'sec') ? `${esc(mgOf(me(), 'sec').n)}, the club secretary` : 'The club secretary') : x ? `${esc(x.n)}, your ${x.head ? 'head of medical' : STAFF_ROLES[role][0].toLowerCase()}` : a ? `${esc(a.n)}, your assistant manager` : 'Your coaches';
-  S.news.unshift({ c: 'staff', t: title, b: `${from || who}:<br>${lines.map(l => `• ${l}`).join('<br>')}`, d: S.date, tm: newsTime('staff'), n: 1, ...(go && go.length ? { go } : {}) }); S.news = S.news.slice(0, 120); }
+  const sec = `<p><b>${esc(title)}</b>: ${from || who}<br>${lines.map(l => `• ${l}`).join('<br>')}</p>`, top = S.news[0];
+  // the month's reports from the staff arrive together: one message with a part for each, not a column of them
+  if (!/^How it works/.test(title) && top && top.sr && top.d === S.date && top.n){ if (top.b0){ top.b = top.b0; delete top.b0; } top.srT.push(title); top.t = `Staff reports: ${top.srT.join(', ')}`; top.b += sec; if (go && go.length) top.go = [...(top.go || []), ...go].slice(0, 8); return; }
+  S.news.unshift({ c: 'staff', t: title, b: `${from || who}:<br>${lines.map(l => `• ${l}`).join('<br>')}`, d: S.date, tm: newsTime('staff'), n: 1, ...(go && go.length ? { go } : {}), ...(/^How it works/.test(title) ? {} : { sr: 1, srT: [title], b0: sec }) }); S.news = S.news.slice(0, 120); }
 const pl = p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`;
 const goTac = (tab, l) => ({ l, v: { s: 'club', cid: me(), tab: 'tactics' }, tb: tab });
 // a standing reminder is repeated only every few months, not every time, so it does not become noise
@@ -8506,17 +8517,24 @@ function staffIdent(r){
 // once: invented staff from before (no nationality, a name from one mixed list) get a name and a country
 function staffNatFix(){ if (S.stNat || !S.staff) return; S.stNat = 1; const r = rng(`stnat-${S.seed}`);
   for (const x of [...S.staff, ...((S.spool || {}).L || []), ...(S.exPro || [])]) if (!x.nat && !x.ex && STAFF_FIRST.includes(String(x.n).split(' ')[0]) && STAFF_LAST.includes(String(x.n).split(' ').slice(1).join(' '))){ const idn = staffIdent(r); x.n = idn.n; x.nat = idn.nat; } }
+// what a member of staff earns: his ability, his job (a director of football or an assistant far above a scout) and the
+// size of the club paying him (Arsenal pay many times what a small club can)
+const STAFF_PAYR = { dof: 4, ass: 2.5, coach: 1.3, gk: 1.2, hoy: 1.3, spc: 1.1, fit: 1, sci: 1, ana: 1, phys: 1, doc: 1.1, scout: .8, ysc: .9 };
+const clubPayF = cid => clamp(.4 + (((club(cid) || {}).q || 70) - 65) * .052, .25, 2);
+const staffPay = (role, main) => Math.round((600 + (main ** 2) * 18) * (STAFF_PAYR[role] || 1) * clubPayF(me()) / 50) * 50;
+function staffPayFix(){ if (S.stPay || !S.staff) return; S.stPay = 1; const f = clubPayF(me());
+  for (const x of [...S.staff, ...((S.spool || {}).L || [])]) if (x.w) x.w = Math.round(x.w * (STAFF_PAYR[x.role] || 1) * f / 50) * 50; }
 function makeStaff(role, lvl, r){
   const a = k => clamp(Math.round(lvl + (r() - .5) * 8 + k), 1, 20), main = STAFF_MAIN[role];
   const idn = staffIdent(r), x = { id: Math.floor(r() * 1e9), n: idn.n, nat: idn.nat, role, age: 35 + Math.floor(r() * 25),
     co: a(role === 'coach' || role === 'ass' || role === 'hoy' || role === 'spc' ? 2 : -5), cg: a(role === 'gk' ? 3 : -6), ju: a(role === 'ass' || role === 'dof' || role === 'ana' || role === 'scout' || role === 'ysc' ? 3 : role === 'hoy' ? 1 : -2), mm: a(role === 'ass' || role === 'dof' ? 2 : -1), ph: a(role === 'phys' || role === 'sci' || role === 'fit' || role === 'doc' ? 4 : -9) };
   if (role === 'scout' || role === 'ysc') x.jp = a(2);
   x[main] = clamp(x[main] + 2, 1, 20);
-  x.w = Math.round((600 + (x[main] ** 2) * 18) / 50) * 50;
+  x.w = staffPay(role, x[main]);
   return x;
 }
 function ensureStaff(){
-  if (S.staff) return;
+  if (S.staff) return; S.stPay = 1;
   const r = rng(`staff-${S.seed}`), lvl = clamp(6 + (club(me()).q - 72) * .5, 5, 15);
   // the club's real backroom staff by name (Transfermarkt's staff page); their abilities stay the game's own. A club whose page
   // lists no coaches has its assistants do the coaching: no invented coaches beside them
@@ -9300,7 +9318,7 @@ function fanMatch(M, kind){
   dv *= big; const t = `${d > 0 ? 'Win' : d < 0 ? 'Defeat' : 'Draw'} ${home ? 'v' : 'at'} ${club(opp).name}${derby ? ' (derby)' : ''}, ${us.goals}-${them.goals}`;
   const was = S.fans ?? 60; fanAdd(dv, t);
   if (was >= 30 && S.fans < 30) news('board', 'The supporters are restless', `The ${esc(club(me()).name)} supporters are losing patience. If things do not improve, the board will hear about it.`);
-  if (was < 80 && S.fans >= 80) news('board', 'The supporters are delighted', `The ${esc(club(me()).name)} supporters are singing your name.`);
+  if (was < 80 && S.fans >= 80 && !S.news.some(n => n.d === S.date && /the fans are delighted/.test(n.t))) news('board', 'The supporters are delighted', `The ${esc(club(me()).name)} supporters are singing your name.`);
 }
 const fanFav = () => squadOf(me()).filter(p => ps(p.id).apps >= 8 && !onLoan(p)).sort((a, b) => (+avgRt(ps(b.id)) || 0) + ps(b.id).mom * .1 - (+avgRt(ps(a.id)) || 0) - ps(a.id).mom * .1)[0] || null;
 function fanTick(){ const f = S.fans ?? 60; if (f < 30) S.conf = Math.max(0, S.conf - (30 - f) * .006); else if (f > 80) S.conf = Math.min(100, S.conf + .03); }
