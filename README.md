@@ -1052,3 +1052,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Squad Planner rows use the PES names (GK, RB, CB, LB, DMF, CMF, LMF/RMF, AMF, LWF/RWF, CF) instead of CM's DR, DC, MC, AMC, ST.
 - Tactics: the men not in the squad are listed by position (no longer by hidden ability). Data Hub with no official game yet: one line.
 - Internationals in a second season: a scorer who has left the game no longer breaks the screens.
+- The live match no longer names both sides twice: the pre-match preview drops its pair of name boxes under the score bar, and the full-time card shows just the score; match statistics leave out rows that are nil for both sides (offsides, sendings off).
