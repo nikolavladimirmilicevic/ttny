@@ -5965,7 +5965,7 @@ function boardHTML(B){
   const tabs = [['squad', B.live ? 'Substitutes' : 'Squad'], ['team', 'Team'], ['player', 'Player'], ['role', 'Roles'], ['opp', 'Opposition'], ['set', 'Set Pieces']];
   const custom = t.shape || (B.live && B.us.on.some(x => x.xy));
   const forms = `<div class="tbforms" role="radiogroup" aria-label="Formation">${custom ? `<button class="tbf on" disabled title="Your own shape">${formIcon(null, B.places)}<span>${esc(formLabel(t, B.live ? B.us.on : null))}</span></button>` : ''}${FORM_ORDER.map(f => `<button class="tbf ${f === t.form && !custom ? 'on' : ''}" data-form="${f}" role="radio" aria-checked="${f === t.form}">${formIcon(f)}<span>${f}</span></button>`).join('')}</div>`;
-  return `<div class="tboard">${B.live ? `<div class="tbview">${viewSw()}<button class="btn sm" id="lundo" style="margin-left:8px" ${((LIVE && LIVE.hist) || []).length < 2 ? 'disabled' : ''} title="Undo the last change to the tactics (a substitution stays made)">↶ Undo</button></div>` : ''}${forms}<div class="tbgrid">${pitch}<div class="tbside"><nav class="tbtabs">${tabs.map(([k, n]) => `<button data-tbt="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</nav>
+  return `<div class="tboard">${B.live ? `<div class="tbview">${viewSw()}<button class="btn sm" id="lundo" style="margin-left:8px" ${((LIVE && LIVE.hist) || []).length < 2 ? 'disabled' : ''} title="Undo the last change made since you opened the tactics, a substitution too">↶ Undo</button></div>` : ''}${forms}<div class="tbgrid">${pitch}<div class="tbside"><nav class="tbtabs">${tabs.map(([k, n]) => `<button data-tbt="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</nav>
     <div class="tbbody">${tab === 'role' ? rolesHTML(B) : tab === 'opp' ? oiHTML(B) : ({ squad, team, player, set: setp })[tab] || squad}</div></div></div></div>`;
 }
 function boardWire(B){
@@ -11076,7 +11076,7 @@ function liveSave(force){
   const mark = `${L.M.half}-${L.M.min}-${L.M.over}-${L.paused}`; if (!force && mark === LIVE_SAVED) return; LIVE_SAVED = mark;
   const all = [L.M, ...L.others]; all.forEach(m => [m.H, m.A].forEach(s => { s._ts = s.t === S.tac[s.cid]; }));
   try { localStorage.setItem(LIVE_KEY, JSON.stringify({ v: 1, club: S.club, date: S.date, season: S.season, slot: S.slot || '', tab: MTAB === 'tactics' ? (L.tabBack || 'overview') : MTAB,
-    L: { ...L, args: null, peek: false, wasRun: false, why: null, tacSnap: null } }, (k, v) => typeof v === 'function' ? undefined : k === 'p' && v && typeof v === 'object' && v.id != null ? undefined : v)); } catch (e) {}
+    L: { ...L, args: null, peek: false, wasRun: false, why: null, tacSnap: null, hist: null } }, (k, v) => typeof v === 'function' ? undefined : k === 'p' && v && typeof v === 'object' && v.id != null ? undefined : v)); } catch (e) {}
 }
 const liveDrop = () => { LIVE_SAVED = null; try { localStorage.removeItem(LIVE_KEY); } catch (e) {} };
 function liveLoad(){
@@ -11224,13 +11224,13 @@ function viewMatch(){
 // what the side looked like when you came in: Cancel puts it all back (subs, places, shape, instructions) and leaves
 function tacSnap(L){ const M = L.M, us = M.h === me() ? M.H : M.A;
   return { on: us.on.map(o => [o, { ...o, ...(o.xy ? { xy: [...o.xy] } : {}) }]), bench: [...us.bench], subs: us.subs, subbed: us.subbed.map(x => [...x]), t: JSON.stringify(us.t), feed: (M.feed || []).length, inc: (M.inc || []).length }; }
-function tacRestore(L){ const z = L.tacSnap; if (!z) return; const M = L.M, us = M.h === me() ? M.H : M.A;
+function tacRestore(L, z0){ const z = z0 || L.tacSnap; if (!z) return; const M = L.M, us = M.h === me() ? M.H : M.A;
   us.on = z.on.map(([o, c]) => { for (const k of Object.keys(o)) if (!(k in c)) delete o[k]; return Object.assign(o, c); });
   us.bench = z.bench; us.subs = z.subs; us.subbed = z.subbed;
   const t0 = JSON.parse(z.t); for (const k of Object.keys(us.t)) if (!(k in t0)) delete us.t[k]; Object.assign(us.t, t0);
   if (M.feed) M.feed.length = Math.min(M.feed.length, z.feed); if (M.inc) M.inc.length = Math.min(M.inc.length, z.inc); }
 function cancelMatchTac(){ const L = LIVE; if (!L) return; tacRestore(L); L.tacSnap = null; toast('Nothing changed: the side is as it was.'); closeMatchTac(); }
-function openMatchTac(){ const L = LIVE; if (!L) return; if (MTAB !== 'tactics' || !L.tacSnap) L.tacSnap = tacSnap(L); L.wasRun = L.started && !L.paused && !L.M.over; if (L.wasRun){ L.paused = true; clearTimeout(TIMER); } L.tabBack = MTAB === 'tactics' ? 'overview' : MTAB; MTAB = 'tactics'; TB.sel = null; TB.tab = 'squad'; TB.view = 'us'; viewMatch(); }
+function openMatchTac(){ const L = LIVE; if (!L) return; if (MTAB !== 'tactics' || !L.tacSnap){ L.tacSnap = tacSnap(L); L.hist = []; } L.wasRun = L.started && !L.paused && !L.M.over; if (L.wasRun){ L.paused = true; clearTimeout(TIMER); } L.tabBack = MTAB === 'tactics' ? 'overview' : MTAB; MTAB = 'tactics'; TB.sel = null; TB.tab = 'squad'; TB.view = 'us'; viewMatch(); }
 function closeMatchTac(){ const L = LIVE; if (!L) return; L.why = null; MTAB = L.tabBack || 'overview'; TB.sel = null; if (L.wasRun){ L.wasRun = false; L.paused = false; viewMatch(); run(); } else viewMatch(); }
 /* the scorers of one side, a man once with all his minutes: "Marquinhos 12', 40' (pen)"; his name opens him (by his id) */
 // the commentary's colour: a card yellow or red, an injury the physio's, any other line about a club in that club's colours
@@ -11454,18 +11454,14 @@ function mPanel(){
   return '';
 }
 const liveSnap = us => JSON.stringify({ t: us.t, on: us.on.map(x => [x.id, x.pos, x.xy || null]) });
-function liveHist(){ const L = LIVE; if (!L) return; const M = L.M, us = M.h === me() ? M.H : M.A, cur = liveSnap(us); L.hist = L.hist || []; if (L.hist[L.hist.length - 1] !== cur){ L.hist.push(cur); if (L.hist.length > 40) L.hist.shift(); } }
+// every change on the board while the match waits, substitutions included, so Undo can take each back in turn
+function liveHist(){ const L = LIVE; if (!L) return; const M = L.M, us = M.h === me() ? M.H : M.A, cur = liveSnap(us) + '|' + us.subs; L.hist = L.hist || []; const last = L.hist[L.hist.length - 1]; if (!last || last.k !== cur){ L.hist.push({ k: cur, z: tacSnap(L) }); if (L.hist.length > 40) L.hist.shift(); } }
 function wireMatchPanel(){
   const L = LIVE; if (!L) return; const M = L.M, us = M.h === me() ? M.H : M.A;
   if (MTAB === 'tactics'){
-    // undo in a match: the shape, the instructions and where each man plays, as they were before the last change (a
-    // substitution cannot be taken back, so the men brought on stay on)
+    // undo in a match: each change since you came in here (the match has waited meanwhile), substitutions included
     const snap = () => liveSnap(us); liveHist();
-    const ub = $('#lundo'); if (ub) ub.addEventListener('click', () => { if (L.hist.length < 2) return; L.hist.pop(); const prev = JSON.parse(L.hist[L.hist.length - 1]);
-      for (const k of Object.keys(us.t)) delete us.t[k]; Object.assign(us.t, prev.t);
-      const at = new Map(prev.on.map((y, i) => [y[0], [y, i]])); for (const x of us.on){ const z = at.get(x.id); if (z){ x.pos = z[0][1]; x.xy = z[0][2] || undefined; } }
-      us.on.sort((a, b) => (at.has(a.id) ? at.get(a.id)[1] : 99) - (at.has(b.id) ? at.get(b.id)[1] : 99));
-      TB.sel = null; L.hist[L.hist.length - 1] = snap(); liveSave(); viewMatch(); });
+    const ub = $('#lundo'); if (ub) ub.addEventListener('click', () => { if (L.hist.length < 2) return; L.hist.pop(); const prev = L.hist[L.hist.length - 1]; tacRestore(L, prev.z); L.hist[L.hist.length - 1] = { k: liveSnap(us) + '|' + us.subs, z: tacSnap(L) }; TB.sel = null; liveSave(); viewMatch(); });
     boardWire(boardLive()); }
   document.querySelectorAll('[data-talk]').forEach(b => b.addEventListener('click', () => teamTalk(b.dataset.talk)));
   talkWire();

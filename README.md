@@ -1120,3 +1120,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Players tire faster in a match (about 80% at half-time, 70% at the hour, against 100% for the bench) and get a little less back at half-time, so you can see who has played. Live tactics list the men already substituted (minute, who came on, their rating) under the substitutes.
 
 - Go to Match always asks "Are you sure?" (opponent and shape) before the side goes out, even when the side and bench are complete.
+
+- Live tactics Undo takes back substitutions too, one change at a time, for everything done since the board was opened (the match waits meanwhile).
