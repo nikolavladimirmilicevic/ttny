@@ -990,3 +990,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The inbox button is always in the menu bar: red with the count while something is unread (also on the inbox itself), plain "Inbox" when everything is read.
 
 - Nobody at the club puts a player forward unless the scouts have a report on him: the monthly Scouts recommend and the director of football's own signings come only from scouted players.
+
+- Next Match (and everything that looks at your next game: the club overview, the opposition report, preparation, rest) counts your friendlies too: the next match is the next one you play.
