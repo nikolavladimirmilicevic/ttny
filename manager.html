@@ -16,7 +16,7 @@
 :root{
   --night:#0B1626; --panel:#13233A; --panel-2:#1A2E4A; --panel-3:#22395A; --line:#294060;
   --gold:#4FD18B; --gold-ink:#06210F; --text:#F3EFE6; --muted:#A3B1C4; --dim:#7488A3;
-  --win:#5CC08A; --loss:#E57A62; --draw:#C9B458; --hot:#E57A62; --ok:#5CC08A; --warn:#F2B24A; --sky:#7FC8F8; --yel:#F2D33D;
+  --amber:#E8B930; --win:#5CC08A; --loss:#E57A62; --draw:#C9B458; --hot:#E57A62; --ok:#5CC08A; --warn:#F2B24A; --sky:#7FC8F8; --yel:#F2D33D;
   --display:'Oswald','Arial Narrow',Arial,sans-serif; --body:'Rubik','Segoe UI',Arial,sans-serif; color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -579,7 +579,7 @@ td.nm{white-space:nowrap}
 :root{
   --night:#F1EFEA; --panel:#FBFAF7; --panel-2:#ECE9E3; --panel-3:#E1DDD5; --line:#D3CEC4;
   --gold:#151515; --gold-ink:#F7F5F0; --text:#151515; --muted:#5D5A54; --dim:#87837A;
-  --win:#2F7A4B; --loss:#B23A2B; --draw:#8C7A3C; --hot:#B23A2B; --ok:#2F7A4B; --warn:#A8701A; --sky:#1E4A86; --yel:#151515;
+  --amber:#D19A12; --win:#2F7A4B; --loss:#B23A2B;   /* traffic lights (condition, morale, the board): green, amber, red */ --draw:#8C7A3C; --hot:#B23A2B; --ok:#2F7A4B; --warn:#A8701A; --sky:#1E4A86; --yel:#151515;
   --display:'Oswald','Arial Narrow',Arial,sans-serif; --body:'Libre Franklin','Segoe UI',Arial,sans-serif; --serif:'Source Serif 4',Georgia,serif; color-scheme:light;
 }
 html,body{background:var(--night);color:var(--text)}
@@ -2534,6 +2534,12 @@ function derbyOf(h, a){
 // substitutions allowed: five in a competitive game and a sixth in extra time; in a club friendly up to eleven (the clubs
 // agree it), in an international friendly six
 const subMax = M => M && /friendly/i.test(String(M.cup || '')) ? (ntOfC(M.h) || ntOfC(M.a) ? 6 : 11) : M && M.half > 2 ? 6 : 5;
+/* substitution windows (IFAB): three stoppages in normal time, one more in extra time; changes made at half-time, before
+   extra time and at its half-time use none. All changes made at the same stoppage share one window. Friendlies: no limit */
+const winMax = M => M && /friendly/i.test(String(M.cup || '')) ? 99 : M && M.half > 2 ? 4 : 3;
+const winKey = M => M.min === 0 || (M.half === 2 && M.min === 45) || (M.half === 3 && M.min === 90) || (M.half === 4 && M.min === 105) ? null : `${M.half}-${M.min}`;
+const winOpen = (M, side) => { const k = winKey(M), w = side.win || []; return !k || w.includes(k) || w.length < winMax(M); };
+const winLeft = (M, side) => { const k = winKey(M), w = side.win || []; return Math.max(0, winMax(M) - w.length) + (k && w.includes(k) ? 1 : 0); };
 // a match rating's colour, everywhere: green from 7.0, yellow from 6.3, red below
 const rtColor = v => v >= 7 ? '#3FBF7F' : v >= 6.3 ? '#E8B930' : '#E8604C';
 function newMatch(h, a, opts = {}){
@@ -2628,7 +2634,7 @@ function injure(M, side, who_){
   if (!substitute(M, side, x, true)) off(side, x);
 }
 function substitute(M, side, out, forced, inId){
-  if (side.subs >= subMax(M)) return false;
+  if (side.subs >= subMax(M) || !winOpen(M, side)) return false;
   let pos = out.pos; const cands = side.bench.map(id => P.get(id)).filter(p => p && avail(p.id)), tier = (p, c) => { const k = fitTier(p, c); return k < 0 ? 99 : k; };
   const p = inId ? P.get(inId) : cands.sort((a, b) => tier(a, pos) - tier(b, pos) || fitIn(b, pos) - fitIn(a, pos))[0];
   if (!p) return false;
@@ -2641,7 +2647,7 @@ function substitute(M, side, out, forced, inId){
   }
   side.bench = side.bench.filter(id => id !== p.id);
   const i = side.on.indexOf(out), x = { id: p.id, p, pos, e: 100, st: A(p, 'st'), sub: M.min, ...(out.xy && pos === out.pos ? { xy: [...out.xy] } : {}) };   // he comes on exactly where the man going off stood
-  side.on.splice(i, 1, x); out.off = true; side.subs++; side.subbed.push([out.id, p.id, M.min]);
+  side.on.splice(i, 1, x); out.off = true; side.subs++; side.subbed.push([out.id, p.id, M.min]); { const k = winKey(M); side.win = side.win || []; if (k && !side.win.includes(k)) side.win.push(k); }
   say(M, side, 'minor', `Substitution, ${esc(club(side.cid).name)}: ${nm(x)} on for ${nm(out)}.`); M.inc.push({ l: label(M), side: sideKey(M, side), k: 'sub', t: `${surname(p.n)} for ${surname(out.p.n)}` });
   return true;
 }
@@ -2653,7 +2659,11 @@ function aiManage(M, side){
   if (!yours && M.half === 2 && (M.min === 70 || M.min === 80)){ if (diff < 0 && side.t.men < 4){ side.t.men++; say(M, side, 'minor', `${esc(club(side.cid).name)} push more men forward.`); } else if (diff > 0 && side.t.men > 1 && M.min === 80){ side.t.men--; say(M, side, 'minor', `${esc(club(side.cid).name)} sit back to protect their lead.`); } }
   if (M.half < 2 || M.min < (subMax(M) > 6 ? 46 : 58) || side.subs >= subMax(M) || Math.random() > (M.min > 75 ? .35 : .12)) return;
   const tired = side.on.filter(x => x.pos !== 'GK' && !x.sub).sort((a, b) => a.e - b.e)[0];
-  if (tired && (tired.e < 72 || diff < 0 && M.min > 65)) substitute(M, side, tired, false);
+  if (tired && (tired.e < 72 || diff < 0 && M.min > 65) && winOpen(M, side) && substitute(M, side, tired, false)){
+    // a window is precious: whoever else is flagging goes off at the same stoppage, and the last window takes all that is left
+    const last = (side.win || []).length >= winMax(M);
+    for (const y of side.on.filter(x => x.pos !== 'GK' && !x.sub && !x.off).sort((a, b) => a.e - b.e)){ if (side.subs >= subMax(M)) break; if (y.e < 66 || (last && M.min >= 70 && y.e < 85)) substitute(M, side, y, false); }
+  }
 }
 function minute(M){
   shoutTick(M);
@@ -5215,8 +5225,8 @@ function clubSquad(cid, o){
     return i >= 0 ? `<button class="box on wide" data-sel="${p.id}" title="Place ${i + 1}">${slots[i][0]}</button>` : b >= 0 ? `<button class="box sub wide" data-sel="${p.id}" title="Substitute">S${b + 1}</button>` : `<button class="box wide" data-sel="${p.id}" title="${nf ? 'Pick him: ' + nf : ''}"></button>`; };
   const th = (k, n, cls = '', tip = '') => `<th class="${cls} ${k ? 'srt' : ''} ${SORT.k === k ? 'on' : ''}" ${k ? `data-sort="${k}"` : ''} ${tip ? `title="${esc(tip)}"` : ''}>${n}${k && SORT.k === k ? `<i>${SORT.d > 0 ? '▲' : '▼'}</i>` : ''}</th>`;
   const rc = rtColor, rcT = v => v >= 7 ? '#1E8A52' : v >= 6.3 ? '#A07800' : '#C0392B';   // the same colours as the form bars on his profile
-  const condC = c => `<span class="sqc" style="--w:${Math.round(c)}%;--c:${c >= 85 ? 'var(--win)' : c >= 68 ? 'var(--gold)' : 'var(--loss)'}"><i></i></span><span class="small">${Math.round(c)}%</span>`;
-  const morC = m => `<span class="sqm" style="--c:${m >= 70 ? 'var(--win)' : m >= 45 ? 'var(--gold)' : 'var(--loss)'}"></span>${morWord(m)}`;
+  const condC = c => `<span class="sqc" style="--w:${Math.round(c)}%;--c:${c >= 85 ? 'var(--win)' : c >= 68 ? 'var(--amber)' : 'var(--loss)'}"><i></i></span><span class="small">${Math.round(c)}%</span>`;
+  const morC = m => `<span class="sqm" style="--c:${m >= 70 ? 'var(--win)' : m >= 45 ? 'var(--amber)' : 'var(--loss)'}"></span>${morWord(m)}`;
   const formC = q => { const L5 = last5(q); return L5.length ? `<span class="sqf">${(() => { const Mt = (q.rtm || []).slice(-(q.rt || []).length).slice(-5), off = L5.length - Mt.length; return L5.map((v, i) => { const m = Mt[i - off], t = m ? `${shortDate(m.d)}: ${m.h ? 'v' : 'at'} ${m.n != null ? m.n : club(m.o) ? club(m.o).name : '?'}, ${m.h ? m.s[0] : m.s[1]}-${m.h ? m.s[1] : m.s[0]} · ` : ''; return `<i style="background:${rc(v)}" title="${esc(t)}${v.toFixed(1)}"></i>`; }).join(''); })()}</span><b style="color:${rcT(form(q))}">${form(q).toFixed(1)}</b>` : '<span class="dim">-</span>'; };
   const avrC = q => q.rt && q.rt.length ? `<b style="color:${rcT(+avgRt(q))}">${avgRt(q)}</b>` : '<span class="dim">-</span>';
   const nameTd = p => `<td class="sqn ${nameCls(p)}">${p.no ? `<span class="no">${p.no}</span>` : '<span class="no"></span>'}${flag(p.nat)}<b>${esc(cmName(p.n))}</b>${playerFlags(p)}</td>`;
@@ -5370,7 +5380,7 @@ function previewHTML(h, a, o){
   const sides = { [h]: previewSide(h, o.M), [a]: previewSide(a, o.M) };
   const head = id => { const [k1, k2] = kitP(id); return `<div class="mpv-t" style="--k1:${k1};--k2:${k2}">${crest(id, 'mcr')}<div><b>${esc(club(id).name)}</b><span class="small">${pos(id)}</span>${form(id)}</div></div>`; };
   const mini = (id, flip) => { const S2 = sides[id], [k1, k2] = kitP(id);
-    return `<div class="mpv-p"><div class="ptitle">${!(h === me() || a === me()) ? esc(club(id).name) : id === me() ? 'Your side' : o.M ? 'Their side' : 'Their likely side'} <span class="small dim">${esc(S2.form)}</span></div><div class="pitch mini" style="--k1:${k1};--k2:${k2}"><div class="bx t"></div><div class="bx"></div>${S2.places.map(pl => `<div class="tok ro ${pl.p ? (fitTier(pl.p, pl.code) < 0 ? 'bad' : fitTier(pl.p, pl.code) >= 2 ? 'ok' : '') : 'empty'}" ${pl.p ? `data-lp="${pl.p.id}" title="${esc(pl.p.n)}"` : ''} style="left:${flip ? 100 - pl.x : pl.x}%;top:${pl.y}%;${pl.p ? 'cursor:pointer' : ''}"><span class="dot">${pl.p ? (pl.p.no || '•') : '+'}</span><span class="nm">${pl.p ? esc(surname(pl.p.n)) : pl.code}</span>${pl.p ? `<i class="cb" style="--w:${Math.round(pl.e)}%;--c:${pl.e >= 80 ? 'var(--win)' : pl.e >= 62 ? '#E8B930' : 'var(--loss)'}"></i>` : ''}</div>`).join('')}</div></div>`; };
+    return `<div class="mpv-p"><div class="ptitle">${!(h === me() || a === me()) ? esc(club(id).name) : id === me() ? 'Your side' : o.M ? 'Their side' : 'Their likely side'} <span class="small dim">${esc(S2.form)}</span></div><div class="pitch mini" style="--k1:${k1};--k2:${k2}"><div class="bx t"></div><div class="bx"></div>${S2.places.map(pl => `<div class="tok ro ${pl.p ? (fitTier(pl.p, pl.code) < 0 ? 'bad' : fitTier(pl.p, pl.code) >= 2 ? 'ok' : '') : 'empty'}" ${pl.p ? `data-lp="${pl.p.id}" title="${esc(pl.p.n)}"` : ''} style="left:${flip ? 100 - pl.x : pl.x}%;top:${pl.y}%;${pl.p ? 'cursor:pointer' : ''}"><span class="dot">${pl.p ? (pl.p.no || '•') : '+'}</span><span class="nm">${pl.p ? esc(surname(pl.p.n)) : pl.code}</span>${pl.p ? `<i class="cb" style="--w:${Math.round(pl.e)}%;--c:${pl.e >= 80 ? 'var(--win)' : pl.e >= 62 ? 'var(--amber)' : 'var(--loss)'}"></i>` : ''}</div>`).join('')}</div></div>`; };
   // what to look at before kick-off
   const warn = [];
   if (mine){ for (const pl of sides[me()].places){ if (!pl.p){ warn.push(['bad', `Nobody at ${pl.code}.`]); continue; }
@@ -5736,14 +5746,14 @@ function clubTraining(cid, o){
       <div class="trc"><div class="ptitle">Programme</div><div class="trpre">${TR_PRESETS.map(([k, n, d]) => `<button class="${cur === k ? 'on' : ''}" data-pre="${k}" title="${esc(d)}"><b>${n}</b><span>${d}</span></button>`).join('')}</div></div>
       <div class="trc"><div class="ptitle">This week</div>
         <div class="trk"><span>Workload</span>${meter(lo, 3, lo >= 2.4 ? 'var(--loss)' : lo >= 1.6 ? 'var(--gold)' : 'var(--win)')}<b>${lo >= 2.4 ? 'Heavy' : lo >= 1.6 ? 'Normal' : 'Light'}</b></div>
-        <div class="trk"><span>Recovery</span>${meter(rec, 7, rec >= 5 ? 'var(--win)' : rec >= 4 ? 'var(--gold)' : 'var(--loss)')}<b>+${rec.toFixed(1)}% a day</b></div>
+        <div class="trk"><span>Recovery</span>${meter(rec, 7, rec >= 5 ? 'var(--win)' : rec >= 4 ? 'var(--amber)' : 'var(--loss)')}<b>+${rec.toFixed(1)}% a day</b></div>
         <div class="trk"><span>Injury risk</span>${meter(risk ? 3 : reg.out.phys >= 3 ? 2 : 1, 3, risk ? 'var(--loss)' : reg.out.phys >= 3 ? 'var(--gold)' : 'var(--win)')}<b>${risk ? 'Raised' : 'Normal'}</b></div>
         <div class="trk"><span>Coaches</span>${meter(coachLevel(false), 20, 'var(--sky)')}<b>${S99(coachLevel(false))} · GK ${S99(coachLevel(true))}</b></div></div></div>
     <div class="cols2"><div><div class="ptitle">Outfield</div>${Object.keys(reg.out).map(k => part('out', k)).join('')}</div><div><div class="ptitle">Goalkeepers</div>${Object.keys(reg.gk).map(k => part('gk', k)).join('')}</div></div>
     <p class="small dim">More work means faster change, but tired legs on match days; an intensive physical load brings the odd knock. Young players grow fastest; from about 30 the physical side fades, slower with physical work.</p>
     ${trWeekHTML()}${trIndHTML(sq.filter(p => !onLoan(p)))}
     ${rows.some(r => r.ks.length) ? `<div class="ptitle" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">Development <span class="seg sqseg" id="trf">${[['all', 'All'], ['up', 'Improving'], ['young', '21 and under'], ['down', 'Declining'], ['gk', 'Goalkeepers']].map(([k, n]) => `<button data-v="${k}" class="${filt === k ? 'on' : ''}">${n} <span class="dim">${rows.filter({ all: () => true, up: r => r.sum > .5, young: r => r.p.age <= 21, down: r => r.sum < -.5, gk: r => r.p.prim === 'GK' }[k]).length}</span></button>`).join('')}</span></div>
-    <div class="tw sqt"><table><thead><tr>${th('name', 'Name')}<th>Pos</th>${th('age', 'Age', 'r')}${th('cond', 'Condition')}${th('sum', 'Growth')}<th>Biggest changes</th></tr></thead><tbody>${L.map(({ p, q, ks, ch, sum }) => `<tr class="click" data-pl="${p.id}"><td class="sqn"><b>${esc(cmName(p.n))}</b>${p.yth ? ' <span class="tag">Youth</span>' : ''}</td><td class="yel">${p.prim}</td><td class="r">${p.age}</td><td><span class="sqc" style="--w:${Math.round(q.cond)}%;--c:${q.cond >= 85 ? 'var(--win)' : q.cond >= 68 ? 'var(--gold)' : 'var(--loss)'}"><i></i></span><span class="small">${Math.round(q.cond)}%</span></td>
+    <div class="tw sqt"><table><thead><tr>${th('name', 'Name')}<th>Pos</th>${th('age', 'Age', 'r')}${th('cond', 'Condition')}${th('sum', 'Growth')}<th>Biggest changes</th></tr></thead><tbody>${L.map(({ p, q, ks, ch, sum }) => `<tr class="click" data-pl="${p.id}"><td class="sqn"><b>${esc(cmName(p.n))}</b>${p.yth ? ' <span class="tag">Youth</span>' : ''}</td><td class="yel">${p.prim}</td><td class="r">${p.age}</td><td><span class="sqc" style="--w:${Math.round(q.cond)}%;--c:${q.cond >= 85 ? 'var(--win)' : q.cond >= 68 ? 'var(--amber)' : 'var(--loss)'}"><i></i></span><span class="small">${Math.round(q.cond)}%</span></td>
       <td><span class="trg"><i style="${sum >= 0 ? `left:50%;width:${Math.min(50, sum * 5)}%;background:var(--win)` : `right:50%;width:${Math.min(50, -sum * 5)}%;background:var(--loss)`}"></i></span></td>
       <td class="small">${ks.length ? [...ks.slice(0, 3), ...ks.filter(x => x[1] < 0).slice(-1)].filter((x, i, a) => a.indexOf(x) === i).map(([k, v]) => `<span class="${v > 0 ? 'up' : 'dn'}">${esc(ATTR_NAME[k])} ${v > 0 ? '+' : '−'}${Math.max(1, Math.round(Math.abs(v)))}</span>`).join(' · ') : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
   frame(o);
@@ -5917,7 +5927,7 @@ function boardLive(){
   const L = LIVE, M = L.M, us = M.h === me() ? M.H : M.A, them = us === M.H ? M.A : M.H, t = us.t, slots = slotsOf(t) || [];
   const places = livePlaces(M, us);
   return { live: true, M, them, t, slots, us, places, bench: us.bench.filter(id => P.get(id)), rest: [],
-    put(id, i){ if (M.over) return toast('The match is over.'); if (us.subs >= subMax(M)) return toast('No more substitutions allowed.');
+    put(id, i){ if (M.over) return toast('The match is over.'); if (us.subs >= subMax(M)) return toast('No more substitutions allowed.'); if (!winOpen(M, us)) return toast(`All ${winMax(M)} substitution windows are used. You can still make changes at a break${M.half < 3 && M.cup ? ' (before extra time)' : ''}.`);
       const out = us.on[i]; if (!out) return; if (!avail(id)) return toast(`${cmName(P.get(id).n)} is not available.`);
       return substitute(M, us, out, false, id) || false; },
     swap(i, j){ const a = us.on[i], b = us.on[j]; if (!a || !b) return;
@@ -5944,7 +5954,7 @@ function boardHTML(B){
   if (!B.live) capSync(B.t);
   const t = B.t, sel = TB.sel, tab = TB.tab, cap = t.set && t.set.cap;
   const fitCls = (p, code) => { if (!p) return 'empty'; const k = fitTier(p, code); return k < 0 ? 'bad' : k >= 2 ? 'ok' : ''; };
-  const bar = e => `<i class="cb" style="--w:${Math.round(e)}%;--c:${e >= 80 ? 'var(--win)' : e >= 62 ? '#E8B930' : 'var(--loss)'}"></i>`;
+  const bar = e => `<i class="cb" style="--w:${Math.round(e)}%;--c:${e >= 80 ? 'var(--win)' : e >= 62 ? 'var(--amber)' : 'var(--loss)'}"></i>`;
   const token = pl => `<button class="tok ${fitCls(pl.p, pl.code)} ${sel === 's:' + pl.i ? 'sel' : ''}" data-drag="s:${pl.i}" data-drop="s:${pl.i}" ${pl.p ? `data-dp="${pl.p.id}"` : ''} style="left:${pl.x}%;top:${pl.y}%" title="${pl.p ? esc(pl.p.n) + ' · ' + pl.code : pl.code}">
     <span class="dot">${pl.p ? (pl.p.no || '•') : '+'}${pl.p && pl.id === cap ? '<em>C</em>' : ''}${pl.p && t.pi && t.pi[pl.id] && Object.keys(t.pi[pl.id]).length ? '<i class="pim" title="Own instructions">i</i>' : ''}<span class="tpc f${posLv(pl.p, pl.code)}">${pl.code}</span></span><span class="nm">${pl.p ? esc(surname(pl.p.n)) : ''}</span>${pl.p ? bar(pl.e) : ''}${pl.rt != null ? `<span class="rt" style="--c:${rtColor(pl.rt)}">${pl.rt.toFixed(1)}${pl.g ? ' ' + '⚽'.repeat(Math.min(3, pl.g)) : ''}${pl.yc ? ' 🟨' : ''}</span>` : ''}</button>`;
   if (B.live && TB.view === 'them'){ const th = B.them, tt = th.t, op = livePlaces(B.M, th);
@@ -5958,11 +5968,11 @@ function boardHTML(B){
     <div class="tbleg small dim"><span>drag a player anywhere: the position follows the spot</span><span><i class="lgp f1"></i>main</span><span><i class="lgp f2"></i>regular</span><span><i class="lgp f3"></i>occasional</span><span><i class="lgp f4"></i>not his position</span><span>${B.live ? 'bar: energy' : 'bar: condition'}</span>${B.live ? '' : ``}</div></div>`;
   const row = (id, where) => { const p = P.get(id); if (!p) return ''; const q = ps(id), e = B.live ? 100 : q.cond, out = !avail(id);
     const L5 = q.rt.slice(-5), fm = L5.length ? L5.reduce((a, b) => a + b, 0) / L5.length : 0, fc = rtColor(fm); void e;
-    return `<div class="tbrow ${sel === 'p:' + id ? 'sel' : ''} ${out ? 'c-out' : ''}" data-drag="p:${id}" data-drop="${where}"><span class="pos">${p.prim}</span><span class="nm"><b class="${nameCls(p)}">${esc(cmName(p.n))}</b>${playerFlags(p)}<span class="small dim"> ${cmPos(p.pos, p)}</span></span><span class="rt2" title="Average match rating this season">${(() => { const v = avgRt(q); return v === '-' ? '<span class="dim">-</span>' : `<b style="color:${rtColor(+v)}">${(+v).toFixed(1)}</b>`; })()}</span><span class="fm2" title="Form: average of the last five">${fm ? `<b style="color:${fc}">${fm.toFixed(1)}</b>` : '<span class="dim">-</span>'}</span><span class="cnd" title="Condition"><span class="sqc" style="--w:${Math.round(q.cond)}%;--c:${q.cond >= 85 ? 'var(--win)' : q.cond >= 68 ? 'var(--gold)' : 'var(--loss)'}"><i></i></span>${Math.round(q.cond)}%</span><button class="ib" data-prof="${id}" title="Profile">i</button></div>`; };
+    return `<div class="tbrow ${sel === 'p:' + id ? 'sel' : ''} ${out ? 'c-out' : ''}" data-drag="p:${id}" data-drop="${where}"><span class="pos">${p.prim}</span><span class="nm"><b class="${nameCls(p)}">${esc(cmName(p.n))}</b>${playerFlags(p)}<span class="small dim"> ${cmPos(p.pos, p)}</span></span><span class="rt2" title="Average match rating this season">${(() => { const v = avgRt(q); return v === '-' ? '<span class="dim">-</span>' : `<b style="color:${rtColor(+v)}">${(+v).toFixed(1)}</b>`; })()}</span><span class="fm2" title="Form: average of the last five">${fm ? `<b style="color:${fc}">${fm.toFixed(1)}</b>` : '<span class="dim">-</span>'}</span><span class="cnd" title="Condition"><span class="sqc" style="--w:${Math.round(q.cond)}%;--c:${q.cond >= 85 ? 'var(--win)' : q.cond >= 68 ? 'var(--amber)' : 'var(--loss)'}"><i></i></span>${Math.round(q.cond)}%</span><button class="ib" data-prof="${id}" title="Profile">i</button></div>`; };
   const rowHead = `<div class="tbrow hd"><span>Pos</span><span>Name</span><span class="rt2" title="Average match rating this season">Av R</span><span class="fm2" title="Form: average of the last five">Form</span><span title="Condition">Cond</span><span></span></div>`;
   const anyR = [...B.bench, ...B.rest].some(id => P.get(id) && ps(id).rt.length);   // pre-season: no ratings yet, so no rating columns
   const squad = `<div class="${anyR ? '' : 'nort'}">` + (B.live
-    ? `<div class="ptitle">Substitutes <span class="pill">${B.us.subs}/${subMax(B.M || (LIVE && LIVE.M))} used</span></div>${rowHead}${B.bench.map(id => row(id, 'bench')).join('') || '<p class="empty">Nobody left on the bench.</p>'}
+    ? `<div class="ptitle">Substitutes <span class="pill">${B.us.subs}/${subMax(B.M || (LIVE && LIVE.M))} used</span>${(() => { const MM = B.M || (LIVE && LIVE.M); return MM && winMax(MM) < 99 ? ` <span class="pill" title="Changes made at the same stoppage share a window; half-time and the breaks in extra time use none">${(B.us.win || []).length}/${winMax(MM)} windows${winKey(MM) && (B.us.win || []).includes(winKey(MM)) ? ' · this one open' : ''}</span>` : ''; })()}</div>${rowHead}${B.bench.map(id => row(id, 'bench')).join('') || '<p class="empty">Nobody left on the bench.</p>'}
        ${(B.us.subbed || []).length ? `<div class="ptitle">Substituted</div><table class="small"><tbody>${B.us.subbed.map(([o, n, m]) => { const po = P.get(o), pn = P.get(n); return po ? `<tr><td class="dim" style="width:46px">${m}'</td><td><b>${esc(cmName(po.n))}</b> <span class="dim">off for</span> ${pn ? esc(cmName(pn.n)) : ''}</td><td class="r">${(B.us.rate || {})[o] != null ? `<b style="color:${rtColor(clamp(6.3 + B.us.rate[o], 1, 10))}">${clamp(6.3 + B.us.rate[o], 1, 10).toFixed(1)}</b>` : ''}</td></tr>` : ''; }).join('')}</tbody></table>` : ''}
        <p class="small dim">Drag a substitute onto a player on the pitch to bring him on, or tap one and then the other. Drag one player onto another to swap their places.</p>`
     : `<div class="ptitle">Substitutes <span class="pill">${B.bench.length}/${BENCH}</span></div>${rowHead}<div class="tbzone" data-drop="bench">${B.bench.map(id => row(id, 'bench')).join('') || '<p class="small dim">Drag players here.</p>'}</div>
@@ -11003,7 +11013,7 @@ function scrHome(){
   const ntH = J ? `<div class="small dim">${ntRec.length} match${ntRec.length === 1 ? '' : 'es'} in charge: ${ntRec.filter(x => x.r === 'W').length} won, ${ntRec.filter(x => x.r === 'D').length} drawn, ${ntRec.filter(x => x.r === 'L').length} lost</div>${ntNext ? `<p style="margin:6px 0">Next: ${ntNext.h === J.n ? 'v' : 'at'} ${flag(ntNext.h === J.n ? ntNext.a : ntNext.h)}<span class="lk" data-ln="${esc(ntNext.h === J.n ? ntNext.a : ntNext.h)}">${esc(ntNext.h === J.n ? ntNext.a : ntNext.h)}</span>, ${fmtDate(ntNext.d)} <span class="small dim">(${esc(ntLabel(ntNext))})</span></p>` : '<p class="dim">Nothing arranged yet.</p>'}<div class="form">${ntRec.slice(-6).map(x => `<span class="${x.r}" title="${esc(x.o)} ${x.s[0]}-${x.s[1]}">${x.r}</span>`).join('')}</div>` : '';
   const formH = last.length ? `<table><tbody>${last.slice().reverse().map(x => { const r = x.rr.w === cid ? 'W' : x.rr.w == null ? 'D' : 'L', h = x.m.h === cid; return `<tr><td><span class="form"><span class="${r}">${r}</span></span></td><td>${h ? '' : '<span class="dim">at</span> '}<span class="lk" data-lc="${opp(x)}">${esc(club(opp(x)).name)}</span></td><td class="small dim">${esc(String(x.comp).replace(/<[^>]+>/g, '').replace(/^League$/, D.league).replace(/, matchday.*$/, ''))}</td><td class="r">${x.rr.s[0]}-${x.rr.s[1]}${x.rr.p ? ` <span class="small dim">(${x.rr.p[0]}-${x.rr.p[1]} pens)</span>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '';
   const confW = S.conf >= 75 ? 'Delighted' : S.conf >= 60 ? 'Pleased' : S.conf >= 45 ? 'Satisfied' : S.conf >= 30 ? 'Concerned' : 'Losing patience';
-  const boardH = `<div class="hmeter"><i style="width:${Math.round(S.conf)}%;background:${S.conf >= 60 ? 'var(--win)' : S.conf >= 40 ? 'var(--gold)' : 'var(--loss)'}"></i></div><dl class="kv" style="margin-top:8px"><dt>The board</dt><dd><b>${confW}</b></dd><dt>Expectation</dt><dd>${esc(aim.name)}</dd>${S.round && pos ? `<dt>League position</dt><dd><b>${ordinal(pos)}</b> <span class="small dim">(aim: ${ordinal(aim.pos)} or better)</span></dd>` : ''}<dt>Job security</dt><dd>${esc(sec)}</dd>${(() => { const V0 = visEnsure(); if (!V0) return ''; const n = V0.items.filter(x => visGood(visStat(x)[0])).length; return `<dt>Club vision</dt><dd><button class="lnk" data-hv='${JSON.stringify({ s: 'club', cid: me(), tab: 'board', sub: 'vis' })}'>${n} of ${V0.items.length} on track</button></dd>`; })()}<dt>Balance</dt><dd>${cash(S.fin.bal)}</dd><dt>Transfer budget</dt><dd>${cash(S.fin.budget)}</dd></dl>`;
+  const boardH = `<div class="hmeter"><i style="width:${Math.round(S.conf)}%;background:${S.conf >= 60 ? 'var(--win)' : S.conf >= 40 ? 'var(--amber)' : 'var(--loss)'}"></i></div><dl class="kv" style="margin-top:8px"><dt>The board</dt><dd><b>${confW}</b></dd><dt>Expectation</dt><dd>${esc(aim.name)}</dd>${S.round && pos ? `<dt>League position</dt><dd><b>${ordinal(pos)}</b> <span class="small dim">(aim: ${ordinal(aim.pos)} or better)</span></dd>` : ''}<dt>Job security</dt><dd>${esc(sec)}</dd>${(() => { const V0 = visEnsure(); if (!V0) return ''; const n = V0.items.filter(x => visGood(visStat(x)[0])).length; return `<dt>Club vision</dt><dd><button class="lnk" data-hv='${JSON.stringify({ s: 'club', cid: me(), tab: 'board', sub: 'vis' })}'>${n} of ${V0.items.length} on track</button></dd>`; })()}<dt>Balance</dt><dd>${cash(S.fin.bal)}</dd><dt>Transfer budget</dt><dd>${cash(S.fin.budget)}</dd></dl>`;
   const seasonH = !cur.p ? '' : `<dl class="kv">${S.round && row ? `<dt>${esc(D.league)}</dt><dd>${ordinal(pos)}, ${row.w * 3 + row.d} points from ${row.p}</dd>` : ''}${past.length ? `<dt>All matches</dt><dd>${cur.p}: ${cur.w} won, ${cur.d} drawn, ${cur.p - cur.w - cur.d} lost</dd>` : ''}<dt>Goals</dt><dd>${cur.gf} for, ${cur.ga} against</dd>${euOn() && euNowOf(cid) ? `<dt>Europe</dt><dd><span class="lk" data-lm="eu:${euNowOf(cid)}">${EU_NAME[euNowOf(cid)]}</span>${S.euq && S.euq.s === S.season && !S.euq.fin && S.euq.ties.some(t => !t.w && (t.a === cid || t.b === cid)) ? ' <span class="small dim">(qualifying)</span>' : ''}</dd>` : ''}${topSc ? `<dt>Top scorer</dt><dd><span class="lk" data-lp="${topSc.id}">${esc(cmName(topSc.n))}</span>, ${q(topSc).g}</dd>` : ''}${inForm ? `<dt>In form</dt><dd><span class="lk" data-lp="${inForm.id}">${esc(cmName(inForm.n))}</span>, ${avgR(inForm).toFixed(1)} average</dd>` : ''}</dl>`;
   const pulseH = `<dl class="kv"><dt>Players</dt><dd>${sq.length}</dd><dt>Morale</dt><dd>${morWord(mor)}</dd><dt>Injured</dt><dd>${inj || 'None'}</dd>${unh ? `<dt>Unhappy</dt><dd class="yel">${unh}</dd>` : ''}${(() => { const L = (S.prom || []).filter(x => P.get(x.id) && P.get(x.id).club === cid), u = L.filter(x => promState(x).urgent).length; return L.length ? `<dt>Promises</dt><dd><button class="lnk" data-hv='${JSON.stringify({ s: 'club', cid, tab: 'dress' })}'>${L.length} to keep</button>${u ? ` <span class="yel">(${u} due soon)</span>` : ''}</dd>` : ''; })()}${away ? `<dt>With their countries</dt><dd>${away}</dd>` : ''}<dt>Contracts ending</dt><dd>${exp ? `<span class="yel">${exp}</span> this season` : 'None this season'}</dd></dl>`;
   const seasons = [...past, { s: S.season, c: cid, ...cur, pos: S.round ? pos : null, now: 1 }].slice().reverse();
@@ -11174,7 +11184,7 @@ function viewPre(){
 }
 // the overview during a match: both sides as they stand with ratings and legs left, the main numbers, the other scores
 function livePitch(M, side){ const [k1, k2] = kitOf(side.cid), rc = rtColor;
-  return `<div class="mov-p"><div class="ovh"><span>${esc(club(side.cid).name)}</span><span class="small dim">${esc(formLabel(side.t, side.on))} · subs ${side.subs || 0}/${subMax(M)}</span></div><div class="pitch mini" style="--k1:${k1};--k2:${k2}"><div class="bx t"></div><div class="bx"></div>${livePlaces(M, side).map(pl => `<div class="tok ro" data-dp="${pl.p.id}" style="left:${pl.x}%;top:${pl.y}%" title="${esc(pl.p.n)} · ${pl.code} · energy ${Math.round(pl.e)}%"><span class="dot rtd" style="--rc:${rc(pl.rt)}">${pl.rt.toFixed(1)}</span><span class="nm">${pl.g ? '⚽' : ''}${pl.yc ? '🟨' : ''}${esc(surname(pl.p.n))}</span><i class="cb" style="--w:${Math.round(pl.e)}%;--c:${pl.e >= 80 ? 'var(--win)' : pl.e >= 62 ? '#E8B930' : 'var(--loss)'}"></i></div>`).join('')}</div>${liveBench(M, side)}</div>`; }
+  return `<div class="mov-p"><div class="ovh"><span>${esc(club(side.cid).name)}</span><span class="small dim">${esc(formLabel(side.t, side.on))} · subs ${side.subs || 0}/${subMax(M)}${winMax(M) < 99 ? ` · windows ${(side.win || []).length}/${winMax(M)}` : ''}</span></div><div class="pitch mini" style="--k1:${k1};--k2:${k2}"><div class="bx t"></div><div class="bx"></div>${livePlaces(M, side).map(pl => `<div class="tok ro" data-dp="${pl.p.id}" style="left:${pl.x}%;top:${pl.y}%" title="${esc(pl.p.n)} · ${pl.code} · energy ${Math.round(pl.e)}%"><span class="dot rtd" style="--rc:${rc(pl.rt)}">${pl.rt.toFixed(1)}</span><span class="nm">${pl.g ? '⚽' : ''}${pl.yc ? '🟨' : ''}${esc(surname(pl.p.n))}</span><i class="cb" style="--w:${Math.round(pl.e)}%;--c:${pl.e >= 80 ? 'var(--win)' : pl.e >= 62 ? 'var(--amber)' : 'var(--loss)'}"></i></div>`).join('')}</div>${liveBench(M, side)}</div>`; }
 /* the match's momentum, five minutes a bar: up for the home side's attacks, down for the away side's, each in its colours;
    a ball where a goal went in */
 function momentum(M){
@@ -11246,10 +11256,10 @@ function viewMatch(){
 // your tactics during a match: over the whole screen, the match waiting; leaving them, a match that was running runs on
 // what the side looked like when you came in: Cancel puts it all back (subs, places, shape, instructions) and leaves
 function tacSnap(L){ const M = L.M, us = M.h === me() ? M.H : M.A;
-  return { on: us.on.map(o => [o, { ...o, ...(o.xy ? { xy: [...o.xy] } : {}) }]), bench: [...us.bench], subs: us.subs, subbed: us.subbed.map(x => [...x]), t: JSON.stringify(us.t), feed: (M.feed || []).length, inc: (M.inc || []).length }; }
+  return { on: us.on.map(o => [o, { ...o, ...(o.xy ? { xy: [...o.xy] } : {}) }]), bench: [...us.bench], subs: us.subs, win: [...(us.win || [])], subbed: us.subbed.map(x => [...x]), t: JSON.stringify(us.t), feed: (M.feed || []).length, inc: (M.inc || []).length }; }
 function tacRestore(L, z0){ const z = z0 || L.tacSnap; if (!z) return; const M = L.M, us = M.h === me() ? M.H : M.A;
   us.on = z.on.map(([o, c]) => { for (const k of Object.keys(o)) if (!(k in c)) delete o[k]; return Object.assign(o, c); });
-  us.bench = z.bench; us.subs = z.subs; us.subbed = z.subbed;
+  us.bench = z.bench; us.subs = z.subs; us.subbed = z.subbed; us.win = [...(z.win || [])];
   const t0 = JSON.parse(z.t); for (const k of Object.keys(us.t)) if (!(k in t0)) delete us.t[k]; Object.assign(us.t, t0);
   if (M.feed) M.feed.length = Math.min(M.feed.length, z.feed); if (M.inc) M.inc.length = Math.min(M.inc.length, z.inc); }
 function cancelMatchTac(){ const L = LIVE; if (!L) return; tacRestore(L); L.tacSnap = null; toast('Nothing changed: the side is as it was.'); closeMatchTac(); }
