@@ -5054,7 +5054,17 @@ const posWord = (p, x) => { const best = Math.max(...Object.keys(POSXY).filter(c
 const avgRt = q => q.rt.length ? (q.rt.reduce((a, b) => a + b, 0) / q.rt.length).toFixed(1) : '-';
 const morWord = m => m >= 85 ? 'Superb' : m >= 70 ? 'Very Good' : m >= 55 ? 'Good' : m >= 40 ? 'Okay' : m >= 25 ? 'Poor' : 'Very Poor';
 const AGRP_ALL = [['att', 'Attacking', ['oa', 'fi', 'ls', 'he', 'kp', 'cu', 'pk']], ['tec', 'Technique', ['bc', 'dr', 'tp', 'lp', 'lf', 'cr']], ['phy', 'Physical', ['sp', 'ac', 'ay', 'ba', 'ju', 'pc', 'st']], ['def', 'Defending', ['da', 'mk', 'bw', 'ag']], ['men', 'Mental', ['an', 'bv', 'cv', 'de', 'dt', 'fl', 'ld', 'tw', 'wr']], ['gk', 'Goalkeeping', GK_KEYS]];
+// undo in the squad: every change to your side (picks, bench, swaps, clears, the assistant's fill, first team or reserves)
+// is noticed when the screen is drawn again, and the state before it kept; Undo steps back one change at a time
+let SQ_UNDO = [], SQ_LAST = null;
+const sqState = () => JSON.stringify({ xi: S.tac[me()].xi, bench: S.tac[me()].bench, form: S.tac[me()].form, promo: S.promo || {}, cid: me(), date: S.date });
+function sqTrack(){ if (!me() || !S.tac[me()]) return; const cur = sqState();
+  if (SQ_LAST && SQ_LAST !== cur){ const a = JSON.parse(SQ_LAST), b = JSON.parse(cur); if (a.cid === b.cid && a.date === b.date){ SQ_UNDO.push(SQ_LAST); if (SQ_UNDO.length > 30) SQ_UNDO.shift(); } else SQ_UNDO = []; }
+  SQ_LAST = cur; }
+function sqUndo(){ const x = SQ_UNDO.pop(); if (!x) return; const o = JSON.parse(x); if (o.cid !== me()) return; const t = S.tac[me()]; t.xi = o.xi; t.bench = o.bench;
+  if (o.form && o.form !== t.form){ t.form = o.form; } S.promo = o.promo; SQ_LAST = sqState(); TARGET = null; save(); view(); toast('Undone.'); }
 function clubSquad(cid, o){
+  if (cid === me()) sqTrack();
   const mine = cid === me(), t = S.tac[cid] || (S.tac[cid] = autoTactic(cid)), slots = slotsOf(t), view_ = V.view && V.view !== 'gen0' && V.view !== 'pos' ? V.view : 'gen', filt = V.filt || 'all';
   const ord = { GK: 0, DEF: 1, MID: 2, FWD: 3 }, POSO = ['GK', 'CB', 'LB', 'RB', 'DMF', 'CMF', 'LMF', 'RMF', 'AMF', 'LWF', 'RWF', 'SS', 'CF'];
   const last5 = q => q.rt.slice(-5), form = q => { const L = last5(q); return L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0; };
@@ -5110,7 +5120,7 @@ function clubSquad(cid, o){
   const chips = (id, L2, cur) => `<span class="seg sqseg" id="${id}">${L2.map(([k, n]) => `<button data-v="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('')}</span>`;
   const n = k => all.filter({ all: () => true, gk: p => p.prim === 'GK', def: p => GROUP[p.prim] === 'DEF', mid: p => GROUP[p.prim] === 'MID', fwd: p => GROUP[p.prim] === 'FWD', avail: p => avail(p.id), out: p => !avail(p.id), first: p => t.xi.includes(p.id) || t.bench.includes(p.id), exp: p => S.con[p.id] && S.con[p.id].y <= S.season + 1 }[k]).length;
   o.tools = `<div class="sqbar">${chips('sqv', [['gen', 'General'], ['attr', 'Attributes'], ['stats', 'Stats'], ['con', 'Contracts'], ['cards', 'Album']], view_)}${chips('sqt', [['first', 'First Team'], ['res', 'Reserves'], ['all', 'Whole Squad']], team)}</div>${view_ === 'attr' ? `<div class="sqbar">${chips('sqa', AGRP.map(g => [g[0], g[1]]), ag[0])}</div>` : ''}
-    <div class="sqbar">${chips('sqf', [['all', 'All'], ['gk', 'GK'], ['def', 'DEF'], ['mid', 'MID'], ['fwd', 'FWD'], ['avail', 'Available'], ['out', 'Out'], ...(mine ? [['first', 'Picked']] : []), ['exp', 'Expiring']].map(([k, x]) => [k, `${x} <span class="dim">${n(k)}</span>`]), filt)}<span style="flex:1"></span>${mine ? '<span class="tgrp clr"><span class="tglbl">Clear</span><button class="btn sm" id="clearb">Bench</button><button class="btn sm" id="clearsq">Everything</button></span><span class="tgrp ask"><span class="tglbl">Assistant</span><button class="btn sm" id="autoxi" title="Empty places and bench spots only; your picks stay">Fill the rest</button></span>' : ''}</div>`;
+    <div class="sqbar">${chips('sqf', [['all', 'All'], ['gk', 'GK'], ['def', 'DEF'], ['mid', 'MID'], ['fwd', 'FWD'], ['avail', 'Available'], ['out', 'Out'], ...(mine ? [['first', 'Picked']] : []), ['exp', 'Expiring']].map(([k, x]) => [k, `${x} <span class="dim">${n(k)}</span>`]), filt)}<span style="flex:1"></span>${mine ? '<span class="tgrp clr"><span class="tglbl">Clear</span><button class="btn sm" id="clearb">Bench</button><button class="btn sm" id="clearsq">Everything</button></span><span class="tgrp ask"><span class="tglbl">Assistant</span><button class="btn sm" id="autoxi" title="Empty places and bench spots only; your picks stay">Fill the rest</button></span>' + (SQ_UNDO.length ? '<button class="btn sm" id="squndo" title="Undo the last change to the side (Ctrl+Z)">↶ Undo</button>' : '') : ''}</div>`;
   o.body = sum + body + (mine ? `<p class="small dim" style="margin:8px 2px 0">Tap a box to give that player the next free place in your ${esc(formLabel(t))}${nf ? ` (next: <b class="yel">${nf}</b>)` : ''}; tap it again to take it back. Or drag a place from the strip onto a player, a player onto a place, or one place onto another to swap them (with a finger, hold the player a moment first).</p>` : '');
   if (mine && team === 'res') o.body = resHTML() + o.body;
   frame(o); if (mine && team === 'res') resWire();
@@ -5125,6 +5135,7 @@ function clubSquad(cid, o){
   if ($('#clearsq')) $('#clearsq').addEventListener('click', () => { t.xi = Array(11).fill(null); t.bench = []; TARGET = null; save(); view(); });
   if ($('#autoxi')) $('#autoxi').addEventListener('click', () => { fillRest(); save(); view(); });
   if ($('#clearb')) $('#clearb').addEventListener('click', () => { t.bench = []; save(); view(); });
+  if ($('#squndo')) $('#squndo').addEventListener('click', sqUndo);
   document.querySelectorAll('[data-sort]').forEach(h => h.addEventListener('click', () => { SORT = { k: h.dataset.sort, d: SORT.k === h.dataset.sort ? -SORT.d : 1 }; view(); }));
   document.querySelectorAll('[data-sel]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); toggleSel(+b.dataset.sel); view(); }));
   wirePlayers(L.map(p => p.id));
@@ -11261,6 +11272,7 @@ function run(){
 // Esc goes back, Alt+arrows walk the history
 document.addEventListener('keydown', e => {
   const t = e.target, typing = t && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName));
+  if (!typing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && V && V.s === 'club' && V.cid === me() && (V.tab || 'ov') === 'squad' && SQ_UNDO.length){ e.preventDefault(); sqUndo(); return; }
   if (typing || e.ctrlKey || e.metaKey) return;
   // as in Football Manager: Space goes on, Esc or Backspace goes back, the arrows move through the list on the screen
   // (Enter opens the row you are on) and through the screens of the menu branch you are in

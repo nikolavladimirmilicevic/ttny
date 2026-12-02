@@ -996,3 +996,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A league record fee is announced only where the data knows the league's record from history (England, Spain, Italy, France, from the world's biggest fees); elsewhere, and below the historic record, nothing is said.
 
 - Space walks through the unread news, oldest first, from any screen; with nothing unread it presses Continue Game (as Enter does; both had stopped finding the button).
+
+- Squad: Undo (button in the bar, or Ctrl+Z) steps back through the changes to your side one at a time: picks, bench, swaps, clears, the assistant's fill, first team or reserves, the formation. It keeps the last 30 changes of the day.
