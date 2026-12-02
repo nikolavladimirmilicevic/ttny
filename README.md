@@ -1098,3 +1098,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Fixtures: every row the same height; results sit in a box the width and height of the odds row (W/D/L tab plus the score), and the odds there are one line, so played and coming games read alike.
 
 - Live tactics: a Cancel button undoes everything done since you opened the board (substitutions, places, shape, instructions, and their lines in the commentary) and goes back to the match.
+
+- Live substitutions: the man coming on takes exactly the spot where the man going off stood (after a change of shape or a dragged position), not the old slot. Team of the Week comes out two days after the round, in the morning, not straight after the games.

@@ -2639,7 +2639,7 @@ function substitute(M, side, out, forced, inId){
     else if (!forced && inId && side.cid === me()){ toast(`${cmName(p.n)} does not play ${pos}, and nobody on the pitch can make room for him.`); return false; }
   }
   side.bench = side.bench.filter(id => id !== p.id);
-  const i = side.on.indexOf(out), x = { id: p.id, p, pos, e: 100, st: A(p, 'st'), sub: M.min };
+  const i = side.on.indexOf(out), x = { id: p.id, p, pos, e: 100, st: A(p, 'st'), sub: M.min, ...(out.xy && pos === out.pos ? { xy: [...out.xy] } : {}) };   // he comes on exactly where the man going off stood
   side.on.splice(i, 1, x); out.off = true; side.subs++; side.subbed.push([out.id, p.id, M.min]);
   say(M, side, 'minor', `Substitution, ${esc(club(side.cid).name)}: ${nm(x)} on for ${nm(out)}.`); M.inc.push({ l: label(M), side: sideKey(M, side), k: 'sub', t: `${surname(p.n)} for ${surname(out.p.n)}` });
   return true;
@@ -2906,7 +2906,7 @@ function passDays(n){
   scoutTick();
   transferTick();
   try { promTick(); sqPromTick(); relTick(); visEnsure(); } catch (e) { console.warn(e); }
-  try { cgTick(); fanTick(); affTick(); agTick(); respTick(); dofTick(); delegTick(); frTick(); stTick(); jobAppTick(); nudgeTick(); euDrawTick(); cupDrawTick(); deadlineTick(); buildTick(); trialTick(); } catch (e) { console.warn(e); }
+  try { cgTick(); fanTick(); affTick(); agTick(); respTick(); dofTick(); delegTick(); frTick(); stTick(); jobAppTick(); nudgeTick(); totwTick(); euDrawTick(); cupDrawTick(); deadlineTick(); buildTick(); trialTick(); } catch (e) { console.warn(e); }
   contractWarn(); try { capTick(); medDay(); } catch (e) { console.warn(e); }
   if (!S.mstat || S.mstat.m !== S.date.slice(0, 7)) monthAwards();
   intlTick(); ntTick();
@@ -3156,6 +3156,9 @@ function cupDraw(){
 }
 /* the league's Team of the Week after each round: the best match ratings, each man where he played that day, in
    whichever shape holds the best of them (3-4-3 to 5-4-1: the one whose men stood furthest above the rest of their line); a man of yours is told so */
+// the team of the week is picked once the round has settled: it comes out two days after the games, in the morning
+function totwLater(t, b, a){ (S.totwQ = S.totwQ || []).push({ d: day(S.date, 2), t, b, a }); }
+function totwTick(){ const Q = S.totwQ || []; if (!Q.length) return; const due = Q.filter(x => S.date >= x.d); if (!due.length) return; S.totwQ = Q.filter(x => S.date < x.d); for (const x of due) news('comp', x.t, x.b, x.a); }
 function teamOfWeek(Ms, n){
   const cand = [];
   for (const M of Ms) for (const s of [M.H, M.A]) for (const x of s.on){ const r = s.rate[x.id]; if (!r || !P.get(x.id)) continue;
@@ -3172,7 +3175,7 @@ function teamOfWeek(Ms, n){
   const mine = xi.flat().filter(x => x.c === me()), star = xi.flat().sort((a, b) => b.r - a.r)[0];
   (S.totw = S.totw || []).push({ s: S.season, n, f: sh.join('-'), xi: xi.flat().map(x => x.id) });
   for (const x of mine){ const q = ps(x.id); q.mor = clamp(q.mor + 2, 15, 100); q.totw = (q.totw || 0) + 1; }
-  news('match', `Team of the Week: round ${n}`, `<b>Shape:</b> ${sh.join('-')}.<br><b>Goalkeeper:</b> ${line(xi[0])}.<br><b>Defence:</b> ${line(xi[1])}.<br><b>Midfield:</b> ${line(xi[2])}.<br><b>Attack:</b> ${line(xi[3])}.<br>Star man: <b>${esc(P.get(star.id).n)}</b>, ${star.r.toFixed(1)}.${mine.length ? ` ${mine.length === 1 ? `<b>${esc(P.get(mine[0].id).n)}</b> of yours makes the side.` : `${mine.length} of yours make the side.`}` : ''}`, { xi: xi.map(L => L.map(x => [x.id, x.c, x.r, x.g || 0])) });
+  totwLater(`Team of the Week: round ${n}`, `<b>Shape:</b> ${sh.join('-')}.<br><b>Goalkeeper:</b> ${line(xi[0])}.<br><b>Defence:</b> ${line(xi[1])}.<br><b>Midfield:</b> ${line(xi[2])}.<br><b>Attack:</b> ${line(xi[3])}.<br>Star man: <b>${esc(P.get(star.id).n)}</b>, ${star.r.toFixed(1)}.${mine.length ? ` ${mine.length === 1 ? `<b>${esc(P.get(mine[0].id).n)}</b> of yours makes the side.` : `${mine.length} of yours make the side.`}` : ''}`, { xi: xi.map(L => L.map(x => [x.id, x.c, x.r, x.g || 0])) });
 }
 function finishLeague(myM, others){
   const r = S.rounds[S.round], res = [], Ms = [];
