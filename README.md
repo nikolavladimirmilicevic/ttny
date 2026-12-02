@@ -1102,3 +1102,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Live substitutions: the man coming on takes exactly the spot where the man going off stood (after a change of shape or a dragged position), not the old slot. Team of the Week comes out two days after the round, in the morning, not straight after the games.
 
 - Fixtures: the result column sits against the right edge (no empty strip on the right), and odds show for the next game plus everything in the next ten days, as bookmakers price a round about a week out.
+
+- New responsibility, Team instructions (Matches): left to the assistant or a coach, he sets mentality, passing, tackling and pressing for each opponent the day before the game and says so in a staff note. Otherwise the instructions stay as you set them. The Director profile hands it over.
