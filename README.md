@@ -1132,3 +1132,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Shirt numbers and ratings on the pitch tokens sit in the exact middle of the circle (the number box is trimmed to the digits, whatever the font).
 
 - Pre-match press conferences: before more than half of the ordinary games (was 30%), always before derbies and big games; an unanswered post-match conference no longer blocks the next pre-match one (the assistant covers it on the eve).
+
+- The empty commentary box before kick-off has its line centred.
