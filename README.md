@@ -1080,3 +1080,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Odds count internationals back by the day of the game (a League Cup tie right after a break had the hosts at 14.55). A press conference left waiting is handled by the assistant the next day instead of blocking every later one. Team report: an even side is called even. Data hub: level with xG, legend dot. Friendlies scores from our side. Only the last dozen games behind ratings are kept (smaller saves).
 
 - An unknown or old screen name opens Home instead of crashing. National team captain: a leader among the men who play, not the oldest in the pool.
+
+- A missed press conference no longer sends a separate message: the invitation itself says your assistant went instead.
