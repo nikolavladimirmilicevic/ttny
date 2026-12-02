@@ -964,8 +964,22 @@ const xiScore = (slots, xi, q = (p, code) => fitIn(p, code)) => xi.reduce((t, id
    ===================================================================================================================== */
 let S = null;
 // the game in play saves itself into its file as you go (see the saved games further down)
+/* the save is gzipped (the browser's own CompressionStream) and kept as text: a season's save is some 4-5 million
+   characters, near what a browser keeps for a site, and about a tenth of that gzipped. Written in the background; older
+   plain saves still load */
+const GZ = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+let SAVE_SEQ = 0;
+async function gzText(str){ const buf = await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(), u = new Uint8Array(buf); let out = '';
+  for (let i = 0; i < u.length; i += 0x8000) out += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return 'GZ1:' + btoa(out); }
+async function unGz(txt){ const bin = atob(txt.slice(4)), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+async function readSlot(key){ try { const t = localStorage.getItem(key); if (!t) return null; return JSON.parse(t.startsWith('GZ1:') ? await unGz(t) : t); } catch (e) { console.warn(e); return null; } }
+function storeSlot(key, str){ const n = ++SAVE_SEQ;
+  const plain = () => { try { localStorage.setItem(key, str); return true; } catch (e) { return false; } };
+  if (!GZ){ if (!plain()) toast('This device could not save the game: there is no room left. Delete an old save.'); return; }
+  gzText(str).then(z => { if (n !== SAVE_SEQ) return; try { localStorage.setItem(key, z); } catch (e) { toast('This device could not save the game: there is no room left. Delete an old save.'); } }).catch(() => { if (!plain()) toast('This device could not save the game: there is no room left. Delete an old save.'); }); }
 const save = () => { if (!S) return; S.slot = S.slot || (typeof NEWG !== 'undefined' && NEWG.file) || 'Game in play';
-  try { localStorage.setItem(slotKey(S.slot), packS(S)); localStorage.setItem('ttny.manager.last', S.slot); } catch (e) { toast('This device could not save the game: there is no room left. Delete an old save.'); return; }
+  try { storeSlot(slotKey(S.slot), packS(S)); localStorage.setItem('ttny.manager.last', S.slot); } catch (e) { toast('This device could not save the game: there is no room left. Delete an old save.'); return; }
   try { const L = slotList().filter(x => x.name !== S.slot); L.unshift({ name: S.slot, at: Date.now(), ...slotInfo(S) }); localStorage.setItem(SLOTS, JSON.stringify(L)); } catch (e) {} };
 // a player's attribute changes (d) and start-of-game shake (r) go into the save as plain lists in a fixed order, which
 // keeps a season-old save at about a third of the size; adopt() turns them back
@@ -998,7 +1012,7 @@ const packS = s => JSON.stringify(s, function (k, v){
 const unpackPl = s => { const K = PACK_KEYS(); for (const [id, q] of Object.entries(s.pl || {})){ for (const f of ['d', 'r', 'dn', 'dp']){ if (q[f] && Array.isArray(q[f]._)){ const o = {}; q[f]._.forEach((v, i) => { if (v) o[K[i]] = v; }); q[f] = o; }
     else if (q[f] && typeof q[f].s === 'string'){ const o = {}; for (const it of q[f].s.split(',')){ const [i, v] = it.split(':'); if (K[parseInt(i, 36)] != null) o[K[parseInt(i, 36)]] = +v; } q[f] = o; } }
   if (typeof q.rt === 'string') q.rt = rtDec(q.rt); if (typeof q.rtm === 'string') q.rtm = rtmDec(q.rtm); if (Array.isArray(q.hs)) q.hs = q.hs.map(h => Array.isArray(h) ? { s: h[0], c: h[1] || null, apps: h[2], g: h[3], a: h[4], lg: h[5], la: h[6], rt: h[7] || null } : h); s.pl[id] = Object.assign(PL_DEF(), q); } };
-const loadSave = () => { try { const last = localStorage.getItem('ttny.manager.last'); if (last){ const s = JSON.parse(localStorage.getItem(slotKey(last)) || 'null'); if (s) return s; } return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { return null; } };
+const loadSave = async () => { try { const last = localStorage.getItem('ttny.manager.last'); if (last){ const s = await readSlot(slotKey(last)); if (s) return s; } return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { return null; } };
 const FA_CLUB = { id: 0, name: 'Free agent', full: 'Without a club', kit: ['#5a5a5a', '#dddddd'], q: 0, fa: 1 };   // where a player without a club is
 const club = id => C.get(id) || (id === 0 ? FA_CLUB : { id, name: '?', kit: ['#888', '#fff'], q: 70 });
 const kit0 = id => ((club(id) || {}).kit || ['#8899AA', '#FFFFFF']);
@@ -4838,8 +4852,8 @@ const slotKey = n => 'ttny.manager.slot.' + n;
 const slotList = () => { try { return JSON.parse(localStorage.getItem(SLOTS) || '[]'); } catch (e) { return []; } };
 function slotInfo(s){ const st = Object.entries(s.table || {}).map(([id, t]) => ({ id: +id, pts: t.w * 3 + t.d, gd: t.gf - t.ga, gf: t.gf })).sort((a, b) => b.pts - a.pts || b.gd - a.gd || b.gf - a.gf); return { club: s.club, manager: s.manager, date: s.date, season: s.season, pos: st.findIndex(r => r.id === s.club) + 1, round: s.round }; }
 // saves to and from a file: { ttny: 'manager', name, at, data: the game }
-function exportSlot(name){
-  let data; try { data = JSON.parse(localStorage.getItem(slotKey(name)) || 'null'); } catch (e) {}
+async function exportSlot(name){
+  const data = await readSlot(slotKey(name));
   if (!data){ toast('That file could not be read.'); return; }
   const blob = new Blob([JSON.stringify({ ttny: 'manager', name, at: new Date().toISOString(), data })], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name.replace(/[\\/:*?"<>|]+/g, '_') + '.ttny.json';
@@ -4854,7 +4868,7 @@ function importFile(file, done){
     let name = String((j && j.name) || data.slot || file.name.replace(/\.ttny\.json$|\.json$/i, '') || 'Imported game').slice(0, 40);
     const L = slotList(); if (L.some(f => f.name === name)){ let k = 2; while (L.some(f => f.name === `${name} (${k})`)) k++; name = `${name} (${k})`; }
     data.slot = name;
-    try { localStorage.setItem(slotKey(name), JSON.stringify(data)); localStorage.setItem(SLOTS, JSON.stringify([{ name, at: Date.now(), ...slotInfo(data) }, ...L])); }
+    try { storeSlot(slotKey(name), JSON.stringify(data)); localStorage.setItem(SLOTS, JSON.stringify([{ name, at: Date.now(), ...slotInfo(data) }, ...L])); }
     catch (e) { toast('There is no room left on this device. Delete an old save first.'); return; }
     toast(`Imported as "${name}".`); done && done(name); };
   rd.readAsText(file);
@@ -4990,14 +5004,11 @@ function viewSetup(){
   on('#finfo-b', () => { const f = pickFile(), box = $('#finfo'); if (!box) return; box.innerHTML = f ? `<dl class="kv" style="max-width:460px;margin:12px auto 0"><dt>Manager</dt><dd>${esc(f.manager)}</dd><dt>Club</dt><dd>${esc(club(f.club).name)}</dd><dt>Date</dt><dd>${f.date ? fmtDate(f.date, true) : '-'}</dd><dt>League position</dt><dd>${f.round ? ordinal(f.pos) + ' after ' + f.round + ' rounds' : 'before the season'}</dd>${f.at ? `<dt>Saved</dt><dd>${new Date(f.at).toLocaleString('en-GB')}</dd>` : ''}</dl>` : '<p class="c dim">Pick a file first.</p>'; });
   on('#fok', () => { if (SETUP === 'file'){ const n = String(FILE || '').trim().slice(0, 40); if (!n){ toast('Enter a file name.'); return; } NEWG.file = n; if (files.some(f => f.name === n)){ SETUP = 'exists'; viewSetup(); return; } startNewGame(); return; }
     const f = pickFile(); if (!f){ toast('Pick a file first.'); return; }
-    const raw = (() => { try { return JSON.parse(localStorage.getItem(slotKey(f.name)) || 'null'); } catch (e) { return null; } })();
+    if (SETUP !== 'del'){ readSlot(slotKey(f.name)).then(raw => { LIVE = null; liveDrop(); if (!adopt(raw)){ toast('That save no longer fits the league as it is today.'); return; } save(); SETUP_OPEN = false; HIST = []; FWD = []; V = { s: 'home' }; view(); }); return; }
     if (SETUP === 'del'){ if (!window.confirm(`Delete "${f.name}"?`)) return;
       localStorage.removeItem(slotKey(f.name)); try { localStorage.setItem(SLOTS, JSON.stringify(slotList().filter(x => x.name !== f.name))); } catch (e) {}
       if (S && S.slot === f.name){ S = null; LIVE = null; try { localStorage.removeItem('ttny.manager.last'); } catch (e) {} }
-      FILE = ''; if (!setupHas()) SETUP = 'menu'; viewSetup(); return; }
-    LIVE = null; liveDrop();
-    if (!adopt(raw)){ toast('That save no longer fits the league as it is today.'); return; }
-    save(); SETUP_OPEN = false; HIST = []; FWD = []; V = { s: 'home' }; view(); });
+      FILE = ''; if (!setupHas()) SETUP = 'menu'; viewSetup(); return; } });
   // settings
   if (SETUP === 'set'){ const before = JSON.stringify(OPT);
     wireSettings(viewSetup);
@@ -11363,7 +11374,7 @@ function run(){
   euLoad();
   if (D.cup && (D.cup.rounds || []).length >= 5){ CUP_NAMES = D.cup.rounds.slice(-6).map(r => r[0]); CUP = D.cup.name || 'Cup'; }
   if (D.rules && D.rules.bench) BENCH = D.rules.bench;
-  adopt(loadSave());
+  adopt(await loadSave());
   if (S) liveLoad();
   view();
 })();
