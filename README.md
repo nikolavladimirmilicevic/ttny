@@ -1082,3 +1082,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - An unknown or old screen name opens Home instead of crashing. National team captain: a leader among the men who play, not the oldest in the pool.
 
 - A missed press conference no longer sends a separate message: the invitation itself says your assistant went instead.
+
+- What the fans, the board and the dressing room make of your game (supporters delighted, sent to the stands, players want a word) is dated that evening, after the result, not the morning before it. Attribute arrows only for a real move (half a point or more), not rounding flicker. Friendly scores back to home-first like every other list.
