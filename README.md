@@ -1084,3 +1084,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A missed press conference no longer sends a separate message: the invitation itself says your assistant went instead.
 
 - What the fans, the board and the dressing room make of your game (supporters delighted, sent to the stands, players want a word) is dated that evening, after the result, not the morning before it. Attribute arrows only for a real move (half a point or more), not rounding flicker. Friendly scores back to home-first like every other list.
+
+- Always home first, away second: odds are 1 X 2 everywhere (club and national), and every score (form strips and their tooltips, last-ten ratings, opponent form, results lists, data hub, biggest win) reads home-away; an away win shows as 0-4 at Brighton.
