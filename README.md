@@ -1059,3 +1059,7 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The cups screens carry the cup's name as their title (they read Premier League).
 
 - Fixed a crash on player profiles once attribute snapshots exist (season two): a comment had swallowed the rest of a line.
+
+- News in order: the result is the first word on a match day, the team of the week and the hat-tricks follow it; briefings and staff reports written after a game keep a morning time; same-day merges look beyond the top message.
+- Home: no repeated season lines in the first season (career table, goals, clubs managed); penalty shoot-outs shown in the form box.
+- Tactics: no rating columns before anyone has played. Captain pick favours regulars. Dressing room groups wrap.
