@@ -992,3 +992,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Nobody at the club puts a player forward unless the scouts have a report on him: the monthly Scouts recommend and the director of football's own signings come only from scouted players.
 
 - Next Match (and everything that looks at your next game: the club overview, the opposition report, preparation, rest) counts your friendlies too: the next match is the next one you play.
+
+- A league record fee is announced only where the data knows the league's record from history (England, Spain, Italy, France, from the world's biggest fees); elsewhere, and below the historic record, nothing is said.
