@@ -1116,3 +1116,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - New game: the name screen is now "About You" and holds the nationality too (a list, set to the one you chose last time), so the separate nationality screen is gone.
 
 - A first press conference waits when you take over a club (four questions: why the job, the board's target, the fans' favourite, the market); the onboarding press step opens it. New onboarding step: Choose your captains (Dressing Room), which can be left to the assistant.
+
+- Players tire faster in a match (about 80% at half-time, 70% at the hour, against 100% for the bench) and get a little less back at half-time, so you can see who has played. Live tactics list the men already substituted (minute, who came on, their rating) under the substitutes.
