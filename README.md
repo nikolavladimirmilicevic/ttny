@@ -1057,3 +1057,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Cup rounds are drawn a few weeks before they are played: until 30 days before, the fixtures say "Drawn a few weeks before" (no opponent known in July for January), and the draw comes as news with your opponents. The bookmakers price the next three games only, not the whole season.
 - More of the empty sweep: a fact-table row with nothing after its label goes (awards as things stand before anyone has played), a table whose only row says there is nothing becomes that one line without its heading, and a screen left with nothing says "Nothing here yet" (player stats before the first round were a blank page).
 - The cups screens carry the cup's name as their title (they read Premier League).
+
+- Fixed a crash on player profiles once attribute snapshots exist (season two): a comment had swallowed the rest of a line.
