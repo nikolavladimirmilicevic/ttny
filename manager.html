@@ -2168,6 +2168,10 @@ function bestXI(cid, form, rest, jq, sl){
 }
 // the formation that suits a squad best, by the same rules
 function bestForm(cid, rest, jq){ let best = FORM_ORDER[0], bv = -Infinity; for (const f of (cid === me() ? FORM_ORDER : ALL_ORDER)){ const v = bestXI(cid, f, rest, jq).score; if (v > bv){ bv = v; best = f; } } return best; }
+// the armband on the day: your captain if he plays, else the vice-captain, else a man you picked for it, else the senior man
+function capSync(t){ if (!t || !me() || t !== S.tac[me()]) return; const xi = t.xi.filter(Boolean); if (!xi.length) return; t.set = t.set || {};
+  const c = S.capt && [S.capt.c, S.capt.v].find(id => id && xi.includes(id)); const want = c || (t.set.capM && xi.includes(t.set.capM) ? t.set.capM : xi.includes(t.set.cap) ? t.set.cap : setPieces(me(), t.xi).cap);
+  if (want && t.set.cap !== want) t.set.cap = want; }
 function setPieces(cid, xi){
   const L = xi.filter(Boolean).map(id => P.get(id)), best = k => (L.filter(p => p.prim !== 'GK').sort((a, b) => A(b, k) - A(a, k))[0] || {}).id;
   const cpt = cid === me() && S.capt ? [S.capt.c, S.capt.v].find(id => id && L.some(p => p.id === id)) : null;
@@ -2337,6 +2341,7 @@ function matchConditions(h, a, date){
   return { weather: w[0], wk: w[1], ref: refFor(h, a, r0), temp: m >= 11 || m <= 2 ? 1 + Math.floor(r0() * 8) : m === 8 ? 20 + Math.floor(r0() * 10) : 9 + Math.floor(r0() * 10) };
 }
 function sideOf(cid, home){
+  if (cid === me()) try { capSync(S.tac[me()]); } catch (e) {}
   const t = readyTactic(cid), slots = slotsOf(t);
   const on = t.xi.map((id, i) => id ? { id, p: P.get(id), pos: slots[i][0], e: 100, st: A(P.get(id), 'st') } : null).filter(Boolean);
   return { cid, home, t, on, bench: t.bench.slice(), subs: 0, goals: 0, sh: 0, sot: 0, xg: 0, poss: 0, pa: 0, pc: 0, fouls: 0, corners: 0, off: 0, yc: 0, rc: 0, ev: {}, rate: {}, subbed: [], inj: [] };
@@ -5072,7 +5077,7 @@ function sqTrack(){ if (!me() || !S.tac[me()]) return; const cur = sqState();
 function sqUndo(){ const x = SQ_UNDO.pop(); if (!x) return; const o = JSON.parse(x); if (o.cid !== me()) return; const t = S.tac[me()]; t.xi = o.xi; t.bench = o.bench;
   if (o.form && o.form !== t.form){ t.form = o.form; } S.promo = o.promo; SQ_LAST = sqState(); TARGET = null; save(); view(); toast('Undone.'); }
 function clubSquad(cid, o){
-  if (cid === me()) sqTrack();
+  if (cid === me()){ try { capSync(S.tac[me()]); } catch (e) {} sqTrack(); }
   const mine = cid === me(), t = S.tac[cid] || (S.tac[cid] = autoTactic(cid)), slots = slotsOf(t), view_ = V.view && V.view !== 'gen0' && V.view !== 'pos' ? V.view : 'gen', filt = V.filt || 'all';
   const ord = { GK: 0, DEF: 1, MID: 2, FWD: 3 }, POSO = ['GK', 'CB', 'LB', 'RB', 'DMF', 'CMF', 'LMF', 'RMF', 'AMF', 'LWF', 'RWF', 'SS', 'CF'];
   const last5 = q => q.rt.slice(-5), form = q => { const L = last5(q); return L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0; };
@@ -5809,6 +5814,7 @@ function boardLive(){
 }
 const viewSw = () => `<span class="seg" id="tbview">${[['us', 'Our side'], ['them', 'Opponents']].map(([k, n]) => `<button data-v="${k}" class="${(TB.view || 'us') === k ? 'on' : ''}">${n}</button>`).join('')}</span>`;
 function boardHTML(B){
+  if (!B.live) capSync(B.t);
   const t = B.t, sel = TB.sel, tab = TB.tab, cap = t.set && t.set.cap;
   const fitCls = (p, code) => { if (!p) return 'empty'; const k = fitTier(p, code); return k < 0 ? 'bad' : k >= 2 ? 'ok' : ''; };
   const bar = e => `<i class="cb" style="--w:${Math.round(e)}%;--c:${e >= 80 ? 'var(--win)' : e >= 62 ? '#E8B930' : 'var(--loss)'}"></i>`;
@@ -5870,7 +5876,7 @@ function boardWire(B){
     if (B.live && !LIVE.M.over) say(LIVE.M, B.us, 'minor', `${esc(club(me()).name)} change their approach: ${S0.n.toLowerCase()}.`); toast(`${S0.n}: the instructions are set.`); done(); }));
   document.querySelectorAll('.seg[data-pi] button').forEach(b => b.addEventListener('click', () => { const [id, k] = b.parentElement.dataset.pi.split('|'); t.pi = t.pi || {}; t.pi[id] = t.pi[id] || {};
     if (b.dataset.v === '') delete t.pi[id][k]; else t.pi[id][k] = +b.dataset.v; done(); }));
-  document.querySelectorAll('[data-sp]').forEach(s => s.addEventListener('change', () => { t.set = t.set || {}; if (s.dataset.sp === 'cap' && (t === S.tac[me()] || (B.live && LIVE && usSide(LIVE.M).t === t)) && t.set.cap !== +s.value) capChange(t, t.set.cap, +s.value); t.set[s.dataset.sp] = +s.value; done(); }));
+  document.querySelectorAll('[data-sp]').forEach(s => s.addEventListener('change', () => { t.set = t.set || {}; if (s.dataset.sp === 'cap') t.set.capM = +s.value; if (s.dataset.sp === 'cap' && (t === S.tac[me()] || (B.live && LIVE && usSide(LIVE.M).t === t)) && t.set.cap !== +s.value) capChange(t, t.set.cap, +s.value); t.set[s.dataset.sp] = +s.value; done(); }));
   document.querySelectorAll('[data-spr]').forEach(s => s.addEventListener('change', () => { t.set = t.set || {}; t.set[s.dataset.spr] = s.value; done(); }));
   document.querySelectorAll('[data-oit]').forEach(b => b.addEventListener('click', () => { const [opp, id, k] = b.dataset.oit.split('|'); S.oi = S.oi || {}; const O = S.oi[opp] = S.oi[opp] || {}, o = O[id] = O[id] || {}; if (o[k]) delete o[k]; else o[k] = 1; if (!Object.keys(o).length) delete O[id]; done(); }));
   document.querySelectorAll('.seg[data-oi] button').forEach(b => b.addEventListener('click', () => { const [opp, id, k] = b.parentElement.dataset.oi.split('|'); S.oi = S.oi || {}; const O = S.oi[opp] = S.oi[opp] || {}, o = O[id] = O[id] || {}; o[k] = +b.dataset.v; if (k === 'press' && o[k] === 1) delete o[k]; if (!o[k] && k !== 'press') delete o[k]; if (!Object.keys(o).length) delete O[id]; done(); }));

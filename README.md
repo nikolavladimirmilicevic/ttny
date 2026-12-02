@@ -1002,3 +1002,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - During a match, opening a player, a club or any other screen pauses the match; Back walks back through what you opened and, at the end, returns to the match on the tab and at the place you left it (Back to Match still does it in one step).
 
 - Substitutions: five in a competitive game and a sixth in extra time; in a club friendly up to eleven, with everyone fit who is not in the eleven on the bench (up to 12), and the other managers change more and earlier; in an international friendly six.
+
+- The armband on the day follows the side: your captain if he is in the eleven, else the vice-captain, else the man you picked in Set Pieces, else the senior man. Checked whenever the squad or tactics are drawn and at kick-off.
