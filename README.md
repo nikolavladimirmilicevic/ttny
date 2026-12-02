@@ -1138,3 +1138,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Team of the Week / Season pitch: laid out as the draft game lays out a side (rows from the back, holding and attacking midfielders on their own rows, each row left to right by position, same positions side by side by where they play, wide men on the touchlines); the position each man played that week is stored with the side. Bigger pitch, full names.
 
 - Odds: the price on your own win is marked (thicker border in its colour, tinted box, bold), wherever your club plays.
+
+- Team of the Week / Season always in one of the draft game's formations (the 14 PES presets plus 4-4-2 and 4-3-3): each slot filled by the best man who played that position (near positions at a small cost), drawn with the draft's coordinates. Region scout reports: every man brought back gets a full scout report (grades, fee); a club as big as yours or bigger only offers its fringe men, and the price must be within the budget.

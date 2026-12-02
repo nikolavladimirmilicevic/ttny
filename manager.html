@@ -3173,15 +3173,12 @@ function seasonAwards(){
 function teamOfSeason(L, avg){
   const half = Math.max(8, Math.floor(S.round / 2)), tw = {}; for (const t of (S.totw || []).filter(t => t.s === S.season)) for (const id of t.xi) tw[id] = (tw[id] || 0) + 1;
   const C2 = L.filter(x => LG.has(x.p.club) && x.q.rt.length >= half).map(x => { const ln = lineOf(x.p.prim); return { id: x.p.id, c: x.p.club, r: avg(x), ln: ln === 0 ? 0 : ln === 1 ? 1 : ln === 5 ? 3 : 2 }; });
-  const B = [0, 1, 2, 3].map(k => C2.filter(x => x.ln === k).sort((a, b) => b.r - a.r)), m = B.map(L2 => L2.length ? L2.reduce((t, x) => t + x.r, 0) / L2.length : 0);
-  const sum = (L2, k, i) => L2.slice(0, k).reduce((t, x) => t + x.r - m[i], 0), tot = s => sum(B[1], s[0], 1) + sum(B[2], s[1], 2) + sum(B[3], s[2], 3);
-  const shapes = [[4, 4, 2], [4, 3, 3], [3, 5, 2], [3, 4, 3], [4, 5, 1], [5, 3, 2], [5, 4, 1]].filter(([d, mm, f]) => B[1].length >= d && B[2].length >= mm && B[3].length >= f);
-  if (!B[0].length || !shapes.length) return;
-  const sh = shapes.reduce((a, s) => tot(s) > tot(a) + 1e-9 ? s : a), xi = [B[0].slice(0, 1), B[1].slice(0, sh[0]), B[2].slice(0, sh[1]), B[3].slice(0, sh[2])];
+  const pk = xiPick(C2.map(x => ({ ...x, g: 0, pos: P.get(x.id).prim }))); if (!pk) return;
+  const sh = pk.f, xiS = xiStore(pk), byId = new Map(C2.map(x => [x.id, x])), xi = [xiS[0], ...[1, 2, 3].map(k => xiS.slice(1).flat().filter(e => xiLine(e[4]) === k))].map(L => L.map(e => byId.get(e[0])));
   for (const x of xi.flat()) S.awards.push({ s: S.season, k: 'Team of the Season', id: x.id, c: x.c, why: `average rating ${x.r.toFixed(1)}` });
   const line = L2 => L2.map(x => `<span class="lk" data-lp="${x.id}">${esc(cmName(P.get(x.id).n))}</span> <span class="dim">(${esc(club(x.c).name)}, ${x.r.toFixed(1)}${tw[x.id] ? `, ${tw[x.id]}× in the Team of the Week` : ''})</span>`).join(', ');
   const mine = xi.flat().filter(x => x.c === me());
-  news('match', `Team of the Season`, `<b>Shape:</b> ${sh.join('-')}.<br><b>Goalkeeper:</b> ${line(xi[0])}.<br><b>Defence:</b> ${line(xi[1])}.<br><b>Midfield:</b> ${line(xi[2])}.<br><b>Attack:</b> ${line(xi[3])}.${mine.length ? `<br>${mine.length === 1 ? `<b>${esc(P.get(mine[0].id).n)}</b> of yours makes it.` : `${mine.length} of yours make it.`}` : ''}`, { xi: xi.map(L => L.map(x => [x.id, x.c, x.r, 0, P.get(x.id).prim])) });
+  news('match', `Team of the Season`, `<b>Shape:</b> ${sh}.<br><b>Goalkeeper:</b> ${line(xi[0])}.<br><b>Defence:</b> ${line(xi[1])}.<br><b>Midfield:</b> ${line(xi[2])}.<br><b>Attack:</b> ${line(xi[3])}.${mine.length ? `<br>${mine.length === 1 ? `<b>${esc(P.get(mine[0].id).n)}</b> of yours makes it.` : `${mine.length} of yours make it.`}` : ''}`, { xi: xiS, f: sh });
 }
 function cupDraw(){
   const alive = S.cup.alive.slice(), r0 = rng(`${S.seed}-cup-${S.season}-${S.cup.stage}`);
@@ -3208,18 +3205,13 @@ function teamOfWeek(Ms, n){
   for (const M of Ms) for (const s of [M.H, M.A]) for (const x of s.on){ const r = s.rate[x.id]; if (!r || !P.get(x.id)) continue;
     const ln = lineOf(x.pos), g = (s.ev[x.id] || {}).g || 0; cand.push({ id: x.id, c: s.cid, pos: x.pos, r: Math.round(r * 10) / 10, g, ln: ln === 0 ? 0 : ln === 1 ? 1 : ln === 5 ? 3 : 2 }); }
   const best = new Map(); for (const x of cand) if (!best.has(x.id) || best.get(x.id).r < x.r) best.set(x.id, x);
-  const by = k => [...best.values()].filter(x => x.ln === k).sort((a, b) => b.r - a.r || b.g - a.g);
-  // each man against his own line's day (forwards score and rate higher): how far above the others in his line he was
-  const B = [by(0), by(1), by(2), by(3)], avg = B.map(L => L.length ? L.reduce((t, x) => t + x.r, 0) / L.length : 0), sum = (L, k, i) => L.slice(0, k).reduce((t, x) => t + x.r - avg[i], 0);
-  const shapes = [[4, 4, 2], [4, 3, 3], [3, 5, 2], [3, 4, 3], [4, 5, 1], [5, 3, 2], [5, 4, 1]].filter(([d, m, f]) => B[1].length >= d && B[2].length >= m && B[3].length >= f);
-  if (!B[0].length || !shapes.length) return;
-  const tot = s => sum(B[1], s[0], 1) + sum(B[2], s[1], 2) + sum(B[3], s[2], 3), sh = shapes.reduce((a, s) => tot(s) > tot(a) + 1e-9 ? s : a);
-  const xi = [B[0].slice(0, 1), B[1].slice(0, sh[0]), B[2].slice(0, sh[1]), B[3].slice(0, sh[2])];
+  const pk = xiPick([...best.values()]); if (!pk) return;
+  const sh = pk.f, xiS = xiStore(pk), xi = [xiS[0], ...[1, 2, 3].map(k => xiS.slice(1).flat().filter(e => xiLine(e[4]) === k))].map(L => L.map(e => best.get(e[0])));
   const line = L => L.map(x => `<span class="lk" data-lp="${x.id}">${esc(cmName(P.get(x.id).n))}</span> <span class="dim">(${esc(club(x.c).name)}, ${x.r.toFixed(1)}${x.g ? `, ${x.g} goal${x.g > 1 ? 's' : ''}` : ''})</span>`).join(', ');
   const mine = xi.flat().filter(x => x.c === me()), star = xi.flat().sort((a, b) => b.r - a.r)[0];
-  (S.totw = S.totw || []).push({ s: S.season, n, f: sh.join('-'), xi: xi.flat().map(x => x.id) });
+  (S.totw = S.totw || []).push({ s: S.season, n, f: sh, xi: xi.flat().map(x => x.id) });
   for (const x of mine){ const q = ps(x.id); q.mor = clamp(q.mor + 2, 15, 100); q.totw = (q.totw || 0) + 1; }
-  totwLater(`Team of the Week: round ${n}`, `<b>Shape:</b> ${sh.join('-')}.<br><b>Goalkeeper:</b> ${line(xi[0])}.<br><b>Defence:</b> ${line(xi[1])}.<br><b>Midfield:</b> ${line(xi[2])}.<br><b>Attack:</b> ${line(xi[3])}.<br>Star man: <b>${esc(P.get(star.id).n)}</b>, ${star.r.toFixed(1)}.${mine.length ? ` ${mine.length === 1 ? `<b>${esc(P.get(mine[0].id).n)}</b> of yours makes the side.` : `${mine.length} of yours make the side.`}` : ''}`, { xi: xi.map(L => L.map(x => [x.id, x.c, x.r, x.g || 0, x.pos])) });
+  totwLater(`Team of the Week: round ${n}`, `<b>Shape:</b> ${sh}.<br><b>Goalkeeper:</b> ${line(xi[0])}.<br><b>Defence:</b> ${line(xi[1])}.<br><b>Midfield:</b> ${line(xi[2])}.<br><b>Attack:</b> ${line(xi[3])}.<br>Star man: <b>${esc(P.get(star.id).n)}</b>, ${star.r.toFixed(1)}.${mine.length ? ` ${mine.length === 1 ? `<b>${esc(P.get(mine[0].id).n)}</b> of yours makes the side.` : `${mine.length} of yours make the side.`}` : ''}`, { xi: xiS, f: sh });
 }
 function finishLeague(myM, others){
   const r = S.rounds[S.round], res = [], Ms = [];
@@ -5148,7 +5140,60 @@ function newsGfx(a){
    positions pull them left or right). Wide men hug the touchlines, as in the draft */
 const XI_SIDE = { LB: -1, LMF: -1, LWF: -1, RB: 1, RMF: 1, RWF: 1 };
 const xiSide = p => { const L = (p && p.pos) || []; let t = 0, w = 0; L.forEach((c, i) => { const k = 1 / (i + 1); t += (XI_SIDE[c] || 0) * k; w += k; }); return w ? t / w : 0; };
-function xiPitchHTML(xi){
+/* the Team of the Week (and of the Season) in a real shape: the draft game's 14 PES formations, each slot filled by the
+   best man of the week who played that position (a holding, centre or attacking midfielder can stand in for one
+   another, a wide midfielder for a winger, at a small cost), each judged against his own line's day. The shape that
+   holds the best of them wins; never a 3-1-1-1-4 */
+const XI_FORMS = { '4-2-3-1': ['LB CB CB RB', 'DMF DMF', 'LMF AMF RMF', 'CF'], '4-1-4-1': ['LB CB CB RB', 'DMF', 'LMF AMF AMF RMF', 'CF'],
+  '4-3-2-1': ['LB CB CB RB', 'CMF CMF CMF', 'AMF AMF', 'CF'], '4-2-2-2': ['LB CB CB RB', 'CMF CMF', 'LMF RMF', 'CF CF'],
+  '4-3-1-2': ['LB CB CB RB', 'CMF CMF CMF', 'AMF', 'CF CF'], '4-2-1-3': ['LB CB CB RB', 'DMF DMF', 'AMF', 'LWF CF RWF'],
+  '4-1-2-3': ['LB CB CB RB', 'DMF', 'AMF AMF', 'LWF CF RWF'], '3-2-4-1': ['CB CB CB', 'DMF DMF', 'LMF AMF AMF RMF', 'CF'],
+  '3-2-3-2': ['CB CB CB', 'DMF DMF', 'LMF AMF RMF', 'CF CF'], '3-3-2-2': ['CB CB CB', 'LMF DMF RMF', 'CMF CMF', 'CF CF'],
+  '3-2-2-3': ['CB CB CB', 'CMF CMF', 'LMF RMF', 'LWF CF RWF'], '5-2-2-1': ['LB CB CB CB RB', 'DMF DMF', 'LMF RMF', 'CF'],
+  '5-2-1-2': ['LB CB CB CB RB', 'DMF DMF', 'AMF', 'CF CF'], '5-3-2': ['LB CB CB CB RB', 'CMF CMF CMF', 'CF CF'],
+  '4-4-2': ['LB CB CB RB', 'LMF CMF CMF RMF', 'CF CF'], '4-3-3': ['LB CB CB RB', 'CMF CMF CMF', 'LWF CF RWF'] };
+const XI_NEAR = { DMF: ['CMF'], CMF: ['DMF', 'AMF'], AMF: ['CMF', 'SS'], LMF: ['LWF'], RMF: ['RWF'], LWF: ['LMF'], RWF: ['RMF'], CF: ['SS'] };
+const xiLine = c => c === 'GK' ? 0 : /^(LB|CB|RB)$/.test(c) ? 1 : /^(LWF|RWF|CF|SS)$/.test(c) ? 3 : 2;
+// cands: { id, c, r, g, pos }; one entry per man (his best game). Returns { f, gk, slots: [[code, cand]...] } or null
+function xiPick(cands){
+  const gk = cands.filter(x => x.pos === 'GK').sort((a, b) => b.r - a.r || b.g - a.g)[0]; if (!gk) return null;
+  const avg = [0, 1, 2, 3].map(k => { const L = cands.filter(x => xiLine(x.pos) === k); return L.length ? L.reduce((t, x) => t + x.r, 0) / L.length : 0; });
+  const val = (x, code) => x.r - avg[xiLine(x.pos)] - (x.pos === code ? 0 : .45);
+  let best = null;
+  for (const [f, rows] of Object.entries(XI_FORMS)){
+    const codes = rows.join(' ').split(' '), used = new Set(), slots = new Array(codes.length); let tot = 0, ok = true;
+    const elig = code => cands.filter(x => !used.has(x.id) && (x.pos === code || (XI_NEAR[code] || []).includes(x.pos)));
+    // the scarcest positions first, so a rare full-back is not taken by nobody while a midfielder had other places
+    const order = codes.map((c, i) => i).sort((i, j) => elig(codes[i]).length - elig(codes[j]).length);
+    for (const i of order){ const L = elig(codes[i]).sort((a, b) => val(b, codes[i]) - val(a, codes[i]) || b.g - a.g); if (!L.length){ ok = false; break; } used.add(L[0].id); slots[i] = [codes[i], L[0]]; tot += val(L[0], codes[i]); }
+    if (ok && (!best || tot > best.tot + 1e-9)) best = { f, tot, slots };
+  }
+  return best ? { f: best.f, gk, slots: best.slots } : null;
+}
+// stored for the news: rows from the back as [id, club, rating, goals, slot code], plus the shape
+const xiStore = pk => { const rows = XI_FORMS[pk.f], out = [[[pk.gk.id, pk.gk.c, pk.gk.r, pk.gk.g || 0, 'GK']]]; let i = 0; for (const row of rows){ out.push(row.split(' ').map(() => { const [code, x] = pk.slots[i++]; return [x.id, x.c, x.r, x.g || 0, code]; })); } return out; };
+// the draft game's coordinates for a shape: wide men on the touchlines, the centre ones sharing the middle
+function xiCoords(f){
+  const rows = XI_FORMS[f], L = rows.length, out = [[50, 90]], XS = { 1: [50], 2: [36, 64], 3: [22, 50, 78], 4: [13, 37, 63, 87], 5: [10, 30, 50, 70, 90] }, CX = { 1: [50], 2: [37, 63], 3: [28, 50, 72], 4: [22, 41, 59, 78], 5: [10, 30, 50, 70, 90] }, YN = { DMF: 4, AMF: -3, LMF: -2, RMF: -2 };
+  rows.forEach((row, i) => { const codes = row.split(' '), wide = c => /^L(B|MF|WF)$/.test(c) ? 'L' : /^R(B|MF|WF)$/.test(c) ? 'R' : '', central = codes.filter(c => !wide(c));
+    const cx = i === 0 && central.length === codes.length ? (codes.length === 3 ? [27, 50, 73] : XS[codes.length]) : CX[central.length] || []; let ci = 0;
+    const y = 75 - i * (59 / Math.max(1, L - 1));
+    codes.forEach(c => out.push([wide(c) === 'L' ? (i === 0 && codes.length === 5 ? 10 : 13) : wide(c) === 'R' ? (i === 0 && codes.length === 5 ? 90 : 87) : cx[ci++], Math.round(y + (YN[c] || 0))])); });
+  return out;
+}
+function xiPitchHTML(xi, f){
+  if (f && XI_FORMS[f] && xi.flat().length === 11){
+    const xy = xiCoords(f), rows = xi.map(L => L.map(([id, c, r, g, pos]) => ({ id, c, r, g, pos, p: P.get(id) })));
+    // two men in the same position side by side by where they play
+    for (const L of rows){ const by = {}; L.forEach((x, j) => (by[x.pos] = by[x.pos] || []).push(j)); for (const js of Object.values(by)) if (js.length > 1){ const xs = js.map(j => L[j]).sort((a, b) => xiSide(a.p) - xiSide(b.p)); js.forEach((j, k) => { L[j] = xs[k]; }); } }
+    const flat = rows.flat();
+    const toks = flat.map((x, i) => { if (!x.p) return ''; const [k1, k2] = kitOf(x.c), [px, py] = xy[i];
+      return `<div class="tok ro" data-lp="${x.id}" style="left:${px}%;top:${py}%;--k1:${k1};--k2:${k2};cursor:pointer" title="${esc(x.p.n)}, ${esc(club(x.c).name)} (${esc(x.pos)})"><span class="dot"><b class="dn">${(+x.r).toFixed(1)}</b></span><span class="nm">${x.g ? '⚽' : ''}${esc(surname(x.p.n))}</span></div>`; }).join('');
+    return `<div class="pitch mini xip"><div class="bx t"></div><div class="bx"></div>${toks}</div>`;
+  }
+  return xiPitchOld(xi);
+}
+function xiPitchOld(xi){
   const all = xi.flat().map(([id, c, r, g, pos]) => { const p = P.get(id); return p ? { id, c, r, g, p, pos: pos || p.prim } : null; }).filter(Boolean);
   const gk = all.filter(x => x.pos === 'GK'), out = all.filter(x => x.pos !== 'GK');
   const is = (x, re) => re.test(x.pos), wideM = x => /^(LMF|RMF)$/.test(x.pos);
@@ -5187,7 +5232,7 @@ function scrNews(){
     onTab: t => { if (['media', 'trans', 'jobs', 'rec'].includes(t)){ go(t === 'media' ? { s: 'manager', tab: 'con' } : t === 'trans' ? { s: 'transfers' } : t === 'jobs' ? { s: 'managers', tab: 'jobs' } : { s: 'records' }); return; } V = { s: 'news', f: t }; view(); },
     tools: `<span style="flex:1"></span><button class="btn sm" id="nextun" ${S.news.some(n => n.n) ? '' : 'disabled'}>Next Unread</button>`,
     body: L.length ? `<div class="nl">${L.map((n, j) => `<div data-i="${j}" class="${j === i ? 'on' : ''} ${n.n ? 'new' : ''}"><span>${WD[new Date(n.d + 'T12:00:00Z').getUTCDay()].slice(0, 3)} ${shortDate(n.d)}</span><span>${n.tm || slot(n)}</span><b>${esc(n.t)}</b></div>`).join('')}</div>
-      <div class="nmsg"><h2>${esc(cur.t)}</h2>${newsAct(cur) ? `<div class="nact"><span>Needs your answer</span><button class="btn sm go" id="nact">${newsAct(cur).btn}</button></div>` : ''}${cur.by ? `<p class="small dim">From ${esc(cur.by)}, for the board</p>` : ''}${cur.go || cur.do ? `<div class="tools" style="margin:6px 0 10px">${(cur.do || []).map((g, k) => `<button class="btn sm y" data-ndo="${k}" ${cur.dn ? 'disabled' : ''}>${esc(g[0])}</button>`).join('')}${(cur.go || []).map((g, k) => `<button class="btn sm" data-ngo="${k}">${esc(g.l)}</button>`).join('')}${cur.dn ? `<span class="small dim">${esc(cur.dn)}</span>` : ''}</div>` : ''}${cur.a && cur.a.xi ? xiPitchHTML(cur.a.xi) : ''}${cur.a ? newsGfx(cur.a) : ''}${/<br>/.test(cur.b) ? `<p>${cur.b}</p>` : ''}${(/<br>/.test(cur.b) ? '' : String(cur.b)).split(/(?<=\.)\s+(?=[A-Z])/).reduce((a, s, k) => { if (k % 2 === 0) a.push(s); else a[a.length - 1] += ' ' + s; return a; }, []).filter(p => p.trim()).map(p => `<p>${p}</p>`).join('')}</div>` : '<p class="empty">No news.</p>',
+      <div class="nmsg"><h2>${esc(cur.t)}</h2>${newsAct(cur) ? `<div class="nact"><span>Needs your answer</span><button class="btn sm go" id="nact">${newsAct(cur).btn}</button></div>` : ''}${cur.by ? `<p class="small dim">From ${esc(cur.by)}, for the board</p>` : ''}${cur.go || cur.do ? `<div class="tools" style="margin:6px 0 10px">${(cur.do || []).map((g, k) => `<button class="btn sm y" data-ndo="${k}" ${cur.dn ? 'disabled' : ''}>${esc(g[0])}</button>`).join('')}${(cur.go || []).map((g, k) => `<button class="btn sm" data-ngo="${k}">${esc(g.l)}</button>`).join('')}${cur.dn ? `<span class="small dim">${esc(cur.dn)}</span>` : ''}</div>` : ''}${cur.a && cur.a.xi ? xiPitchHTML(cur.a.xi, cur.a.f) : ''}${cur.a ? newsGfx(cur.a) : ''}${/<br>/.test(cur.b) ? `<p>${cur.b}</p>` : ''}${(/<br>/.test(cur.b) ? '' : String(cur.b)).split(/(?<=\.)\s+(?=[A-Z])/).reduce((a, s, k) => { if (k % 2 === 0) a.push(s); else a[a.length - 1] += ' ' + s; return a; }, []).filter(p => p.trim()).map(p => `<p>${p}</p>`).join('')}</div>` : '<p class="empty">No news.</p>',
     next: i < L.length - 1 ? () => { V = { ...V, i: i + 1 }; view(); } : null });
   document.querySelectorAll('.nl [data-i]').forEach(d => d.addEventListener('click', () => { V = { ...V, i: +d.dataset.i }; view(); }));
   const na = $('#nact'); if (na) na.addEventListener('click', () => { const a = newsAct(cur); if (a) go(a.v); });
@@ -9855,11 +9900,11 @@ function regionReport(k, sc){
   const R = areaOf(sc.reg); if (!R[2]) return; const r = rng(`scr-${k}-${sc.from}`), q0 = club(me()).q, foc = sc.foc || 'young';
   // only men you could actually bring in: within reach of the budget, and not at a club far above yours (a Barcelona
   // starter does not go to a smaller club, however good he is)
-  const real = p => askingPrice(p) <= Math.max(foc === 'young' ? 3e6 : 2e6, S.fin.budget * 1.3) && (club(p.club).q || 70) <= q0 + 4 && !(squadRank(p) < 5 && (club(p.club).q || 70) > q0);
+  const real = p => { const cq = club(p.club).q || 70; return askingPrice(p) <= Math.max(foc === 'young' ? 3e6 : 2e6, S.fin.budget) && cq <= q0 + 4 && (cq <= q0 - 1 || squadRank(p) >= 14); };   // a bigger (or as big) club only lets its fringe men go
   const L = [...P.values()].filter(p => p && p.club && p.club !== me() && C.has(p.club) && !onLoan(p) && R[2](p) && real(p) && (foc === 'young' ? p.age <= 21 : p.age >= 21 && p.age <= 30 && ovrNow(p) >= q0 - 2));
   const sc0 = p => ovrNow(p) + (foc === 'young' ? (21 - p.age) * 1.6 : -askingPrice(p) / 2e7) + (r() * 2 - 1) * 6;
   const top = L.map(p => [p, sc0(p)]).sort((a, b) => b[1] - a[1]).slice(0, 5).map(x => x[0]);
-  S.kn = S.kn || {}; for (const p of top) S.kn[p.id] = 1;
+  S.kn = S.kn || {}; for (const p of top){ S.kn[p.id] = 1; try { makeReport(p, k); } catch (e) {} }   // a full scout's report on each (grades, strengths, the fee), like a man watched on his own
   (S.scRep = S.scRep || []).unshift({ d: S.date, reg: sc.reg, foc, ids: top.map(p => p.id) }); S.scRep = S.scRep.slice(0, 8);
   news('scout', `Scout report: ${R[1]}`, `${scName(k)} is back from ${R[1]} with ${foc === 'young' ? 'the young talent' : 'the players ready for your first team'} he rates most: ${top.length ? top.map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span> (${cmPos(p.pos, p)}, ${p.age}, ${esc(club(p.club).name)})`).join(', ') : 'nobody worth the trip'}. They are known to you in full now.`, { cards: top.map(p => p.id) });
 }
