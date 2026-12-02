@@ -1026,3 +1026,6 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A player who moves keeps his feeling for the coach he leaves (liked if he was a regular for him, disliked if not); older saves get it back once.
 - Likes and dislikes come out more slowly: what everyone knows of a man is far less (at most 40% of his likes, the famous most); a newcomer shows only his two closest friends at first.
 - What a new signing thinks of you (His view of you, you among his likes) shows only after two months together.
+
+### 2026-12-02 night: on my own
+- Empty sections are swept from every screen after it is drawn: a fact with nothing to say (-, None), a box with nothing under its heading, a heading followed directly by another. Also by hand: the loans page (each part only when it has someone), mentoring pairs, next season's gaps, Wants a word, a player's height, weight, playing style and traits when unknown or none.
