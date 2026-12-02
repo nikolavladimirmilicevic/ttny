@@ -800,8 +800,9 @@ function valCalc(p){
   // his development since the data (the game's training and playing), not the small spread every game starts with: on the first day the value is Transfermarkt's
   const dq = S.pl[p.id], ks = typeof KEYS_OF !== 'undefined' ? KEYS_OF[ROLE[p.prim]] || [] : [], dev = dq && dq.d && ks.length ? ks.reduce((t, x) => t + (dq.d[x] || 0), 0) / ks.length : 0;
   let k = VB[0] * (p.ovr + dev - o0) + g(p.age) - g(a0);
-  const q = S.pl[p.id]; if (q && q.rt && q.rt.length >= 8){ const av = q.rt.reduce((t, x) => t + (+x.r || +x || 0), 0) / q.rt.length; if (av > 3) k += Math.max(-.2, Math.min(.2, (av - 6.8) * .25)); }
-  return +Math.max(.03, v0 * Math.exp(Math.max(-3, Math.min(3, k)))).toFixed(2);
+  const q = S.pl[p.id]; if (q && q.rt && q.rt.length >= 8){ const av = q.rt.reduce((t, x) => t + (+x.r || +x || 0), 0) / q.rt.length; if (av > 3) k += Math.max(-.15, Math.min(.15, (av - 6.8) * .2)); }
+  let v = v0 * Math.exp(Math.max(-3, Math.min(3, k))); if (v > 150 && v > v0) v = Math.max(v0, 150 + (v - 150) * .5);   // the market has a ceiling: past about 150m a rise counts half
+  return +Math.max(.03, v).toFixed(2);
 }
 function valInstall(p){
   if (!p || typeof p !== 'object') return p; const d = Object.getOwnPropertyDescriptor(p, 'val'); if (d && d.get) return p;
@@ -3343,10 +3344,31 @@ function worldAdd(W){
     E.players.push(...L);
   }
 }
+/* a foreign club the data knows only a few men of (Aris Limassol with eight) is made up to eighteen with players of its
+   level, as the Draft-world clubs are: the same in every game, never in the save, so it can field a side in Europe */
+function euFill(E){
+  if (E._fill) return; E._fill = 1;
+  const by = new Map(); for (const p of E.players) by.set(p.club, (by.get(p.club) || 0) + 1);
+  const T = {}; for (const p of D.all || []) if (p.a && p.r && p.prim) (T[p.prim] = T[p.prim] || []).push(p); for (const k in T) T[k].sort((a, b) => a.ovr - b.ovr);
+  const names = {}; for (const p of E.players) if (p.n && p.n.includes(' ') && p.nat) (names[p.nat] = names[p.nat] || []).push(p.n.split(' '));
+  const FILL = ['GK', 'CB', 'CMF', 'CF', 'LB', 'RB', 'CB', 'DMF', 'AMF', 'LWF', 'RWF', 'GK', 'CMF', 'CB', 'LMF', 'RMF', 'CF', 'CMF'];
+  for (const c of E.clubs){ const have = by.get(c.id) || 0; if (have >= 18 || !c.q) continue;
+    const r = rng(`ef-${c.id}`), mine = E.players.filter(p => p.club === c.id), nat = NAT3[c.ctry] || c.ctry || (mine[0] || {}).nat || '', pool = (names[nat] || []).length >= 4 ? names[nat] : (mine.length ? mine.map(p => String(p.n || 'A B').split(' ')) : [['Alex', 'Novak']]);
+    const used = new Set(mine.map(p => p.no)), gks = mine.filter(p => p.prim === 'GK').length;
+    for (let k = 0, n = have, g = gks; n < 18 && k < 40; k++){ const prim = FILL[k % FILL.length]; if (prim === 'GK' && g >= 3) continue;
+      const ovr = Math.round(c.q - 4 - r() * 7), L = T[prim] || T.CMF; if (!L || !L.length) break; let lo = 0, hi = L.length; while (lo < hi){ const m = (lo + hi) >> 1; if (L[m].ovr < ovr) lo = m + 1; else hi = m; }
+      const t = L[clamp(lo + Math.floor((r() - .5) * 10), 0, L.length - 1)], d = t.ovr - ovr, a = {}, rr = {};
+      for (const [x, v] of Object.entries(t.a)) a[x] = clamp(Math.round(v - d + (r() - .5) * 4), 35, 99); for (const [x, v] of Object.entries(t.r)) rr[x] = clamp(Math.round(v - d), 30, 99); rr[prim] = ovr;
+      let no = 2 + k; while (used.has(no)) no++; used.add(no); const age = 19 + Math.floor(r() * 14);
+      E.players.push({ id: -(2e7 + c.id * 40 + k), n: `${pool[Math.floor(r() * pool.length)][0]} ${pool[Math.floor(r() * pool.length)].slice(-1)[0]}`, nat, age, no, club: c.id, prim, pos: [prim], ht: t.ht, wt: t.wt, a, r: rr, ovr, val: +Math.max(.2, 2 ** ((ovr - 70) / 4) * (age <= 23 ? 1.4 : age >= 31 ? .6 : 1)).toFixed(1), style: t.style, inj: 1 + Math.floor(r() * 3), eu: 1, wx: 1 });
+      n++; if (prim === 'GK') g++; }
+  }
+}
 function euLoad(){
   const E = D.europe; D.eu = null; EU = new Set(); EUP = new Set();
   if (!E || !Array.isArray(E.comps) || !E.comps.length || !Array.isArray(E.clubs)) return;
   if (D.cwc && !E._cw){ E._cw = 1; E.clubs.push(...(D.cwc.clubs || [])); E.players.push(...(D.cwc.players || [])); }   // the Club World Cup's clubs from outside Europe live with the foreign clubs
+  try { euFill(E); } catch (e) { console.warn('euFill', e); }
   D.eu = E; D.euAll = E.players.slice();
   for (const c of E.clubs){ C.set(c.id, c); EU.add(c.id); c._q = c.q; }
   natFill(E.players);
