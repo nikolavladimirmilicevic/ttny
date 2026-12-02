@@ -789,6 +789,27 @@ span.flag{display:inline-flex;align-items:center;vertical-align:middle;line-heig
    data: cm.json from the pipeline (pipeline/cm_model.py): the league's clubs, players with 25 attributes, fixtures
    ===================================================================================================================== */
 let D = null; const P = new Map(), C = new Map();
+/* market values move with the man: the data's value (Transfermarkt's) is his value at the age and level he had then;
+   from there it follows how he develops (each point of ability about +21%), his age (a model fitted on the data's
+   values: young men are worth more at the same level, and from the mid-twenties a year costs more each year) and, once
+   he has played enough this season, his form. Every player in the game gets it as he enters P */
+const VB = [.1947, .1583, -.005558];
+function valCalc(p){
+  const v0 = p._v0; if (!(v0 > 0) || typeof S === 'undefined' || !S || !S.pl) return v0 || 0;
+  const a0 = p._va ?? (p._a0 != null ? p._a0 + (p.yth ? p.yth - D.season : 0) : p.age), o0 = p._vo ?? p.ovr, g = x => VB[1] * x + VB[2] * x * x;
+  // his development since the data (the game's training and playing), not the small spread every game starts with: on the first day the value is Transfermarkt's
+  const dq = S.pl[p.id], ks = typeof KEYS_OF !== 'undefined' ? KEYS_OF[ROLE[p.prim]] || [] : [], dev = dq && dq.d && ks.length ? ks.reduce((t, x) => t + (dq.d[x] || 0), 0) / ks.length : 0;
+  let k = VB[0] * (p.ovr + dev - o0) + g(p.age) - g(a0);
+  const q = S.pl[p.id]; if (q && q.rt && q.rt.length >= 8){ const av = q.rt.reduce((t, x) => t + (+x.r || +x || 0), 0) / q.rt.length; if (av > 3) k += Math.max(-.2, Math.min(.2, (av - 6.8) * .25)); }
+  return +Math.max(.03, v0 * Math.exp(Math.max(-3, Math.min(3, k)))).toFixed(2);
+}
+function valInstall(p){
+  if (!p || typeof p !== 'object') return p; const d = Object.getOwnPropertyDescriptor(p, 'val'); if (d && d.get) return p;
+  if (p._v0 == null) p._v0 = p.val; delete p.val;
+  Object.defineProperty(p, 'val', { get(){ return valCalc(p); }, set(x){ p._v0 = x; p._va = p.age; p._vo = p.ovr; }, enumerable: true, configurable: true });
+  return p;
+}
+P.set = function(k, v){ valInstall(v); return Map.prototype.set.call(this, k, v); };
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const STORE = 'ttny.manager.v2';
@@ -1766,6 +1787,7 @@ function ntAfter(f){
 // before he has managed half a season
 const ntBar = () => (S.rep === 'Unproven' || !S.rep ? -8 : 0) + club(S.club).q + 2 + 2 * (REP_SCORE[S.rep] ?? 1) + Math.min(6, (S.ntJob && S.ntJob.hon || 0) * 2) + Math.min(4, (typeof cgPts === 'function' && S.cg ? cgPts() : 0) / 15);   // a career's goals count with the federations
 const ntFits = n => ntQ(n) <= ntBar();
+const ntWorth = n => ntQ(n) >= ntBar() - 20;   // the manager of a top club is not offered San Marino: federations far below his level do not ask
 // who coaches a national team: you, today's man (cm.json nt_coaches) while he is still there, or nobody named
 const ntCoachOf = n => { if (n === ntMine()) return 'you'; const c = Object.entries(D.nt_coaches || {}).find(([k]) => ntName(k) === n)?.[1], gone = (S.ntGone || {})[n];
   if (S.ntVac && S.ntVac[n]) return c && c.care && c.n && !gone ? `${c.n} (caretaker)` : 'vacant';
@@ -1795,7 +1817,7 @@ function ntJobsTick(){
   if (S.ntOffer && daysBetween(S.ntOffer.d, S.date) > 10){ news('board', `${S.ntOffer.n} look elsewhere`, `You did not answer, and the ${esc(S.ntOffer.n)} federation have gone for someone else.`); delete S.ntVac[S.ntOffer.n]; S.ntOffer = null; }
   const careerD = (S.past || []).length * 38 + (S.round || 0);   // league games managed in this game
   if (!S.ntOffer && careerD >= 19 && r() < (S.ntJob ? .002 : .012)){
-    const L = Object.keys(S.ntVac).filter(n => ntFits(n) && (!S.ntJob || ntQ(n) > ntQ(S.ntJob.n) + 2)).sort((a, b) => ntQ(b) - ntQ(a));
+    const L = Object.keys(S.ntVac).filter(n => ntFits(n) && ntWorth(n) && (!S.ntJob || ntQ(n) > ntQ(S.ntJob.n) + 2)).sort((a, b) => ntQ(b) - ntQ(a));
     if (L.length){ const n = L[0]; S.ntOffer = { n, d: S.date }; news('board', `${n} want you as their coach`, `The ${esc(n)} federation would like you to take charge of the national team, alongside your work at ${esc(club(S.club).name)}. ${S.ntJob ? `You would leave ${esc(S.ntJob.n)}.` : ''}`, { id: 'nto' }); }
   }
   const J = S.ntJob; if (!J) return;
@@ -3349,6 +3371,7 @@ function euApply(){
       for (const k in p.a) p.a[k] = clamp(p._b.a[k] + dd, 40, 99); for (const k in p.r) p.r[k] = clamp(p._b.r[k] + dd, 30, 99); p.val = +Math.max(.3, 2 ** ((p.ovr - 70) / 4) * (p.age <= 23 ? 1.4 : p.age >= 31 ? .6 : 1)).toFixed(1); act.push(p); }
     const q14 = keep.map(p => p.ovr).sort((a, b) => b - a).slice(0, 14); c.q = +(q14.reduce((t, v) => t + v, 0) / Math.max(1, q14.length)).toFixed(1); }
   D.eu.players = act; EUP = new Set(act.map(p => p.id));
+  const keepS = new Set(act); for (const p of D.euAll) if (!keepS.has(p) && P.get(p.id) === p) P.delete(p.id);   // retired from the foreign list: gone from the game at once, not left behind in a squad until the next load
   for (const p of act) P.set(p.id, p);
   euCon();
 }
