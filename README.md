@@ -1046,3 +1046,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Another club's player: his morale and condition are not shown (you would not know them).
 - Checked overnight: a whole season played to the second one (August 2027) without an error.
 - The end of the season: the other leagues' champions, cups and relegations in one message (Around the leagues); clubs looking for a manager, men leaving on a free and suspensions on the same day in one message each; a loan return told once.
+- The empty-section sweep also treats a placeholder line as empty (None yet, No games yet, Nobody yet...): the section goes, and a grid cell left with nothing goes too. Whole-screen messages stay.
+- Nation overview: no empty Recent results or Unavailable, no 0-goal in-form man; Jobs: one line when no club is looking and nobody is under pressure, otherwise only the part with something in it.
