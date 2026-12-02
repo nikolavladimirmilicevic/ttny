@@ -2137,9 +2137,14 @@ function newsMore(cat, title, body, a){
   if (cat === 'board' && S.conf != null && !/confidence/i.test(plain)) out.push(`The board's confidence in you: ${S.conf >= 75 ? 'high' : S.conf >= 55 ? 'steady' : S.conf >= 35 ? 'wavering' : 'low'}.`);
   return out.length ? ' ' + out.join(' ') : '';
 }
+// each piece of news gets its time of day: the morning's from 8:00, injuries after training from 13:00, match and
+// discipline news from the evening; always later than the one before it that day, so the list reads in order
+function newsTime(cat){ const base = cat === 'match' || cat === 'discipline' ? 19 * 60 : cat === 'injury' ? 13 * 60 : 8 * 60, k = S.nclk && S.nclk.d === S.date ? S.nclk.m : 0;
+  const m = Math.min(23 * 60 + 55, Math.max(base + Math.floor(Math.random() * 40), k + 3 + Math.floor(Math.random() * 18))); S.nclk = { d: S.date, m };
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
 function news(cat, title, body, a){ try { body = body + newsMore(cat, title, body, a); } catch (e) {}
-  if (a && (a.go || a.do)){ const { go: g0, do: d0, ...rest } = a; a = Object.keys(rest).length ? rest : null; S.news.unshift({ c: cat, t: title, b: body, d: S.date, n: 1, ...(a ? { a } : {}), ...(g0 ? { go: g0 } : {}), ...(d0 ? { do: d0 } : {}) }); S.news = S.news.slice(0, 120); return; }
-  const by = cat === 'board' && S.club && !/^Back from holiday/.test(title) && (mgOf(S.club, 'pres') || mgOf(S.club, 'ceo')); S.news.unshift({ c: cat, t: title, b: body, d: S.date, n: 1, ...(a ? { a } : {}), ...(by ? { by: `${by.n}, ${MG_ROLES[by.r].toLowerCase()}` } : {}) }); S.news = S.news.slice(0, 120); }
+  if (a && (a.go || a.do)){ const { go: g0, do: d0, ...rest } = a; a = Object.keys(rest).length ? rest : null; S.news.unshift({ c: cat, t: title, b: body, d: S.date, tm: newsTime(cat), n: 1, ...(a ? { a } : {}), ...(g0 ? { go: g0 } : {}), ...(d0 ? { do: d0 } : {}) }); S.news = S.news.slice(0, 120); return; }
+  const by = cat === 'board' && S.club && !/^Back from holiday/.test(title) && (mgOf(S.club, 'pres') || mgOf(S.club, 'ceo')); S.news.unshift({ c: cat, t: title, b: body, d: S.date, tm: newsTime(cat), n: 1, ...(a ? { a } : {}), ...(by ? { by: `${by.n}, ${MG_ROLES[by.r].toLowerCase()}` } : {}) }); S.news = S.news.slice(0, 120); }
 
 /* =====================================================================================================================
    tactics: a formation, the eleven in its slots, nine substitutes, team instructions, player instructions, set pieces
@@ -5032,7 +5037,7 @@ function scrNews(){
   frame({ title: `${esc(S.manager)} News`, top: [['all', 'All'], ['staff', 'Staff Reports'], ['club', 'Club & Board'], ['comp', 'Competitions'], ['inj', 'Injuries & Bans'], ['social', 'Social']], topOn: F,
     onTab: t => { if (['media', 'trans', 'jobs', 'rec'].includes(t)){ go(t === 'media' ? { s: 'manager', tab: 'con' } : t === 'trans' ? { s: 'transfers' } : t === 'jobs' ? { s: 'managers', tab: 'jobs' } : { s: 'records' }); return; } V = { s: 'news', f: t }; view(); },
     tools: `<span style="flex:1"></span><button class="btn sm" id="nextun" ${S.news.some(n => n.n) ? '' : 'disabled'}>Next Unread</button>`,
-    body: L.length ? `<div class="nl">${L.map((n, j) => `<div data-i="${j}" class="${j === i ? 'on' : ''} ${n.n ? 'new' : ''}"><span>${WD[new Date(n.d + 'T12:00:00Z').getUTCDay()].slice(0, 3)} ${shortDate(n.d)}</span><span>${slot(n)}</span><b>${esc(n.t)}</b></div>`).join('')}</div>
+    body: L.length ? `<div class="nl">${L.map((n, j) => `<div data-i="${j}" class="${j === i ? 'on' : ''} ${n.n ? 'new' : ''}"><span>${WD[new Date(n.d + 'T12:00:00Z').getUTCDay()].slice(0, 3)} ${shortDate(n.d)}</span><span>${n.tm || slot(n)}</span><b>${esc(n.t)}</b></div>`).join('')}</div>
       <div class="nmsg"><h2>${esc(cur.t)}</h2>${newsAct(cur) ? `<div class="nact"><span>Needs your answer</span><button class="btn sm go" id="nact">${newsAct(cur).btn}</button></div>` : ''}${cur.by ? `<p class="small dim">From ${esc(cur.by)}, for the board</p>` : ''}${cur.go || cur.do ? `<div class="tools" style="margin:6px 0 10px">${(cur.do || []).map((g, k) => `<button class="btn sm y" data-ndo="${k}" ${cur.dn ? 'disabled' : ''}>${esc(g[0])}</button>`).join('')}${(cur.go || []).map((g, k) => `<button class="btn sm" data-ngo="${k}">${esc(g.l)}</button>`).join('')}${cur.dn ? `<span class="small dim">${esc(cur.dn)}</span>` : ''}</div>` : ''}${cur.a && cur.a.xi ? xiPitchHTML(cur.a.xi) : ''}${cur.a ? newsGfx(cur.a) : ''}${/<br>/.test(cur.b) ? `<p>${cur.b}</p>` : ''}${(/<br>/.test(cur.b) ? '' : String(cur.b)).split(/(?<=\.)\s+(?=[A-Z])/).reduce((a, s, k) => { if (k % 2 === 0) a.push(s); else a[a.length - 1] += ' ' + s; return a; }, []).filter(p => p.trim()).map(p => `<p>${p}</p>`).join('')}</div>` : '<p class="empty">No news.</p>',
     next: i < L.length - 1 ? () => { V = { ...V, i: i + 1 }; view(); } : null });
   document.querySelectorAll('.nl [data-i]').forEach(d => d.addEventListener('click', () => { V = { ...V, i: +d.dataset.i }; view(); }));
@@ -7395,7 +7400,7 @@ function staffBy(role){ const L = (S.staff || []).filter(x => x.role === role); 
 // a report: who sends it, the points, and where to go
 function staffRep(role, title, lines, go, from){ if (!lines.length || S.noTips) return; const x = role === 'scout' ? null : staffBy(role), a = assOf();
   const who = role === 'scout' ? `${esc(scStaff()[0].n)}, your chief scout` : role === 'club' ? (mgOf(me(), 'sec') ? `${esc(mgOf(me(), 'sec').n)}, the club secretary` : 'The club secretary') : x ? `${esc(x.n)}, your ${x.head ? 'head of medical' : STAFF_ROLES[role][0].toLowerCase()}` : a ? `${esc(a.n)}, your assistant manager` : 'Your coaches';
-  S.news.unshift({ c: 'staff', t: title, b: `${from || who}:<br>${lines.map(l => `• ${l}`).join('<br>')}`, d: S.date, n: 1, ...(go && go.length ? { go } : {}) }); S.news = S.news.slice(0, 120); }
+  S.news.unshift({ c: 'staff', t: title, b: `${from || who}:<br>${lines.map(l => `• ${l}`).join('<br>')}`, d: S.date, tm: newsTime('staff'), n: 1, ...(go && go.length ? { go } : {}) }); S.news = S.news.slice(0, 120); }
 const pl = p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`;
 const goTac = (tab, l) => ({ l, v: { s: 'club', cid: me(), tab: 'tactics' }, tb: tab });
 // a standing reminder is repeated only every few months, not every time, so it does not become noise
@@ -8329,9 +8334,10 @@ function cnDone(p, ctx, b, o){
   if (b.aog) (S.addons = S.addons || []).push({ id: p.id, to: from, amt: roundFee(b.fee * b.aog), n: 15, got: 0, g: 1 });
   if (b.so) (S.sellOut = S.sellOut || []).push({ id: p.id, to: from, pct: b.so, fee: b.fee + (b.ao ? roundFee(b.fee * b.ao) : 0) });
   const sw = b.swap && P.get(b.swap); if (sw && sw.club === me() && !b.fa){ S.con[sw.id] = { y: S.season + 3, w: wageDemand(sw) }; moveP(sw, from, 0, 'Exchange'); }
-  (S.role = S.role || {})[p.id] = o.role; if (n) n.end = 1; opAdd(p.id, 2); if (wg !== 'aff') friendHere(p);
+  (S.role = S.role || {})[p.id] = o.role; if (n) n.end = 1; opAdd(p.id, 2); const frLater = wg !== 'aff';
   if (wg === 'aff'){ (S.loans = S.loans || {})[p.id] = { from: me(), to: S.aff }; moveP(p, S.aff, 0, 'Loan'); news('club', `${p.n} goes to ${club(S.aff).name}`, `<b>${esc(p.n)}</b> has been refused a work permit, so he joins your affiliate ${esc(club(S.aff).name)} on loan for the season.`, { id: p.id }); }
   news('club', `${p.n} signs`, `<b>${esc(p.n)}</b> joins ${esc(club(me()).name)} ${b.fa ? 'on a free transfer' : `for ${cash(b.fee)}${dealCl(b)}`} on ${wage(o.w)}, as a ${roleName(o.role).toLowerCase()}${af ? ` (his agent, ${esc(agentOf(p).n)}, takes ${cash(af)})` : ''}, until 30.6.${String(S.season + o.y).slice(2)}.${signMore(p, from)}`, { id: p.id, mv: { id: p.id, from, to: me(), fee: b.fa ? 'Free transfer' : cash(b.fee) } });
+  if (frLater) friendHere(p);   // after the signing itself: the friends come second
   return true; }
 // before the talks: a man who thinks your club beneath him may not sit down at all
 function willJoin(p, b){

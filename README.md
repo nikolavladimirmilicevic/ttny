@@ -1016,3 +1016,6 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - No second striker (SS) anywhere, as in the draft game: an SS is a centre-forward (merged into CF when the game loads; the pipeline maps Transfermarkt's Second Striker to CF).
 
 - Match ratings are coloured the same everywhere: green from 7.0, yellow from 6.3, red below (pitch, substitutes, live match, squad form, profile).
+
+- News carry a time of day (09:03 rather than AM): the morning's from 8:00, injuries from 13:00, match and discipline news from 19:00, each later than the one before it that day. Older news keep AM / PM / EVE.
+- A signing comes before the news that he already has friends in the squad.
