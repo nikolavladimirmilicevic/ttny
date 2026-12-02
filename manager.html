@@ -7309,7 +7309,7 @@ function dealTick(){
       else { b.st = 'off'; dealEnd(p, `The deal for <b>${esc(p.n)}</b> fell through at the last: the money (fee, agent and signing-on) is not in the budget.`); } } }
 }
 // who would improve the side: a man the staff know, better than the starters of his line, within the budget
-function dealTargets(n, known0, seen){
+function dealTargets(n, known0, seen, anyRep){
   const ov = seen || ovrNow;
   const sq = squadOf(me()).filter(p => !onLoan(p)), budget = S.fin.budget;
   const lv = g => { const L = sq.filter(p => (g === 'GK' ? p.prim === 'GK' : GROUP[p.prim] === g)).map(ovrNow).sort((a, b) => b - a), k = g === 'GK' ? 1 : g === 'DEF' ? 4 : g === 'MID' ? 4 : 2; return L.length ? L.slice(0, k).reduce((t, v) => t + v, 0) / Math.min(k, L.length) : 40; };
@@ -7318,7 +7318,7 @@ function dealTargets(n, known0, seen){
   // level, not one who has said no or whose club would not deal this season, not more than two thirds of the budget
   const q0 = club(me()).q, no = S.dealNo || {};
   // nobody at the club puts a man forward unless the scouts have watched him (a report on file)
-  return [...P.values()].filter(p => p && p.club && p.club !== me() && C.has(p.club) && (S.rpt || {})[p.id] && !onLoan(p) && !FAP.has(p.id) && (!known0 || known(p)) && p.age <= 31 && !dealOf(p.id) && askingPrice(p) <= budget * .67 && !(S.bidBan || {})[p.id]
+  return [...P.values()].filter(p => p && p.club && p.club !== me() && C.has(p.club) && (anyRep || (S.rpt || {})[p.id]) && !onLoan(p) && !FAP.has(p.id) && (!known0 || known(p)) && p.age <= 31 && !dealOf(p.id) && askingPrice(p) <= budget * .67 && !(S.bidBan || {})[p.id]
       && no[p.id] !== S.season && (club(p.club).q || 60) <= q0 + 4 && ovrNow(p) <= q0 + 9)
     .map(p => { const g = p.prim === 'GK' ? 'GK' : GROUP[p.prim]; return [p, ov(p) - LV[g] - askingPrice(p) / 4e7 - Math.max(0, p.age - 28) * .4]; })
     .filter(x => x[1] >= 1.5).sort((a, b) => b[1] - a[1]).filter(x => !willJoin(x[0], {})).slice(0, n).map(x => x[0]);   // and one who would come
@@ -7340,7 +7340,9 @@ function buyWeek(x){
   // a thin squad first: he keeps it at about 25 seniors (3 keepers, 8 defenders, 8 midfielders, 5 forwards), with men
   // good enough for the bench at a fair price, before he looks for those who would walk into the side
   const dp = depthTarget(seen); if (dp){ dealStart(dp, staff.id, Math.min(S.fin.budget, roundFee(askingPrice(dp) * 1.1)), 'auto'); return; }
-  const T = dealTargets(60, false, seen), p = T[0]; if (!p) return;
+  const T = dealTargets(60, false, seen), p = T[0];
+  // nobody on file who would improve the side: he has the scouts watch the three likeliest, to be bought once reported on
+  if (!p){ const W = dealTargets(12, false, seen, true).filter(x => !(S.rpt || {})[x.id] && !(S.scQ || []).some(y => y.id === x.id)).slice(0, 3); for (const x of W) try { scoutPlayer(x); } catch (e) {} return; }
   dealStart(p, staff.id, Math.min(S.fin.budget, roundFee(askingPrice(p) * 1.15)), 'auto');
 }
 const DEPTH = { GK: 3, DEF: 8, MID: 8, FWD: 5 };
