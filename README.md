@@ -1134,3 +1134,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Pre-match press conferences: before more than half of the ordinary games (was 30%), always before derbies and big games; an unanswered post-match conference no longer blocks the next pre-match one (the assistant covers it on the eve).
 
 - The empty commentary box before kick-off has its line centred.
+
+- Team of the Week / Season pitch: laid out as the draft game lays out a side (rows from the back, holding and attacking midfielders on their own rows, each row left to right by position, same positions side by side by where they play, wide men on the touchlines); the position each man played that week is stored with the side. Bigger pitch, full names.
