@@ -1004,3 +1004,6 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Substitutions: five in a competitive game and a sixth in extra time; in a club friendly up to eleven, with everyone fit who is not in the eleven on the bench (up to 12), and the other managers change more and earlier; in an international friendly six.
 
 - The armband on the day follows the side: your captain if he is in the eleven, else the vice-captain, else the man you picked in Set Pieces, else the senior man. Checked whenever the squad or tactics are drawn and at kick-off.
+
+- European qualifying news covers only your own league's clubs (and you).
+- New game: besides name and date of birth, a favourite club and a favourite player (search only). All of it, and the nationality, is remembered on this device for every new game (later: from the player's account on the site). The favourites show under Manager > Relationships (Your favourites) and on the player's relationships; your favourite player is keener to join you; taking charge of your favourite club is news, and the board is a little warmer.

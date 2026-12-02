@@ -767,6 +767,7 @@ span.flag{display:inline-flex;align-items:center;vertical-align:middle;line-heig
 .stn .stfl{display:flex;flex:0 0 17px;width:17px;overflow:hidden}.stn .flagi{height:12px;width:17px;object-fit:cover;box-shadow:0 0 0 1px rgba(255,255,255,.5)}.stn .stcr{width:16px;height:16px;flex:0 0 16px;background:#fff;border-radius:50%;padding:1px}
 .pill.rw{background:#ECE8E0;color:var(--text);border:1px solid #CFC9BE;font-weight:600;padding:2px 8px}.pill.rw.bad{background:#F6D9D6;border-color:#E3A9A2;color:#8E2A1F}.pill.rw.good{background:#E1F0DC;border-color:#B5D6AA;color:#2F6B26}.pill.rw.top{background:#2F8F4E;border-color:#2F8F4E;color:#fff}
 .minit{position:fixed;top:0;left:0;right:0;z-index:60;background:var(--night);border-bottom:2px solid var(--text);transform:translateY(-110%);transition:transform .18s ease;box-shadow:0 2px 8px #0000000f}.minit.show{transform:none}.minin{max-width:1180px;margin:0 auto;padding:6px 16px;display:flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap;overflow:hidden;border-left:4px solid var(--k1);box-sizing:border-box}.minin .mcr{width:18px;height:18px}.minin b{font-weight:800;text-transform:uppercase;letter-spacing:.02em;overflow:hidden;text-overflow:ellipsis}.mpath{display:flex;align-items:center;gap:5px;color:var(--muted);flex-shrink:1;min-width:0;overflow:hidden}.mpath button{background:none;border:0;padding:0;color:var(--muted);cursor:pointer;font:inherit}.mpath button:hover{color:var(--text);text-decoration:underline}.mpath i{font-style:normal;opacity:.6}.mtab{color:var(--muted)}.minin .mnav,.minin .mup{background:none;border:1px solid #15151530;border-radius:6px;cursor:pointer;font:inherit;line-height:1;padding:3px 7px;color:var(--text)}.minin .mup{margin-left:auto}@media(max-width:600px){.mpath{display:none}}
+.favw{position:relative;display:inline-block;flex:1}.favw input{width:100%;box-sizing:border-box}.favl{position:absolute;left:0;right:0;top:100%;z-index:20;display:flex;flex-direction:column;background:var(--panel,#fff);box-shadow:0 4px 14px #0002;border-radius:6px;overflow:hidden}.favl button{text-align:left;background:none;border:0;padding:6px 10px;cursor:pointer;font:inherit}.favl button:hover{background:#15151510}
 </style>
 </head><body>
 <div id="app"><p class="loading">Loading…</p></div>
@@ -2095,6 +2096,7 @@ function newGame(cid, manager){
   const a = AIMS[aim];
   (S.hist = S.hist || []).push({ d: S.date, c: cid, t: `Took charge of ${club(cid).name}` });
   news('board', `Welcome to ${club(cid).name}`, `The chairman has appointed ${esc(S.manager)} as manager. The board's expectation for the season: <b>${a.name}</b>. ${a.text}`);
+  if (S.fav && S.fav.c === cid && S.favStart !== 2){ S.favStart = 2; news('club', `${S.manager} at ${club(cid).name}`, `The club you have supported all your life: the supporters already know, and love it.`); }
   news('club', 'Your first match', `The league starts on ${fmtDate(rounds[0].date, true)} with ${matchLine(rounds[0].m.find(m => m.h === cid || m.a === cid))}. The ${esc(CUP)} starts with the ${cupName(0).toLowerCase()} on ${fmtDate(cupDates[0])}.`);
   const lc = club(cid), ch = D.last_season && club(D.last_season.champion);
   if (ch) news('club', 'Last season', `${esc(ch.name)} are the champions of ${D.season - 1}/${String(D.season % 100).padStart(2, '0')}${ch.last && ch.last.pts ? ` with ${ch.last.pts} points` : ''}. ${lc === ch ? `You take over the champions${lc.last && lc.last.w != null ? ` (${lc.last.w} won, ${lc.last.d} drawn, ${lc.last.l} lost)` : ''}, and the board expect them to defend the title.` : lc.last === 'promoted' ? `${esc(lc.name)} are newly promoted, and staying up is the first job.` : lc.last && lc.last.pos ? `${esc(lc.name)} finished ${ordinal(lc.last.pos)}${lc.last.pts != null ? ` with ${lc.last.pts} points (${lc.last.w} won, ${lc.last.d} drawn, ${lc.last.l} lost)` : ''}.` : ''}`);
@@ -6377,15 +6379,31 @@ const REGION = (() => { const R = {}, put = (r, L) => L.split('|').forEach(n => 
   put('OCE', 'New Zealand|Fiji|Papua New Guinea|Samoa|Tonga|Solomon Islands|Cook Islands|New Caledonia|Tahiti|Vanuatu');
   put('ASI', 'Afghanistan|Bangladesh|Kyrgyzstan|Tajikistan|North Korea|Singapore'); put('EUR', 'Kazakhstan'); put('AFR', 'Malawi|Namibia');
   put('NAM', 'Belize|Cuba|Dominican Republic|French Guiana|Nicaragua|Puerto Rico|Saint Kitts and Nevis|Saint Lucia'); return R; })();
+// the manager's own details (name, birth date, nationality, favourite club and player) are kept on this device for every
+// new game; tomorrow they come from the player's account on the site
+function favStored(){ try { return JSON.parse(localStorage.getItem('ttny.manager.fav') || '{}') || {}; } catch (e) { return {}; } }
+function favSave(){ const F = favStored(), o = { c: NEWG.favC !== undefined ? NEWG.favC : F.c, p: NEWG.favP !== undefined ? NEWG.favP : F.p }; NEWG.favC = o.c; NEWG.favP = o.p; try { localStorage.setItem('ttny.manager.fav', JSON.stringify(o)); } catch (e) {} }
+function favWire(){
+  const fo = x => fold(String(x || '')).toLowerCase();
+  const hook = (inp, box, find, pick) => { const el = $(inp), L = $(box); if (!el || !L) return;
+    el.addEventListener('input', () => { const q = fo(el.value).trim(); if (!q){ pick(null); L.innerHTML = ''; return; } if (q.length < 2){ L.innerHTML = ''; return; }
+      const R = find(q).slice(0, 8); L.innerHTML = R.map(r => `<button type="button" data-fv="${r.id}">${r.h}</button>`).join('') || '<span class="dim small">Nobody by that name</span>';
+      L.querySelectorAll('[data-fv]').forEach(b => b.addEventListener('mousedown', e => { e.preventDefault(); const r = R.find(x => String(x.id) === b.dataset.fv); el.value = r.n; pick(r.id); L.innerHTML = ''; })); });
+    el.addEventListener('blur', () => setTimeout(() => { L.innerHTML = ''; }, 150)); };
+  hook('#favc', '#favcL', q => everyClub().filter(c => fo(c.name).includes(q)).sort((a, b) => (fo(a.name).startsWith(q) ? 0 : 1) - (fo(b.name).startsWith(q) ? 0 : 1) || (b.q || 0) - (a.q || 0)).map(c => ({ id: c.id, n: c.name, h: `${esc(c.name)} <span class="dim small">${esc(ctryName(c) || '')}</span>` })), id => { NEWG.favC = id; });
+  hook('#favp', '#favpL', q => [...P.values()].filter(p => p && p.n && fo(p.n).includes(q)).sort((a, b) => (b.val || 0) - (a.val || 0)).map(p => ({ id: p.id, n: p.n, h: `${flag(p.nat)}${esc(p.n)} <span class="dim small">${esc(p.club ? club(p.club).name : 'Free agent')}</span>` })), id => { NEWG.favP = id; });
+}
 function setupFlow(state, files){
   const c = NEWG.club ? club(NEWG.club) : null;
   if (state === 'league') return { title: `Manager ${D.season}/${String((D.season + 1) % 100).padStart(2, '0')}`, sub: 'Select League(s)', next: () => to('name'), back: 'menu',
     body: `<div class="tools" style="margin-bottom:10px"><span class="dim small">Attribute Masking:</span><span class="opts" id="mask"><button data-v="1" class="${NEWG.mask ? 'on' : ''}">Yes</button><button data-v="0" class="${NEWG.mask ? '' : 'on'}">No</button></span></div>
       <div class="lg">${lgKs().map(k => D.lgs[k]).map(L => `<div class="on" style="grid-template-columns:1fr 1fr"><b>${esc(L.country)}</b><span class="dim small">${esc(L.league)}</span></div>`).join('')}</div><p class="small dim">Every league is played in full; you can take a job in any of them.</p>
       <p class="small dim">Attribute masking: only some attributes of players at other clubs are known (the rest show as ?) until you know them (you have played against their club, or they have been on your short list for a week).</p>` };
-  if (state === 'name') return { title: `Manager ${D.season}/${String((D.season + 1) % 100).padStart(2, '0')}`, sub: 'Enter Name', back: 'menu', next: () => { NEWG.first = ($('#fn').value || '').trim(); NEWG.last = ($('#ln').value || '').trim(); NEWG.dob = ($('#dob').value || '').trim(); if (!NEWG.first){ toast('Enter your first name.'); return; } { const a = NEWG.dob ? ageOn(NEWG.dob, `${D.season}-07-01`) : null; if (a == null || a < 25 || a > 80){ toast('Enter your date of birth (a manager is 25 to 80).'); return; } } try { localStorage.setItem('ttny.manager.dob', NEWG.dob); } catch (e) {} try { localStorage.setItem('ttny.manager.name', `${NEWG.first} ${NEWG.last}`.trim()); } catch (e) {} to('nat'); },
-    body: `<div class="files" style="margin-top:20px"><label class="frow fin"><span style="width:140px">First Name :</span><input type="text" id="fn" maxlength="20" value="${esc(NEWG.first || (localStorage.getItem('ttny.manager.name') || '').split(' ')[0] || '')}"></label><label class="frow fin"><span style="width:140px">Second Name :</span><input type="text" id="ln" maxlength="24" value="${esc(NEWG.last || (localStorage.getItem('ttny.manager.name') || '').split(' ').slice(1).join(' '))}"></label><label class="frow fin"><span style="width:140px">Date of Birth :</span><input type="date" id="dob" min="1940-01-01" max="${D.season - 25}-12-31" value="${esc(NEWG.dob || localStorage.getItem('ttny.manager.dob') || '')}"></label></div>` };
-  if (state === 'nat'){ const flt = NEWG.region || 'all', all = new Set();
+  if (state === 'name') return { title: `Manager ${D.season}/${String((D.season + 1) % 100).padStart(2, '0')}`, sub: 'Enter Name', back: 'menu', next: () => { NEWG.first = ($('#fn').value || '').trim(); NEWG.last = ($('#ln').value || '').trim(); NEWG.dob = ($('#dob').value || '').trim(); if (!NEWG.first){ toast('Enter your first name.'); return; } { const a = NEWG.dob ? ageOn(NEWG.dob, `${D.season}-07-01`) : null; if (a == null || a < 25 || a > 80){ toast('Enter your date of birth (a manager is 25 to 80).'); return; } } try { localStorage.setItem('ttny.manager.dob', NEWG.dob); } catch (e) {} favSave(); try { localStorage.setItem('ttny.manager.name', `${NEWG.first} ${NEWG.last}`.trim()); } catch (e) {} to('nat'); },
+    body: `<div class="files" style="margin-top:20px"><label class="frow fin"><span style="width:140px">First Name :</span><input type="text" id="fn" maxlength="20" value="${esc(NEWG.first || (localStorage.getItem('ttny.manager.name') || '').split(' ')[0] || '')}"></label><label class="frow fin"><span style="width:140px">Second Name :</span><input type="text" id="ln" maxlength="24" value="${esc(NEWG.last || (localStorage.getItem('ttny.manager.name') || '').split(' ').slice(1).join(' '))}"></label><label class="frow fin"><span style="width:140px">Date of Birth :</span><input type="date" id="dob" min="1940-01-01" max="${D.season - 25}-12-31" value="${esc(NEWG.dob || localStorage.getItem('ttny.manager.dob') || '')}"></label>
+      ${(() => { const F = favStored(), fc = NEWG.favC !== undefined ? NEWG.favC : F.c, fp = NEWG.favP !== undefined ? NEWG.favP : F.p; return `<label class="frow fin"><span style="width:140px">Favourite Club :</span><span class="favw"><input type="text" id="favc" placeholder="Search a club" autocomplete="off" value="${fc != null && club(fc) ? esc(club(fc).name) : ''}"><span class="favl" id="favcL"></span></span></label>
+      <label class="frow fin"><span style="width:140px">Favourite Player :</span><span class="favw"><input type="text" id="favp" placeholder="Search a player" autocomplete="off" value="${fp != null && P.get(fp) ? esc(P.get(fp).n) : ''}"><span class="favl" id="favpL"></span></span></label>`; })()}</div><p class="small dim c">Remembered for your next games. Your favourite club and player are part of your story: the player is keener to work with you.</p>` };
+  if (state === 'nat'){ if (!NEWG.nat) NEWG.nat = localStorage.getItem('ttny.manager.nat') || null; const flt = NEWG.region || 'all', all = new Set();
     for (const n of [...(D.all || D.players).map(p => p.nat), ...Object.keys(REGION), ...(() => { try { return ntWorld(); } catch (e) { return []; } })()]) if (n) all.add(ntName(n));
     const L = [...all].sort((a, b) => a.localeCompare(b)).filter(n => flt === 'all' || REGION[n] === flt);
     return { title: `Manager ${D.season}/${String((D.season + 1) % 100).padStart(2, '0')}`, sub: 'Select Nationality', back: 'name', next: NEWG.nat ? () => to('team') : null,
@@ -6419,10 +6437,11 @@ function renderFlow(F){
   on('#back', () => to(F.back)); on('#restart', () => to('menu')); on('#exit', () => { location.href = './'; }); on('#resume', () => { SETUP_OPEN = false; view(); });
   if (F.next) on('#next', F.next);
   document.querySelectorAll('#mask [data-v]').forEach(b => b.addEventListener('click', () => { NEWG.mask = b.dataset.v === '1'; viewSetup(); }));
-  document.querySelectorAll('[data-nat]').forEach(b => b.addEventListener('click', () => { NEWG.nat = b.dataset.nat; viewSetup(); }));
+  favWire();
+  document.querySelectorAll('[data-nat]').forEach(b => b.addEventListener('click', () => { NEWG.nat = b.dataset.nat; try { localStorage.setItem('ttny.manager.nat', NEWG.nat); } catch (e) {} viewSetup(); }));
   const reg = $('#reg'); if (reg) reg.addEventListener('change', e => { NEWG.region = e.target.value; viewSetup(); });
   document.querySelectorAll('[data-club]').forEach(b => b.addEventListener('click', () => { NEWG.club = +b.dataset.club;
-    if (SETUP === 'quick'){ const nm = (localStorage.getItem('ttny.manager.name') || 'The manager').split(' '); NEWG.first = nm[0]; NEWG.last = nm.slice(1).join(' '); NEWG.file = 'Quick Start ' + club(NEWG.club).name; startNewGame(); const ev = events()[0]; if (ev && ev.date > S.date){ passDays(daysBetween(S.date, ev.date)); save(); view(); } return; }
+    if (SETUP === 'quick'){ const nm = (localStorage.getItem('ttny.manager.name') || 'The manager').split(' '); NEWG.first = nm[0]; NEWG.last = nm.slice(1).join(' '); NEWG.dob = NEWG.dob || localStorage.getItem('ttny.manager.dob') || null; NEWG.nat = NEWG.nat || localStorage.getItem('ttny.manager.nat') || null; NEWG.file = 'Quick Start ' + club(NEWG.club).name; startNewGame(); const ev = events()[0]; if (ev && ev.date > S.date){ passDays(daysBetween(S.date, ev.date)); save(); view(); } return; }
     to('preview'); }));
   on('#take', () => to('confirm'));
   document.querySelectorAll('[data-spl]').forEach(r => r.addEventListener('click', () => setupPlayer(P.get(+r.dataset.spl))));
@@ -6452,13 +6471,14 @@ function startNewGame(){
   if (NEWG.mode === 'nt' && NEWG.nt){
     const k = Object.keys(D.lgs).find(k2 => D.lgs[k2].country === NEWG.nt) || 'ENG', base = (k === 'ENG' ? D.lgs.ENG.top0 : D.lgs[k].top0)[0];
     LIVE = null; liveDrop(); newGame(base, name);
-    Object.assign(S, { mask: NEWG.mask, nat: NEWG.nat, dob: NEWG.dob || null, slot: NEWG.file || name, seen: [], short: [], fac: {}, hist: [], club: null, ntOnly: 1, rep: 'Unproven' });
+    Object.assign(S, { mask: NEWG.mask, nat: NEWG.nat, dob: NEWG.dob || null, slot: NEWG.file || name, seen: [], short: [], fac: {}, hist: [], club: null, ntOnly: 1, rep: 'Unproven' }); { const F = favStored(), c = NEWG.favC !== undefined ? NEWG.favC : F.c, pp = NEWG.favP !== undefined ? NEWG.favP : F.p; S.fav = { c: c != null && club(c) ? c : null, p: pp != null && P.get(pp) ? pp : null }; }
     S.news = []; ntTake(NEWG.nt); S.hist = [{ d: S.date, c: null, t: `Became the ${NEWG.nt} national coach` }];
     news('board', `Welcome, ${NEWG.nt} coach`, `The ${esc(NEWG.nt)} federation have appointed you national coach. Name your squad before each international window; their matches are yours to play. Club jobs may come your way: look at the Jobs screen.`);
     save(); SETUP_OPEN = false; HIST = []; FWD = []; V = { s: 'home' }; view(); return; }
   LIVE = null; liveDrop(); newGame(NEWG.club, name);
-  Object.assign(S, { mask: NEWG.mask, nat: NEWG.nat, dob: NEWG.dob || null, slot: NEWG.file || name, seen: [], short: [], fac: {}, hist: [{ d: S.date, c: S.club, t: `Hired as ${club(S.club).name} manager` }] });
+  Object.assign(S, { mask: NEWG.mask, nat: NEWG.nat, dob: NEWG.dob || null, slot: NEWG.file || name, seen: [], short: [], fac: {}, hist: [{ d: S.date, c: S.club, t: `Hired as ${club(S.club).name} manager` }] }); { const F = favStored(), c = NEWG.favC !== undefined ? NEWG.favC : F.c, pp = NEWG.favP !== undefined ? NEWG.favP : F.p; S.fav = { c: c != null && club(c) ? c : null, p: pp != null && P.get(pp) ? pp : null }; }
   news('comp', `${D.season}/${String((D.season + 1) % 100).padStart(2, '0')} ${D.league} fixture list decided`, `The fixtures for the new season are out. ${esc(club(S.club).name)} start ${matchLine(S.rounds[0].m.find(m => m.h === S.club || m.a === S.club))}.`);
+  if (S.fav && S.fav.c === S.club && S.favStart !== 2){ S.favStart = 2; news('club', `${S.manager} at ${club(S.club).name}`, `The club you have supported all your life: the supporters already know, and love it.`); }
   S.respAsk = 1; obStart(S.club); save(); SETUP_OPEN = false; HIST = []; FWD = []; V = { s: 'resp', first: 1 }; view();
 }
 
@@ -7276,7 +7296,7 @@ function relPlayerHTML(p){
   const mine = p.club === me(), op = opWord(opOf(p.id)), L = squadOf(p.club).filter(x => x.id !== p.id), fr = friendsOf(p, L).filter(x => revHas(p, 'p+:' + x.id)).sort((a, b) => ppOf(p, b) - ppOf(p, a)).slice(0, 6), fo = foesOf(p, L).filter(x => revHas(p, 'p-:' + x.id)), pc = pastClubs(p);
   const why = x => { const r = []; if (x.nat === p.nat) r.push('compatriots'); else if (langOf(x) === langOf(p)) r.push(`both speak ${langOf(p)}`); if (p.fr && x.fr === p.fr) r.push(`both came from ${p.fr}`); else { const w = wereMates(p, x); if (w) r.push(`team-mates at ${tmName(w)}`); } if ((S.ment || []).some(m => (m.m === p.id && m.y === x.id) || (m.y === p.id && m.m === x.id))) r.push('mentor and pupil'); return r.join(', '); };
   const pl = x => `<span class="lk" data-lp="${x.id}">${esc(cmName(x.n))}</span>`;
-  const body = `${revHas(p, 'y') ? `<dt>His view of you</dt><dd style="color:${op[1]}"><b>${op[0]}</b></dd>` : ''}
+  const body = `${(S.fav || {}).p === p.id ? '<dt>To you</dt><dd><b>Your favourite player</b></dd>' : ''}${revHas(p, 'y') ? `<dt>His view of you</dt><dd style="color:${op[1]}"><b>${op[0]}</b></dd>` : ''}
     ${fr.length ? `<dt>Friends here</dt><dd>${fr.slice().sort((a, b) => fold(cmName(a.n)).localeCompare(fold(cmName(b.n)))).map(pl).join(', ')}</dd>` : ''}
     ${fo.length ? `<dt>At odds with</dt><dd style="color:var(--loss)">${fo.slice().sort((a, b) => fold(cmName(a.n)).localeCompare(fold(cmName(b.n)))).map(pl).join(', ')}</dd>` : ''}
     ${likesHTML(p)}`;
@@ -7331,11 +7351,13 @@ function relAfter(x){ if (!x || !me()) return; const us = x.h === me(), opp = us
   if (v <= -5 && r() < .35){ relAdd(n, -.5, 'had a swipe at you'); news('club', `${n} hits out`, `${esc(n)} of ${esc(club(opp).name)} has had a go at you after the game: ${gd > 0 ? '"They got lucky today, and he knows it."' : gd < 0 ? '"Maybe now he will keep quiet."' : '"He sets his teams up not to lose."'}`); }
   else if (v >= 5 && r() < .2) news('club', `${n} praises your side`, `${esc(n)} of ${esc(club(opp).name)} had kind words for your side after the game.`);
   else if (gd >= 4 && r() < .4) relAdd(n, -1, 'his side took a beating from yours'); }
+function favHTML(){ const F = S.fav || {}; if (F.c == null && F.p == null) return '';
+  return `<div class="ptitle">Your favourites</div><dl class="kv" style="max-width:640px;margin:0 auto 14px">${F.c != null && club(F.c) ? `<dt>Club</dt><dd>${crest(F.c)}<span class="lk" data-lc="${F.c}">${esc(club(F.c).name)}</span>${F.c === me() ? ' <span class="small dim">(you manage them)</span>' : ''}</dd>` : ''}${F.p != null && P.get(F.p) ? `<dt>Player</dt><dd><span class="lk" data-lp="${F.p}">${esc(P.get(F.p).n)}</span> <span class="small dim">${esc(P.get(F.p).club ? club(P.get(F.p).club).name : 'Free agent')}</span></dd>` : ''}</dl>`; }
 function relHTML(){
   const L = [...new Set([...D.clubs.map(c => coachOf(c.id)), ...Object.keys(S.rel || {})])].filter(n => n && !/ manager$/.test(n) && n !== S.manager);
   const clubOfC = n => everyClub().find(c => coachOf(c.id) === n), last = n => (S.relLog || []).find(x => x.n === n);
   const rows = L.map(n => ({ n, v: relOf(n), c: clubOfC(n), l: last(n) })).sort((a, b) => Math.abs(b.v) - Math.abs(a.v) || (a.c ? a.c.name : '').localeCompare(b.c ? b.c.name : ''));
-  return `<div class="ptitle">Relationships</div><table><thead><tr><th>Manager</th><th>Club</th><th>Feeling</th><th>Last</th></tr></thead><tbody>${rows.map(x => { const w = relWord(x.v); return `<tr><td><b>${esc(x.n)}</b></td><td>${x.c ? `${crest(x.c.id)}${esc(x.c.name)}` : '<span class="dim">Out of work</span>'}</td><td style="color:${w[1]}">${w[0]}</td><td class="small dim">${x.l ? `${shortDate(x.l.d)}: you ${esc(x.l.why)}` : ''}</td></tr>`; }).join('')}</tbody></table>
+  return `${favHTML()}<div class="ptitle">Relationships</div><table><thead><tr><th>Manager</th><th>Club</th><th>Feeling</th><th>Last</th></tr></thead><tbody>${rows.map(x => { const w = relWord(x.v); return `<tr><td><b>${esc(x.n)}</b></td><td>${x.c ? `${crest(x.c.id)}${esc(x.c.name)}` : '<span class="dim">Out of work</span>'}</td><td style="color:${w[1]}">${w[0]}</td><td class="small dim">${x.l ? `${shortDate(x.l.d)}: you ${esc(x.l.why)}` : ''}</td></tr>`; }).join('')}</tbody></table>
     <p class="small dim">What you say about other managers in the press, and how your sides meet, decides how they feel about you. One who dislikes you asks more for his players and may have a go at you in the papers; one who likes you is easier to deal with. Mind games before a match unsettle some managers' sides and fire up others.</p>`; }
 /* ==== minutes and per-90 figures: how much each man plays, and what he does per 90 minutes ==== */
 function minsOf(s, id, ev, M){ const end = Math.max(90, M.min || 90), sIn = s.subbed.find(x => x[1] === id), sOut = s.subbed.find(x => x[0] === id);
@@ -8313,6 +8335,7 @@ function willJoin(p, b){
   if (opOf(p.id) >= 5) return null;   // he played for you before and rates you: he wants to again
   { const lj = likesJoin(p); if (lj.no) return lj.no; if (lj.yes) return null; }   // a club or a man he likes, or one he cannot stand
   if (isFav(p, me())) return null;   // a club he holds dear: he would love to come back
+  if ((S.fav || {}).p === p.id && step < 10) return null;   // your favourite player: he knows you rate him, and he is flattered
   if (opOf(p.id) <= -5) return `${p.n} has not forgotten his time under you and will not play for you again.`;
   const h = hid(p), am = .6 + h.amb / 25, lo = .7 + h.loy / 30;   // the ambitious will not step down; the loyal will not leave
   return (step > 5 && rng(`w-${p.id}-${S.season}`)() < .7 * am) || (star && step > 2 && rng(`s-${p.id}`)() < .5 * lo) ? `${p.n} does not want to leave ${club(p.club).name} for ${club(me()).name}.` : null; }
@@ -10248,6 +10271,7 @@ const REP_SCORE = { 'Unproven': 1, 'Poor': 0, 'Average': 1, 'Good': 2, 'Very goo
 function jobOK(cid){ const ak = !LG.has(cid) && leagueOf(cid), CL = ak ? topOf(ak).map(id => club(id)) : D.clubs, rank = CL.slice().sort((a, b) => b.q - a.q).findIndex(c => c.id === cid) + 1; return rank >= [15, 12, 7, 1][REP_SCORE[S.rep] ?? 1]; }
 function takeJob(cid){
   const old = S.club, c = club(cid), q = c.q;
+  if ((S.fav || {}).c === cid) setTimeout(() => { try { news('club', `${S.manager} at ${c.name}`, `The club you have supported all your life: the supporters already know, and love it.`); S.conf = Math.min(100, (S.conf || 60) + 3); save(); } catch (e) {} }, 0);
   if (!S.sacked && old){ S.vac = S.vac || {}; S.vac[old] = { d: S.date }; }
   delete S.ntOnly;
   if (S.vac) delete S.vac[cid];
