@@ -1036,3 +1036,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The window summary comes the day after deadline day (not on its morning); the deadline-day close is "Deadline day is over"; deadline-day news carry the hour on the clock.
 - Several men with the same news on one day make one message (players want a word, want to leave, are fit again); the month's staff reports arrive as one message with a part for each.
 - Transfer rumours rotate their suitors (no Barcelona three times running) and leave out new signings; the supporters' delight after a derby win is told once.
+
+- Home before a ball is kicked: no zero chips (days in charge, matches, trophies), no "Not started" lines, no empty Form, This season or Career boxes, no zero records; the league table brief appears from the first round; the inbox is listed once (the box), and the front page lead takes the full width when nothing stands beside it. "The board want win the title" reads "The board's target: win the title".
