@@ -1003,21 +1003,56 @@ let S = null;
    plain saves still load */
 const GZ = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
 let SAVE_SEQ = 0;
-async function gzText(str){ const buf = await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(), u = new Uint8Array(buf); let out = '';
-  for (let i = 0; i < u.length; i += 0x8000) out += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return 'GZ1:' + btoa(out); }
-async function unGz(txt){ const bin = atob(txt.slice(4)), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+/* the gzipped bytes kept 15 bits to a character (offset past the control characters, never a surrogate): some 2.5 times
+   fewer characters than base64, which is what the browser counts against the site's room */
+async function gzText(str){ const buf = await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(), u = new Uint8Array(buf);
+  const out = []; let acc = 0, n = 0, chunk = [];
+  for (let i = 0; i < u.length; i++){ acc = (acc << 8) | u[i]; n += 8; if (n >= 15){ n -= 15; chunk.push(((acc >> n) & 0x7FFF) + 0x100); acc &= (1 << n) - 1; if (chunk.length >= 0x4000){ out.push(String.fromCharCode.apply(null, chunk)); chunk = []; } } }
+  if (n > 0) chunk.push(((acc << (15 - n)) & 0x7FFF) + 0x100); out.push(String.fromCharCode.apply(null, chunk));
+  return 'GZ2:' + u.length + ':' + out.join(''); }
+// bytes kept 15 bits to a character (as gzText does), and back
+function bytesTo15(u){ const out = []; let acc = 0, n = 0, chunk = [];
+  for (let i = 0; i < u.length; i++){ acc = (acc << 8) | u[i]; n += 8; if (n >= 15){ n -= 15; chunk.push(((acc >> n) & 0x7FFF) + 0x100); acc &= (1 << n) - 1; if (chunk.length >= 0x4000){ out.push(String.fromCharCode.apply(null, chunk)); chunk = []; } } }
+  if (n > 0) chunk.push(((acc << (15 - n)) & 0x7FFF) + 0x100); out.push(String.fromCharCode.apply(null, chunk)); return out.join(''); }
+/* a quick compression that runs at once (no waiting), for the moment the page is closed while a save is still being
+   written: LZ77 on the bytes (4-byte matches found with a hash table), stored as 'LZ1:' */
+function lzText(str){ const src = new TextEncoder().encode(str), n = src.length, H = new Int32Array(1 << 16).fill(-1);
+  let out = new Uint8Array(Math.max(1024, n >> 1)), o = 0; const need = k => { if (o + k > out.length){ const x = new Uint8Array(Math.max(out.length * 2, o + k)); x.set(out); out = x; } };
+  const vint = v => { need(5); while (v >= 128){ out[o++] = (v & 127) | 128; v >>>= 7; } out[o++] = v; };
+  let i = 0, anchor = 0;
+  while (i + 4 <= n){ const h = (Math.imul(src[i] | src[i + 1] << 8 | src[i + 2] << 16 | src[i + 3] << 24, 2654435761) >>> 16), c = H[h]; H[h] = i;
+    if (c >= 0 && i - c < 65536 && src[c] === src[i] && src[c + 1] === src[i + 1] && src[c + 2] === src[i + 2] && src[c + 3] === src[i + 3]){
+      let L = 4; while (i + L < n && src[c + L] === src[i + L] && L < 65000) L++;
+      vint(i - anchor); need(i - anchor); out.set(src.subarray(anchor, i), o); o += i - anchor;
+      need(2); const off = i - c; out[o++] = off & 255; out[o++] = off >> 8; vint(L - 4); i += L; anchor = i; }
+    else i++; }
+  vint(n - anchor); need(n - anchor + 2); out.set(src.subarray(anchor, n), o); o += n - anchor; out[o++] = 0; out[o++] = 0;
+  return 'LZ1:' + o + ':' + bytesTo15(out.subarray(0, o)); }
+function unLz(txt){ const u = gz2Bytes('GZ2:' + txt.slice(4)); let p = 0, out = new Uint8Array(u.length * 4), o = 0;
+  const need = k => { if (o + k > out.length){ const x = new Uint8Array(Math.max(out.length * 2, o + k)); x.set(out); out = x; } };
+  const vint = () => { let v = 0, s = 0, b; do { b = u[p++]; v |= (b & 127) << s; s += 7; } while (b & 128); return v >>> 0; };
+  while (p < u.length){ const lit = vint(); need(lit); out.set(u.subarray(p, p + lit), o); o += lit; p += lit; const off = u[p] | u[p + 1] << 8; p += 2; if (!off) break;
+    const L = vint() + 4; need(L); for (let k = 0; k < L; k++){ out[o] = out[o - off]; o++; } }
+  return new TextDecoder().decode(out.subarray(0, o)); }
+function gz2Bytes(txt){ const a = txt.indexOf(':', 4), len = +txt.slice(4, a), t = txt.slice(a + 1), u = new Uint8Array(len); let acc = 0, n = 0, j = 0;
+  for (let i = 0; i < t.length && j < len; i++){ acc = (acc << 15) | (t.charCodeAt(i) - 0x100); n += 15; while (n >= 8 && j < len){ n -= 8; u[j++] = (acc >> n) & 0xFF; } acc &= (1 << n) - 1; }
+  return u; }
+async function unGz(txt){ let u; if (txt.startsWith('GZ2:')) u = gz2Bytes(txt); else { const bin = atob(txt.slice(4)); u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); }
   return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
-async function readSlot(key){ try { const t = localStorage.getItem(key); if (!t) return null; return JSON.parse(t.startsWith('GZ1:') ? await unGz(t) : t); } catch (e) { console.warn(e); return null; } }
+async function readSlot(key){ try { const t = localStorage.getItem(key); if (!t) return null; return JSON.parse(t.startsWith('LZ1:') ? unLz(t) : t.startsWith('GZ1:') || t.startsWith('GZ2:') ? await unGz(t) : t); } catch (e) { console.warn(e); return null; } }
 /* one compression at a time: a save that comes while one is being written waits, and only the newest waiting one is
    written after it (a quick run of saves no longer piles up big strings and compressions in memory) */
-let SAVE_BUSY = false, SAVE_NEXT = null;
+let SAVE_BUSY = false, SAVE_NEXT = null, SAVE_DONE = 0, SAVE_WANT = 0;
+// the page is being closed while a save waits or is still being written: the newest state goes in at once, quickly compressed
+function saveFlush(){ if (!S || !GZ || SAVE_DONE >= SAVE_WANT) return; try { const key = slotKey(S.slot), z = lzText(packS(S)); localStorage.setItem(key, z); SAVE_DONE = SAVE_WANT; SAVE_NEXT = null; } catch (e) {} }
 function storeSlot(key, str){ ++SAVE_SEQ;
   const plain = (k, x) => { try { localStorage.setItem(k, x); return true; } catch (e) { return false; } };
   if (!GZ){ if (!plain(key, str)) toast('This device could not save the game: there is no room left. Delete an old save.'); return; }
-  SAVE_NEXT = [key, str]; if (SAVE_BUSY) return; SAVE_BUSY = true;
-  (async () => { try { while (SAVE_NEXT){ const [k, x] = SAVE_NEXT; SAVE_NEXT = null; let z = null; try { z = await gzText(x); } catch (e) { z = null; }
+  SAVE_NEXT = [key, str, ++SAVE_WANT]; if (SAVE_BUSY) return; SAVE_BUSY = true;
+  (async () => { try { while (SAVE_NEXT){ const [k, x, w] = SAVE_NEXT; SAVE_NEXT = null; let z = null; try { z = await gzText(x); } catch (e) { z = null; }
       if (z == null){ if (!plain(k, x)) toast('This device could not save the game: there is no room left. Delete an old save.'); continue; }
-      try { localStorage.setItem(k, z); } catch (e) { toast('This device could not save the game: there is no room left. Delete an old save.'); } } }
+      if (w <= SAVE_DONE) continue;   // the page-close flush already wrote something newer
+      try { localStorage.setItem(k, z); SAVE_DONE = Math.max(SAVE_DONE, w); } catch (e) { toast('This device could not save the game: there is no room left. Delete an old save.'); } } }
     finally { SAVE_BUSY = false; } })();
 }
 const save = () => { if (!S) return; S.slot = S.slot || (typeof NEWG !== 'undefined' && NEWG.file) || 'Game in play';
@@ -1026,6 +1061,14 @@ const save = () => { if (!S) return; S.slot = S.slot || (typeof NEWG !== 'undefi
 // a player's attribute changes (d) and start-of-game shake (r) go into the save as plain lists in a fixed order, which
 // keeps a season-old save at about a third of the size; adopt() turns them back
 const PACK_KEYS = () => Object.keys(ATTR_NAME);
+// the game's own players (academy, signings) in the save: attributes as two digits each in a fixed order, positions as "CB71,LB68"
+const genPack = p => { if (!p || typeof p !== 'object') return p; const o = { ...p }; const K = PACK_KEYS();
+  if (p.a && typeof p.a === 'object'){ o.a = 'A' + K.map(k => String(Math.max(0, Math.min(99, Math.round(p.a[k] ?? 0)))).padStart(2, '0')).join(''); }
+  if (p.r && typeof p.r === 'object'){ o.r = 'R' + Object.entries(p.r).map(([k, v]) => k + Math.round(v)).join(','); }
+  return o; };
+function unpackGen(s){ const K = PACK_KEYS(); for (const p of s.gen || []){
+  if (typeof p.a === 'string' && p.a[0] === 'A'){ const t = p.a.slice(1), o = {}; K.forEach((k, i) => { const v = +t.slice(i * 2, i * 2 + 2); if (v) o[k] = v; }); p.a = o; }
+  if (typeof p.r === 'string' && p.r[0] === 'R'){ const o = {}; for (const it of p.r.slice(1).split(',')){ const m = it.match(/^([A-Z]+)(\d+)$/); if (m) o[m[1]] = +m[2]; } p.r = o; } } }
 /* a player's season line goes into the save without the values every player starts with (fit, content, nothing played),
    his ratings as one short string (a character per rating) and his attribute changes as plain lists; adopt() restores them.
    Players of clubs only in the European data keep just the stats the game simulates for them (not their condition) */
@@ -1037,19 +1080,23 @@ const rtDec = t => [...t].map(c => (c.charCodeAt(0) - 48) / 10);
 const rtmPush = (q, m) => { const L = q.rtm = q.rtm || []; L.push(m); if (L.length > 12) L.splice(0, L.length - 12); };
 const rtmEnc = L => L.map(m => [String(m.d || '').slice(2).replace(/-/g, ''), m.o != null ? m.o : '', m.n != null ? '!' + String(m.n).replace(/[~|]/g, ' ') : '', m.h ? 1 : '', (m.s || [])[0] ?? '', (m.s || [])[1] ?? '', String(m.c || '').replace(/<[^>]+>/g, '').replace(/[~|]/g, ' ')].join('~')).join('|');
 const rtmDec = t => t ? t.split('|').map(x => { const [d, o, n, h, a, b, c] = x.split('~'), m = { d: d ? `20${d.slice(0, 2)}-${d.slice(2, 4)}-${d.slice(4, 6)}` : '', h: h ? 1 : 0, s: [+a || 0, +b || 0], c }; if (o !== '') m.o = +o; if (n) m.n = n.slice(1); return m; }) : [];
+// a man who has left the game (retired): only his record is kept (seasons, games, goals), not his development or match log
+const plGone = q => { const o = {}; for (const k of ['hs', 'apps', 'g', 'a', 'mom', 'capps', 'totw']) if (q[k] != null) o[k] = q[k]; return o; };
 function plPack(q, eup){ const D0 = PL_DEF(), o = {};
   for (const [k, v] of Object.entries(q)){
+    if (k === '__mine') continue;
     if (eup && !['apps', 'g', 'a', 'rt', 'rtm', 'sub', 'cs', 'min', 'hs', 'yc', 'rc', 'mom', 'eyc'].includes(k)) continue;
     if (k in D0 && (Array.isArray(v) ? !v.length : typeof v === 'object' && v ? !Object.keys(v).length : v === D0[k])) continue;
     if (v === 0 || v == null || (Array.isArray(v) && !v.length)) continue;
     if (k === 'rt'){ o.rt = rtEnc(v); continue; }
-    if (k === 'rtm'){ o.rtm = rtmEnc(v); continue; }
-    if (k === 'hs' && Array.isArray(v)){ o.hs = v.slice(-8).map(h => h && typeof h === 'object' && !Array.isArray(h) ? [h.s, h.c ?? 0, h.apps || 0, h.g || 0, h.a || 0, h.lg || 0, h.la || 0, h.rt ?? 0] : h); continue; }
-    if (['d', 'r', 'dn', 'dp'].includes(k) && typeof v === 'object' && !Array.isArray(v)){ const K = PACK_KEYS(), t = Object.entries(v).filter(([, x]) => x).map(([a, x]) => K.indexOf(a) >= 0 ? `${K.indexOf(a).toString(36)}:${Math.round(x * 100) / 100}` : '').filter(Boolean).join(','); if (t) o[k] = { s: t }; continue; }
+    if (k === 'rtm'){ o.rtm = rtmEnc(q.__mine ? v : v.slice(-5)); continue; }   // the last twelve games for your men, five for the rest
+    if (k === 'hs' && Array.isArray(v)){ o.hs = v.slice(q.__mine ? -8 : -5).map(h => h && typeof h === 'object' && !Array.isArray(h) ? [h.s, h.c ?? 0, h.apps || 0, h.g || 0, h.a || 0, h.lg || 0, h.la || 0, h.rt ?? 0] : h); continue; }
+    if (['d', 'r', 'dn', 'dp'].includes(k) && typeof v === 'object' && !Array.isArray(v)){ const K = PACK_KEYS(), t = Object.entries(v).filter(([, x]) => x).map(([a, x]) => K.indexOf(a) >= 0 ? `${K.indexOf(a).toString(36)}:${k === 'd' ? Math.round(x * 10) / 10 : Math.round(x * 100) / 100}` : '').filter(Boolean).join(','); if (t) o[k] = { s: t }; continue; }
     o[k] = v; }
   return Object.keys(o).length ? o : null; }
 const packS = s => JSON.stringify(s, function (k, v){
-  if (this === s && k === 'pl' && v){ const o = {}; for (const id in v){ const e = EUP.has(+id) || EU.has(+id), x = plPack(v[id], e); if (x) o[id] = x; } return o; }
+  if (this === s && k === 'pl' && v){ const o = {}; for (const id in v){ const gone = !P.has(+id), e = EUP.has(+id) || EU.has(+id), x = plPack(gone ? plGone(v[id]) : (P.get(+id) || {}).club === s.club ? { ...v[id], __mine: 1 } : v[id], e); if (x) o[id] = x; } return o; }
+  if (this === s && k === 'gen' && Array.isArray(v)) return v.map(genPack);
   if (this === s && k === 'tac' && v){ const o = {}; for (const id in v) if (LG.has(+id) || +id === s.club) o[id] = v[id]; return o; }
   if (this === s && k === 'con' && v && (EU.size || EUP.size)){ const o = {}; for (const id in v) if (!EUP.has(+id) && !EU.has(+id)) o[id] = v[id]; return o; }
   return v; });
@@ -3020,13 +3067,15 @@ const S99 = v => v == null || isNaN(v) ? '-' : Math.round(40 + (Math.max(1, Math
 const coachLevel = gk => { const st = (S.staff || []).filter(x => x.role === (gk ? 'gk' : 'coach') || x.role === 'ass'); if (!st.length) return 8; return st.reduce((t, x) => t + (gk ? x.cg : x.co), 0) / st.length * (st.length >= (gk ? 1 : 3) ? 1 : .85); };
 // how far a young player can go: each player has his own rate of growth (hidden; the same all game), from slow to
 // a rare gem who shoots up; and the young grow faster when they play
+// where a young man could get to by 24: a year's growth slows as he nears the top (as in training)
+const projTo = (cur, yrs, pot) => { let v = cur; for (let y = 0; y < Math.max(0, yrs); y++) v += 1.7 * pot * clamp((97 - v) / 16, .08, 1.2); return v; };
 const potOf = p => { const rr = rng(`pot-${p.id}`); const a = rr(), b = rr(); return +(.4 + 1.2 * a + (b < .06 ? .55 : 0)).toFixed(2); };
 const minsF = (p, q) => p.age > 23 ? 1 : .8 + .45 * Math.min(1, (q.apps + (q.u21a || 0) * .5) / Math.max(1, S.round) / .6);   // U21 games count at half the weight
 // the assistant's word on a young player of yours: where he could get to, judged with his eye (a good judge is closer)
 function prospectWord(p){
   if (p.age > 21) return null;
   const a = (S.staff || []).find(x => x.role === 'ass'), ju = a ? a.ju || 10 : 10, noise = (rng(`pw-${p.id}-${S.season}`)() - .5) * (24 - ju) * .5;
-  const proj = ovrNow(p) + (24 - p.age) * 1.7 * potOf(p) + noise, lg = club(me()).q;
+  const proj = projTo(ovrNow(p), 24 - p.age, potOf(p)) + noise, lg = club(me()).q;
   return proj >= lg + 8 ? 'Could become one of the best players in the league.' : proj >= lg + 2 ? 'Has it in him to be a first-team regular here.' : proj >= lg - 5 ? 'Should make a useful squad player.' : proj >= lg - 12 ? 'Might make it at a lower level.' : 'Unlikely to make the grade.';
 }
 function trainWeek(wk){
@@ -3034,6 +3083,8 @@ function trainWeek(wk){
   for (const p of D.players.concat((D.pool || []).filter(x => AW.has(x.club)))){ const q = ps(p.id), rr = rng(`${S.seed}-${p.id}-${wk}`), age = p.age, mine = p.club === me(), gk = p.prim === 'GK';
     if (q.away && S.date <= q.away) continue;   // with his country
     const grow = age <= 19 ? .6 : age <= 21 ? .4 : age <= 24 ? .14 : age <= 27 ? .03 : age <= 29 ? 0 : age <= 31 ? -.06 : -.14;
+    // the nearer the top, the slower the climb: a youngster at 81 still grows, at 90 at half the pace, past 94 hardly at all
+    const top = grow > 0 ? clamp((97 - ovrNow(p)) / 16, .08, 1.2) : 1;
     const R = gk ? reg.gk : reg.out, parts = Object.keys(R).filter(k => k !== 'gk' || gk), tot = parts.reduce((t, k) => t + R[k], 0);
     const load = mine ? tot / Math.max(1, parts.length) : 2;   // 0 to 3
     const coach = mine ? .85 + coachLevel(gk) * .015 : 1;          // a 10/20 staff: 1.0; 20/20: 1.15
@@ -3045,7 +3096,7 @@ function trainWeek(wk){
       else k = keys[Math.floor(rr() * keys.length)];
       if (gk !== GK_KEYS.includes(k) && rr() < .7) continue;
       const lvl = mine ? (Object.entries(TR_PARTS).find(([pk, [, ks]]) => ks.includes(k) && R[pk] != null) || [null])[0] : null;
-      let v = (grow + (lvl ? R[lvl] * .015 : 0)) * (grow > 0 ? potOf(p) * minsF(p, q) * hidDev(p, 1) : hidDev(p, -1)) * (mine ? (.6 + .3 * load) * coach * calGrow() * licMul() * [.5, 1, 1.25][it.i ?? 1] * (1 + ((S.fac || {}).train || 0) * .12 + (age <= 21 ? ((S.fac || {}).youth || 0) * .15 : 0)) : 1) * (0.5 + rr());
+      let v = (grow + (lvl ? R[lvl] * .015 : 0)) * (grow > 0 ? potOf(p) * minsF(p, q) * hidDev(p, 1) * top : hidDev(p, -1)) * (mine ? (.6 + .3 * load) * coach * calGrow() * licMul() * [.5, 1, 1.25][it.i ?? 1] * (1 + ((S.fac || {}).train || 0) * .12 + (age <= 21 ? ((S.fac || {}).youth || 0) * .15 : 0)) : 1) * (0.5 + rr());
       if (grow < 0 && ['sp', 'ac', 'st'].includes(k)) v *= 1.8 * (mine && R.phys >= 2 ? .8 : 1);   // physical work slows the decline
       if (!q.injD) q.d[k] = Math.round(((q.d[k] || 0) + v * .6) * 100) / 100;   // two decimals: the save stays small
     }
@@ -3417,7 +3468,7 @@ function euYouth(c, sq, yrs){
         p = { id, n: `${pool[Math.floor(r() * pool.length)][0]} ${pool[Math.floor(r() * pool.length)].slice(-1)[0]}`, nat, age: 17, no: 40 + y * 3 + k, club: c.id, prim, pos: [prim], ht: t.ht, wt: t.wt, a, r: rr, ovr, val: .3, style: t.style, inj: 1 + Math.floor(r() * 3), eu: 1, wx: 1 };
         p._b = { age: 17 - y, ovr, a: { ...a }, r: { ...rr } }; G.set(id, p); }
       // his growth from the summer he came through (the same curve as every foreign player)
-      let v = 0; for (let z = y; z < yrs; z++){ const ag = 17 + (z - y), x = rng(`eua-${id}-${z}`)(); v += ag <= 20 ? 1.5 + x * 3 : ag <= 23 ? .5 + x * 2 : ag <= 28 ? -.5 + x : -1.5 + x; }
+      let v = 0; for (let z = y; z < yrs; z++){ const ag = 17 + (z - y), x = rng(`eua-${id}-${z}`)(); let g = ag <= 20 ? 1.5 + x * 3 : ag <= 23 ? .5 + x * 2 : ag <= 28 ? -.5 + x : -1.5 + x; if (g > 0) g *= clamp((97 - p._b.ovr - v) / 16, .08, 1.2); v += g; }
       p._dv = v; p.club = c.id; out.push(p); } }
   return out;
 }
@@ -3425,7 +3476,7 @@ function euApply(){
   if (!D.eu) return;
   const yrs = Math.max(0, S.season - (D.eu.season || D.season)), out = new Set(S.euOut || []), dv = new Map();
   for (const p of D.euAll){ if (out.has(p.id)) continue; let v = 0;
-    for (let y = 0; y < yrs; y++){ const ag = p._b.age + y, x = rng(`eua-${p.id}-${y}`)(); v += ag <= 20 ? 1.5 + x * 3 : ag <= 23 ? .5 + x * 2 : ag <= 28 ? -.5 + x : ag <= 31 ? -1.5 + x : -3 + x * 1.5; }
+    for (let y = 0; y < yrs; y++){ const ag = p._b.age + y, x = rng(`eua-${p.id}-${y}`)(); let g = ag <= 20 ? 1.5 + x * 3 : ag <= 23 ? .5 + x * 2 : ag <= 28 ? -.5 + x : ag <= 31 ? -1.5 + x : -3 + x * 1.5; if (g > 0) g *= clamp((97 - p._b.ovr - v) / 16, .08, 1.2); v += g; }   // the nearer the top, the slower the climb
     dv.set(p.id, v); }
   const act = [];
   for (const c of D.eu.clubs){ const sq = D.euAll.filter(p => p.club === c.id && dv.has(p.id));
@@ -4427,7 +4478,7 @@ function newSeason(){
   S.aim = aimFor(expRank(me())); S.conf = Math.max(45, Math.min(75, S.conf));
   if (S.visAdj){ S.conf = clamp(S.conf + S.visAdj * .5, 0, 100); S.visAdj = 0; }   // last summer's review of the club vision carries into the new season
   if (S.vis && S.season > S.vis.to) S.vis = null; try { visEnsure(); } catch (e) { console.warn(e); }
-  const q = club(me()).q; S.fin.budget = Math.round(S.fin.budget * .5 + Math.max(12, (q - 70) * 9) * 1e6);
+  const q = club(me()).q; S.fin.budget = Math.round(S.fin.budget * .5 + Math.max(12, (q - 70) * 9) * 1e6 + Math.max(0, (S.fin.bal || 0) - Math.max(5e7, (q - 60) * 6e6)) * .2);   // money in the bank beyond a safe reserve: a fifth of it goes to the transfer budget, so a rich club does not sit on its cash
   S.fin.wageB = Math.round(Math.max(wageBill() * 1.04, (S.fin.wageB || 0) * (S.fin.bal > 0 ? 1.03 : .97)) / 1000) * 1000;   // the board's wage budget for the new season
   for (const id of ids) S.tac[id] = id === me() ? Object.assign(S.tac[id], bestXI(id, S.tac[id].form, false, judge(), S.tac[id].shape && S.tac[id].shape.length === 11 ? S.tac[id].shape : undefined)) : autoTactic(id);
   const pv = S.past[S.past.length - 1], a = AIMS[S.aim];
@@ -5083,7 +5134,7 @@ function adopt(s){
   setHome(s && s.v === 2 && s.home || 'ENG');
   if (s && s.v === 2) setLeagues(s.lg);
   if (!(s && s.v === 2 && C.has(s.club) && Object.keys(s.table).length === D.clubs.length && Object.keys(s.table).every(id => LG.has(+id)))){ setHome((S && S.home) || 'ENG'); setLeagues(S && S.lg); return false; }
-  S = s; unpackPl(S); rebuildPlayers(); ensureStaff(); try { nlInit(); } catch (e) {}
+  S = s; unpackPl(S); unpackGen(S); rebuildPlayers(); ensureStaff(); try { nlInit(); } catch (e) {}
   // a career abroad begun with England's referees: they get their country's names (each keeps his strictness)
   if (realRefs(HOME) && (S.refs || []).length && !S.refs[0].real) S.refs = realRefs(HOME);   // the real referees, once the data has them
   else if (REF_NAMES[HOME] && (S.refs || []).length && REF_FIRST.includes(S.refs[0].n.split(' ')[0])){ const nn = refNames(HOME); S.refs.forEach((r, i) => r.n = nn[i % nn.length]); }
@@ -7286,8 +7337,23 @@ function buyWeek(x){
   // his own judgement, the short list or not: the better judge, the nearer he sees a man's real level
   const staff = (S.staff || []).find(y => y.n === x.n && ['dof', 'ass'].includes(y.role)) || dealAgents()[0]; if (!staff) return;
   const sp = Math.max(1, (20 - (staff.ju || 10)) / 2.5), seen = p => ovrNow(p) + (rng(`buyj-${staff.id}-${p.id}-${S.season}`)() * 2 - 1) * sp;
+  // a thin squad first: he keeps it at about 25 seniors (3 keepers, 8 defenders, 8 midfielders, 5 forwards), with men
+  // good enough for the bench at a fair price, before he looks for those who would walk into the side
+  const dp = depthTarget(seen); if (dp){ dealStart(dp, staff.id, Math.min(S.fin.budget, roundFee(askingPrice(dp) * 1.1)), 'auto'); return; }
   const T = dealTargets(60, false, seen), p = T[0]; if (!p) return;
   dealStart(p, staff.id, Math.min(S.fin.budget, roundFee(askingPrice(p) * 1.15)), 'auto');
+}
+const DEPTH = { GK: 3, DEF: 8, MID: 8, FWD: 5 };
+function depthTarget(seen){
+  const sq = squadOf(me()).filter(p => !onLoan(p) && p.age >= 18 && !(S.loans || {})[p.id]), g = p => p.prim === 'GK' ? 'GK' : GROUP[p.prim];
+  if (sq.length >= 25) return null;
+  const short = Object.keys(DEPTH).map(k => [k, DEPTH[k] - sq.filter(p => g(p) === k).length]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1])[0]; if (!short) return null;
+  const mine = sq.filter(p => g(p) === short[0]).map(ovrNow).sort((a, b) => b - a), bar = (mine[Math.min(mine.length - 1, short[0] === 'GK' ? 1 : 4)] ?? (club(me()).q - 6)) - 4;
+  const q0 = club(me()).q, no = S.dealNo || {}, cap = S.fin.budget * .3;
+  const L = [...P.values()].filter(p => p && p.club && p.club !== me() && C.has(p.club) && g(p) === short[0] && !onLoan(p) && !FAP.has(p.id) && p.age >= 19 && p.age <= 30 && ((S.rpt || {})[p.id] || known(p))
+      && !dealOf(p.id) && askingPrice(p) <= cap && !(S.bidBan || {})[p.id] && no[p.id] !== S.season && (club(p.club).q || 60) <= q0 + 2 && seen(p) >= bar && squadOf(p.club).length > 20)
+    .map(p => [p, seen(p) - askingPrice(p) / 1.5e7 - Math.max(0, p.age - 27) * .5]).sort((a, b) => b[1] - a[1]).slice(0, 30).filter(x => !willJoin(x[0], {}));
+  return L.length ? L[0][0] : null;
 }
 function transferTick(){
   if (!S.fin) return;
@@ -7975,8 +8041,8 @@ function myIntake(){
   const n = 3 + (rr() < .5 ? 1 : 0) + ((S.fac || {}).youth || 0) + (h && h.co >= 14 ? 1 : 0), ys = (S.staff || []).find(x => x.role === 'ysc'), boost = (h ? (h.co - 10) * .35 : -1.5) + (ys ? (ys.ju - 8) * .2 : 0) + (gold ? 6 : 0);
   const L = []; for (let k = 0; k < n; k++){ const p = makeYouth(c, rr, -6500000 - (S.season % 100) * 100 - k, boost); if (p) L.push({ p, w: 1000 + Math.round(rr() * 4) * 500 }); }
   return { L, gold }; }
-const youthProj = p => ovrNow(p) + (24 - p.age) * 1.7 * potOf(p);
-function youthWord(L, sp){ const r = rng(`yw-${S.seed}-${S.season}`), lv = club(me()).q, best = Math.max(...L.map(x => (x.p.ovr + (24 - x.p.age) * 1.7 * potOf(x.p)) + (r() * 2 - 1) * sp));
+const youthProj = p => projTo(ovrNow(p), 24 - p.age, potOf(p));
+function youthWord(L, sp){ const r = rng(`yw-${S.seed}-${S.season}`), lv = club(me()).q, best = Math.max(...L.map(x => projTo(x.p.ovr, 24 - x.p.age, potOf(x.p)) + (r() * 2 - 1) * sp));
   return best >= lv + 8 ? 'a golden generation: at least one of them could become a star' : best >= lv + 2 ? 'promising: one or two could make the first team' : best >= lv - 6 ? 'about average: some useful squad players, no more' : 'weak: he does not see a first-team player among them'; }
 function youthMonth(){
   const mon = +S.date.slice(5, 7), h = hoyOf(), who = h ? `${esc(h.n)}, your head of youth development,` : 'Your youth coaches';
@@ -8324,7 +8390,7 @@ function mentPers(m, y, r){ const hm = hid(m), hy = hid(y); for (const k of ['pr
    against your side, the roles he suits, his strengths and weaknesses, his personality), never exact ==== */
 function coachRepHTML(p){
   const a = assOf(), sp = assSpread(), r = rng(`cr-${p.id}-${S.date.slice(0, 7)}`), nz = () => (r() * 2 - 1) * sp, lv = myLevel();
-  const ab = ovrNow(p) + nz() * .6, pt = p.age < 24 ? Math.max(ab, ovrNow(p) + (24 - p.age) * 1.7 * potOf(p) + nz()) : ab - Math.max(0, p.age - 29) * .9   /* from 24 he is what he is; past 30 only downhill */, ga = gradeOf(ab - lv), gp = gradeOf(pt - lv);
+  const ab = ovrNow(p) + nz() * .6, pt = p.age < 24 ? Math.max(ab, projTo(ovrNow(p), 24 - p.age, potOf(p)) + nz()) : ab - Math.max(0, p.age - 29) * .9   /* from 24 he is what he is; past 30 only downhill */, ga = gradeOf(ab - lv), gp = gradeOf(pt - lv);
   const est = (POS_KEYS[p.prim] || POS_KEYS.CMF).filter(x => ATTR_NAME[x]).map(x => [x, A(p, x) + nz()]).sort((x, y) => y[1] - x[1]);
   const roles = Object.keys(PR).filter(k => p.pos.some(c => prFits(k, c))).map(k => [k, prScore(p, k, assA)]).sort((x, y) => y[1] - x[1]).slice(0, 3);
   const nm = k => esc(TT(ATTR_NAME[k] || k)), role = roleAt(p, rankHere(p, ab)), pw = prospectWord(p);
@@ -8341,7 +8407,7 @@ const SP_ROWS = [['GK', 'Goalkeepers', p => p.prim === 'GK', 2, 'GK'], ['RB', 'R
   ['AMF', 'Attacking midfield', p => ['AMF', 'SS'].includes(p.prim), 2, 'AMF'], ['LWF/RWF', 'Wingers', p => ['LWF', 'RWF'].includes(p.prim), 2, 'W'], ['CF', 'Strikers', p => p.prim === 'CF', 3, 'CF']];
 function clubPlan(cid, o){
   const lv = myLevel(), sp = assSpread(), ln = S.loans || {};
-  const est = (p, j) => { const r = rng(`sp-${p.id}-${S.season}`), base = ovrNow(p) + (r() * 2 - 1) * sp * .6; let v = base; for (let y = 0; y < j; y++){ const ag = p.age + y; v += ag < 24 ? Math.min(4, 1.7 * potOf(p)) * (.7 + r() * .6) : ag >= 31 ? -1.5 - r() : 0; } return v; };
+  const est = (p, j) => { const r = rng(`sp-${p.id}-${S.season}`), base = ovrNow(p) + (r() * 2 - 1) * sp * .6; let v = base; for (let y = 0; y < j; y++){ const ag = p.age + y; v += ag < 24 ? Math.min(4, 1.7 * potOf(p)) * clamp((97 - v) / 16, .08, 1.2) * (.7 + r() * .6) : ag >= 31 ? -1.5 - r() : 0; } return v; };
   const inSeason = (p, j) => { if (j === 0) return true; const l = ln[p.id]; if (l && l.to === me() && !(l.obl)) return false; const c = S.con[p.id]; return c && c.y >= S.season + j + 1; };
   const sq = squadOf(me()).filter(p => !(ln[p.id] && ln[p.id].from === me() && false));
   const gaps = [];
@@ -8743,7 +8809,7 @@ const gradeOf = d => d >= 4 ? 'A' : d >= 1 ? 'B' : d >= -2 ? 'C' : d >= -6 ? 'D'
 const gradeH = g => `<span class="grade g${g}">${g}</span>`;
 function makeReport(p, k){
   const sp = scSpread(k), r = rng(`rp-${p.id}-${S.date}-${k}`), nz = () => (r() * 2 - 1) * sp;
-  const ab = ovrNow(p) + nz() * .6, pt = p.age < 24 ? Math.max(ab, ovrNow(p) + (24 - p.age) * 1.7 * potOf(p) + nz()) : ab - Math.max(0, p.age - 29) * .9   /* from 24 he is what he is; past 30 only downhill */;
+  const ab = ovrNow(p) + nz() * .6, pt = p.age < 24 ? Math.max(ab, projTo(ovrNow(p), 24 - p.age, potOf(p)) + nz()) : ab - Math.max(0, p.age - 29) * .9   /* from 24 he is what he is; past 30 only downhill */;
   const est = (POS_KEYS[p.prim] || POS_KEYS.CMF).filter(x => ATTR_NAME[x]).map(x => [x, A(p, x) + nz()]).sort((a, b) => b[1] - a[1]);
   S.rpt = S.rpt || {}; S.rpt[p.id] = { d: S.date, k, ab: Math.round(ab), pt: Math.round(pt), pros: est.slice(0, 3).map(x => x[0]), cons: est.slice(-2).map(x => x[0]), fee: FAP.has(p.id) ? 0 : roundFee(askingPrice(p) * (1 + nz() / 40)), w: Math.round((FAP.has(p.id) ? faWage(p) : wageDemand(p)) * (1 + nz() / 50) / 500) * 500 };
   (S.kn = S.kn || {})[p.id] = 1; if (r() < .5){ const q = revSlip(p, r); if (q) S.rpt[p.id].q = q; } return S.rpt[p.id]; }
@@ -11299,7 +11365,7 @@ function liveLoad(){
   toast(L.M.over ? 'The match you left is over: the result is waiting.' : `The match picks up where it stopped: ${label(L.M)}'.`);
   return true;
 }
-addEventListener('pagehide', () => liveSave(true)); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') liveSave(true); });
+addEventListener('pagehide', () => { liveSave(true); saveFlush(); }); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') liveSave(true); });
 // an incident's text, the player in it a link when it is one man (a goal, a card, an injury)
 const incT = x => typeof x.id === 'number' && P.get(x.id) && x.k !== 'sub' ? `<span class="lk" data-lp="${x.id}">${esc(x.t)}</span>` : esc(x.t);
 const icon = k => ({ goal: '⚽ ', red: '🟥 ', yel: '🟨 ', inj: '✚ ', sub: '⇄ ' })[k] || '';
