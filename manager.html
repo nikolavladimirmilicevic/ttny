@@ -11046,7 +11046,7 @@ function liveSave(force){
   const mark = `${L.M.half}-${L.M.min}-${L.M.over}-${L.paused}`; if (!force && mark === LIVE_SAVED) return; LIVE_SAVED = mark;
   const all = [L.M, ...L.others]; all.forEach(m => [m.H, m.A].forEach(s => { s._ts = s.t === S.tac[s.cid]; }));
   try { localStorage.setItem(LIVE_KEY, JSON.stringify({ v: 1, club: S.club, date: S.date, season: S.season, slot: S.slot || '', tab: MTAB === 'tactics' ? (L.tabBack || 'overview') : MTAB,
-    L: { ...L, args: null, peek: false, wasRun: false, why: null } }, (k, v) => typeof v === 'function' ? undefined : k === 'p' && v && typeof v === 'object' && v.id != null ? undefined : v)); } catch (e) {}
+    L: { ...L, args: null, peek: false, wasRun: false, why: null, tacSnap: null } }, (k, v) => typeof v === 'function' ? undefined : k === 'p' && v && typeof v === 'object' && v.id != null ? undefined : v)); } catch (e) {}
 }
 const liveDrop = () => { LIVE_SAVED = null; try { localStorage.removeItem(LIVE_KEY); } catch (e) {} };
 function liveLoad(){
@@ -11172,7 +11172,16 @@ function viewMatch(){
   wireMatchPanel();
 }
 // your tactics during a match: over the whole screen, the match waiting; leaving them, a match that was running runs on
-function openMatchTac(){ const L = LIVE; if (!L) return; L.wasRun = L.started && !L.paused && !L.M.over; if (L.wasRun){ L.paused = true; clearTimeout(TIMER); } L.tabBack = MTAB === 'tactics' ? 'overview' : MTAB; MTAB = 'tactics'; TB.sel = null; TB.tab = 'squad'; TB.view = 'us'; viewMatch(); }
+// what the side looked like when you came in: Cancel puts it all back (subs, places, shape, instructions) and leaves
+function tacSnap(L){ const M = L.M, us = M.h === me() ? M.H : M.A;
+  return { on: us.on.map(o => [o, { ...o, ...(o.xy ? { xy: [...o.xy] } : {}) }]), bench: [...us.bench], subs: us.subs, subbed: us.subbed.map(x => [...x]), t: JSON.stringify(us.t), feed: (M.feed || []).length, inc: (M.inc || []).length }; }
+function tacRestore(L){ const z = L.tacSnap; if (!z) return; const M = L.M, us = M.h === me() ? M.H : M.A;
+  us.on = z.on.map(([o, c]) => { for (const k of Object.keys(o)) if (!(k in c)) delete o[k]; return Object.assign(o, c); });
+  us.bench = z.bench; us.subs = z.subs; us.subbed = z.subbed;
+  const t0 = JSON.parse(z.t); for (const k of Object.keys(us.t)) if (!(k in t0)) delete us.t[k]; Object.assign(us.t, t0);
+  if (M.feed) M.feed.length = Math.min(M.feed.length, z.feed); if (M.inc) M.inc.length = Math.min(M.inc.length, z.inc); }
+function cancelMatchTac(){ const L = LIVE; if (!L) return; tacRestore(L); L.tacSnap = null; toast('Nothing changed: the side is as it was.'); closeMatchTac(); }
+function openMatchTac(){ const L = LIVE; if (!L) return; if (MTAB !== 'tactics' || !L.tacSnap) L.tacSnap = tacSnap(L); L.wasRun = L.started && !L.paused && !L.M.over; if (L.wasRun){ L.paused = true; clearTimeout(TIMER); } L.tabBack = MTAB === 'tactics' ? 'overview' : MTAB; MTAB = 'tactics'; TB.sel = null; TB.tab = 'squad'; TB.view = 'us'; viewMatch(); }
 function closeMatchTac(){ const L = LIVE; if (!L) return; L.why = null; MTAB = L.tabBack || 'overview'; TB.sel = null; if (L.wasRun){ L.wasRun = false; L.paused = false; viewMatch(); run(); } else viewMatch(); }
 /* the scorers of one side, a man once with all his minutes: "Marquinhos 12', 40' (pen)"; his name opens him (by his id) */
 // the commentary's colour: a card yellow or red, an injury the physio's, any other line about a club in that club's colours
@@ -11192,11 +11201,11 @@ function scorerLine(hs, side){
 }
 function viewMatchTac(){
   const L = LIVE, M = L.M, [kh, kh2] = kitOf(M.h), [ka, ka2] = kitOf(M.a), clock = M.over ? 'FT' : !L.started ? '0' : L.atHT ? 'HT' : label(M);
-  mframe(`<div class="mclock">${clock}</div><button class="sb go" id="tacback">${L.wasRun ? 'Back to the Match (it runs on)' : 'Back to the Match'}</button>${L.why ? `<p class="small yel" style="margin:8px 6px"><b>${L.why}</b></p>` : ''}<p class="small dim" style="margin:8px 6px">The match waits while you are here.</p>`,
+  mframe(`<div class="mclock">${clock}</div><button class="sb go" id="tacback">${L.wasRun ? 'Back to the Match (it runs on)' : 'Back to the Match'}</button><button class="sb" id="taccancel" title="Undo everything done since you came in here, and go back">Cancel</button>${L.why ? `<p class="small yel" style="margin:8px 6px"><b>${L.why}</b></p>` : ''}<p class="small dim" style="margin:8px 6px">The match waits while you are here.</p>`,
     `<div class="mteams"><div class="t" style="background:${kh};color:${kh2}">${crest(M.h, 'mcr')}<span>${esc(club(M.h).name)}</span><b>${M.H.goals}</b></div><div class="t" style="background:${ka};color:${ka2}">${crest(M.a, 'mcr')}<span>${esc(club(M.a).name)}</span><b>${M.A.goals}</b></div></div>${aggLine(M)}
     <div class="banner"><span></span><h1>${esc(club(me()).name)} Tactics<span class="sub">${clock === '0' ? 'Before kick-off' : clock === 'HT' ? 'Half time' : clock === 'FT' ? 'Full time' : `${clock}'`}</span></h1><span></span></div>
     <section class="pane mtacfull" id="mpanel">${mPanel()}</section>`);
-  $('#tacback').addEventListener('click', closeMatchTac);
+  $('#tacback').addEventListener('click', closeMatchTac); $('#taccancel').addEventListener('click', cancelMatchTac);
   wireMatchPanel();
 }
 /* full time: the result as a page, the scorers, what the board will make of it, the moments that mattered, the main
