@@ -1090,3 +1090,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Transfermarkt 2.12.2026 (Championship values of 1.12): Fer López 25, Isaac Price 22, Galbraith 16, Cozier-Duberry 15, Mukasa 15, Jhon Solís 12, Gudjohnsen 10 (contract 2028), Tanganga 7 (€M). Free agents, Serie A and DFB-Pokal facts already matched.
 
 - Any bid for one of your players can be handed to the staff: "Let X handle it" on the bid news, the Transfer screen and deadline day. The director of football (or the assistant without one) asks a fair price, haggles the buyer up a little and sells only if it is reached; a director's deal goes through two days later unless you stop it.
+
+- Live match: a player opened from the tactics board (the profile button now works during the game too) and Back returns to the tactics board, still paused, instead of the match overview.
