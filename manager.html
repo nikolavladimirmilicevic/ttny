@@ -9578,7 +9578,7 @@ function respPreset(id){ const P0 = RESP_PRE.find(x => x[0] === id); if (!P0) re
    Each step opens the screen where it is done, and every step that is a job your staff can do can be left to them
    (Responsibilities); a step is ticked when you have been to its screen, handed it over, or said it is done.
    The same for every manager: it changes nothing in the game, it only walks you through it ---- */
-function obStart(cid){ if (!cid) return; S.ob = { cid, d: S.date, done: {}, i: 0 }; }
+function obStart(cid){ if (!cid) return; S.ob = { cid, d: S.date, done: {}, i: 0 }; try { if (!S.ntOnly && !(S.press && !S.press.done)) pressOpen('intro', { d: S.date, intro: 1 }); } catch (e) { console.warn(e); } }
 const obOn = () => !!(S && S.ob && S.ob.cid === me() && !S.ntOnly && S.club);
 const obRespIt = k => RESP_ALL.find(x => x[0] === k);
 const obLeft = st => st.resp && st.resp.length && st.resp.every(k => whoDoes(k) !== 'me');
@@ -9597,6 +9597,8 @@ function obSteps(){
       d: `${sq.length} players. The Team Report sums up the squad: its strong and weak positions, who is in form and who is not. Then look at the Squad screen player by player.` },
     { k: 'tactics', t: 'Settle the formation and the side', go: cl('tactics'), keep: 'Keep the assistant\'s side',
       d: `Your assistant has set the side up in ${esc(t.form || 'the club\'s usual shape')}, the way the club really plays. Change the formation, the eleven, the captain and the instructions, or keep his choice.` },
+    { k: 'capt', t: 'Choose your captains', go: cl('dress'), resp: ['capt'], keep: 'Keep the club captains',
+      d: `${(() => { const cp = S.capt || {}, c0 = cp.c && P.get(cp.c), v0 = cp.v && P.get(cp.v); return c0 ? `The club captain is <b>${esc(c0.n)}</b>${v0 ? `, the vice-captain <b>${esc(v0.n)}</b>` : ''}.` : 'The side has no captain named yet.'; })()} On the Dressing Room screen you name the captain and his vice: the captain leads on the pitch and speaks for the dressing room. Or leave it to your assistant.` },
     { k: 'setp', t: 'Set pieces and penalty takers', go: cl('tactics'), resp: ['setp'],
       d: 'Who takes the corners, free kicks and penalties, and where the big men go. A set-piece coach or a coach can work it out for you.' },
     { k: 'training', t: 'Plan the training', go: cl('training'), resp: ['tprog', 'itr', 'postr'],
@@ -9616,11 +9618,11 @@ function obSteps(){
     { k: 'med', t: 'The injured', go: cl('med'), auto: !inj.length,
       d: inj.length ? `${inj.length} player${inj.length > 1 ? 's are' : ' is'} injured: ${nm(inj)}. The Medical Centre shows how long each is out.` : 'Nobody is injured.' },
     { k: 'press', t: 'The press', go: { s: 'press' }, resp: ['press'], keep: 'I will face the press myself',
-      d: 'The press want a word before and after the games. Face them yourself (what you say moves the players and the board), or leave it to your assistant: nothing gained, nothing lost.' }];
+      d: `${S.press && !S.press.done && S.press.kind === 'intro' ? 'Your first press conference is waiting: Open takes you to it. ' : ''}The press want a word before and after the games. Face them yourself (what you say moves the players and the board), or leave it to your assistant: nothing gained, nothing lost.` }];
 }
 const obDone = st => !!(S.ob.done[st.k] || st.auto || obLeft(st));
 // visiting a step's screen ticks it
-const OB_TAB = { board: 'board', trep: 'squad', squad: 'squad', tactics: 'tactics', training: 'training', staff: 'staff', dev: 'youth', med: 'med' };
+const OB_TAB = { dress: 'capt', board: 'board', trep: 'squad', squad: 'squad', tactics: 'tactics', training: 'training', staff: 'staff', dev: 'youth', med: 'med' };
 function obSeen(){ if (!obOn()) return; let k = null;
   if (V.s === 'club' && V.cid === me()) k = OB_TAB[V.tab]; else if (V.s === 'friendlies') k = 'frd'; else if (V.s === 'find') k = 'scout';
   if (k && !S.ob.done[k]){ S.ob.done[k] = 1; save(); } }
@@ -10782,6 +10784,13 @@ function pressQs(kind, ctx){
   const oc = pressOpp(ctx), myF = ctx.nt ? ntForm(S.ntJob.n) : pressForm(me()), opF = ctx.nt ? ntForm(ctx.on) : ctx.opp ? pressForm(ctx.opp) : [], st = standings(), pos = ctx.nt ? 0 : st.findIndex(x => x.id === me()) + 1, aim = AIMS[S.aim] || { pos: 10 };
   const Q = [], add = (q2, a) => Q.push({ q: q2, a });
   const A = (t, tone, fx) => ({ t, tone, fx });
+  // the unveiling: who you are, what you want, what the board asked for, the man the fans love
+  if (kind === 'intro'){ const c = club(me()).name, star = sq.slice().sort((a, b) => (b.val || 0) - (a.val || 0))[0];
+    add(`Welcome to ${c}. Why this job?`, [A(`${c} is a big club with a great history. I could not say no.`, 'Passionate', { t: 1, b: .5 }), A('It is the right project at the right time.', 'Calm', { t: .5 }), A('Because I want to win trophies, and here we can.', 'Bold', { t: 1, b: 1 })]);
+    add(`The board's target: ${(AIMS[S.aim] || { name: 'a good season' }).name.toLowerCase()}. Can you deliver?`, [A('That is the target, and I am here to reach it.', 'Confident', { t: 1, b: 1 }), A('We will aim higher than that.', 'Bold', { t: 1, b: 1.5, bold: 1 }), A('Judge me at the end of the season, not today.', 'Cautious', { b: -.5 })]);
+    if (star) add(`${star.n} is the fans' favourite. Is he part of your plans?`, [A('Of course. I want to build the side around him.', 'Backing', { p: [star.id, 6] }), A('Everyone starts from zero with me, him too.', 'Demanding', { p: [star.id, -3], t: .5 }), A('I will talk to my players before I talk to you.', 'Evasive', {})]);
+    add('Will you be busy in the transfer market?', [A('We will look for the right men, not for headlines.', 'Calm', { t: .5 }), A('Yes. This squad needs strengthening.', 'Honest', { t: -1, b: .5 }), A('I trust the players I have.', 'Backing', { t: 1.5 })]);
+    return Q; }
   if (kind === 'pre' && ctx.nt){
     const n = S.ntJob.n, dq = ntQ(n) - ntQ(oc), insq = new Set(sq.map(p => p.id)), left = (NT_POOL().get(n) || []).filter(p => !insq.has(p.id) && !(S.pl[p.id] || {}).injD).sort((a, b) => ovrNow(b) - ovrNow(a))[0];
     if (ctx.big) add(`${ctx.big}. Can ${n} go all the way?`, [A("Why not? We fear nobody.", 'Bold', { t: 2, n: .01, bold: 1 }), A("We respect everyone and take it one game at a time.", 'Calm', { t: 1, n: .005 }), A("The whole country is behind us. We'll give everything.", 'Passionate', { t: 2, n: .008 })]);
@@ -10822,9 +10831,9 @@ function pressQs(kind, ctx){
 }
 // is there a conference before this match? (always for the big ones, now and then otherwise)
 // a conference left waiting: the next day (or once the game it was about has been played) your assistant goes instead
-function pressExpire(){ const Pz = S && S.press; if (!Pz || Pz.done) return; const late = daysBetween(Pz.d || S.date, S.date) >= (Pz.kind === 'pre' ? 1 : 2);
+function pressExpire(){ const Pz = S && S.press; if (!Pz || Pz.done) return; const late = daysBetween(Pz.d || S.date, S.date) >= (Pz.kind === 'pre' ? 1 : Pz.kind === 'intro' ? 7 : 2);
   if (!late) return; Pz.done = true; const a = assOf(), line = `You did not make it to the press room, so ${a ? esc(a.n) : 'your assistant'} faced the press for you and kept it simple.`;
-  const it = S.news.find(n => n.d === Pz.d && /^(Press conference|Post-match press conference)/.test(n.t));   // the invitation itself says how it went, rather than another message
+  const it = S.news.find(n => n.d === Pz.d && /^(Press conference|Post-match press conference|Your first press conference)/.test(n.t));   // the invitation itself says how it went, rather than another message
   if (it){ it.b = `<p>${line}</p>`; delete it.a; delete it.go; delete it.do; } }
 function pressTick(){
   try { pressExpire(); } catch (e) {}
@@ -10843,9 +10852,10 @@ function pressTick(){
   pressOpen('pre', { d: nx.date, opp, derby, big, comp, key });
 }
 function pressOpen(kind, ctx){
-  if (respAss('press')){ const a = assOf(); news('board', kind === 'pre' ? 'Press conference' : 'Post-match press conference', `${a ? esc(a.n) : 'Your assistant'} faced the press for you and kept it simple.`); return; }
+  if (respAss('press') && kind !== 'intro'){ const a = assOf(); news('board', kind === 'pre' ? 'Press conference' : 'Post-match press conference', `${a ? esc(a.n) : 'Your assistant'} faced the press for you and kept it simple.`); return; }
   const qs = pressQs(kind, ctx); if (!qs.length) return;
   S.press = { kind, ctx, qs, i: 0, ans: [], done: false, d: S.date };
+  if (kind === 'intro'){ news('board', 'Your first press conference', `The press want to meet the new ${esc(club(me()).name)} manager: who you are, what you want, what you make of the squad. Open it from here or from the Press Room.`, { id: 'press', go: [{ l: 'To the press room', v: { s: 'press' } }] }); return; }
   news('board', kind === 'pre' ? `Press conference: ${pressUs(ctx)} v ${pressOpp(ctx)}` : `Post-match press conference${ctx.nt ? ': ' + pressUs(ctx) : ''}`, kind === 'pre' ? `The press want to hear from you before ${ctx.comp ? esc(ctx.comp) + ' against ' : ''}${esc(pressOpp(ctx))}. Answer their questions, or send your assistant.` : `The press want your view on the game against ${esc(pressOpp(ctx))}.`, { id: 'press' });
 }
 // after a result that makes headlines
@@ -10880,13 +10890,13 @@ function pressClose(skip){
   if (skip){ if (!Pz.ctx.nt) S.conf = clamp(S.conf - .5, 0, 100); news('board', 'Your assistant faced the press', 'Your assistant manager took the press conference. Nothing he said will make the headlines.'); return; }
   const best = Pz.ans.find(x => ['Bold', 'Critical', 'Referee', 'Passionate', 'Demanding'].includes(x.tone)) || Pz.ans[0];
   (S.prLog = S.prLog || []).unshift({ d: Pz.d, k: Pz.kind, o: pressOpp(Pz.ctx), ans: Pz.ans.map(x => ({ q: x.q, a: x.a, t: x.tone })) }); S.prLog = S.prLog.slice(0, 8);
-  news('club', `${S.manager}: "${best.a.replace(/[.!]$/, '')}"`, `${Pz.kind === 'pre' ? 'Before the game against' : 'After the game against'} ${esc(pressOpp(Pz.ctx))} you told the press:${Pz.ans.map(x => `<br><span class="dim">${esc(x.q)}</span><br><b>"${esc(x.a)}"</b>`).join('')}`);
+  news('club', `${S.manager}: "${best.a.replace(/[.!]$/, '')}"`, `${Pz.kind === 'intro' ? 'At your unveiling' : `${Pz.kind === 'pre' ? 'Before the game against' : 'After the game against'} ${esc(pressOpp(Pz.ctx))}`} you told the press:${Pz.ans.map(x => `<br><span class="dim">${esc(x.q)}</span><br><b>"${esc(x.a)}"</b>`).join('')}`);
 }
 function scrPress(){
   const Pz = S.press;
   if (!Pz || (Pz.done && Pz.d !== S.date)){ pressRoom(); return; }
   const outs = PRESS_OUT[HOME] || PRESS_OUT.ENG, cur = Pz.qs[Pz.i], last = Pz.ans[Pz.ans.length - 1];
-  const [hk1, hk2] = Pz.ctx.nt ? kitN(S.ntJob ? S.ntJob.n : '') : kitOf(me()), head = `<div class="ovclub" style="--k1:${hk1};--k2:${hk2}">${Pz.ctx.nt ? `<span class="bigflag">${flagOf(pressUs(Pz.ctx))}</span>` : crest(me(), 'bigcr')}<div class="ovci"><div class="ovcn">${Pz.kind === 'pre' ? 'Pre-match' : 'Post-match'} press conference</div><div class="small dim">${esc(pressUs(Pz.ctx))} v ${esc(pressOpp(Pz.ctx))}${Pz.ctx.comp ? ' · ' + esc(Pz.ctx.comp) : ''} · ${fmtDate(Pz.ctx.d)}</div></div></div>`;
+  const [hk1, hk2] = Pz.ctx.nt ? kitN(S.ntJob ? S.ntJob.n : '') : kitOf(me()), head = `<div class="ovclub" style="--k1:${hk1};--k2:${hk2}">${Pz.ctx.nt ? `<span class="bigflag">${flagOf(pressUs(Pz.ctx))}</span>` : crest(me(), 'bigcr')}<div class="ovci"><div class="ovcn">${Pz.kind === 'intro' ? 'Your first' : Pz.kind === 'pre' ? 'Pre-match' : 'Post-match'} press conference</div><div class="small dim">${Pz.kind === 'intro' ? `The new manager of ${esc(pressUs(Pz.ctx))}` : `${esc(pressUs(Pz.ctx))} v ${esc(pressOpp(Pz.ctx))}`}${Pz.ctx.comp ? ' · ' + esc(Pz.ctx.comp) : ''} · ${fmtDate(Pz.ctx.d)}</div></div></div>`;
   const past = Pz.ans.map(x => `<div class="ovc" style="margin-bottom:8px"><div class="small dim">${esc(x.q)}</div><div><b>"${esc(x.a)}"</b> <span class="small dim">(${esc(x.tone)})</span></div><div class="small yel">${esc(x.r)}</div></div>`).join('');
   const body = Pz.done ? `${head}${past}<p class="dim">The conference is over.</p><div class="tools"><button class="btn go" id="prdone">Back</button></div>`
     : `${head}${past}<div class="ovc"><div class="ovh"><span>${esc(outs[(Pz.i * 7 + Pz.qs.length) % outs.length])}</span><span class="small dim">Question ${Pz.i + 1} of ${Pz.qs.length}</span></div><p style="font-size:16px;margin:8px 0 12px"><b>${esc(cur.q)}</b></p>

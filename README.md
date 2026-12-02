@@ -1114,3 +1114,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Report grades say what they are measured against: a line under them (and the Ability column tip) explains they are for your club, against your best eleven, so the same man grades higher at a smaller club.
 
 - New game: the name screen is now "About You" and holds the nationality too (a list, set to the one you chose last time), so the separate nationality screen is gone.
+
+- A first press conference waits when you take over a club (four questions: why the job, the board's target, the fans' favourite, the market); the onboarding press step opens it. New onboarding step: Choose your captains (Dressing Room), which can be left to the assistant.
