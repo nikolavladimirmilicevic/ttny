@@ -1086,3 +1086,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - What the fans, the board and the dressing room make of your game (supporters delighted, sent to the stands, players want a word) is dated that evening, after the result, not the morning before it. Attribute arrows only for a real move (half a point or more), not rounding flicker. Friendly scores back to home-first like every other list.
 
 - Always home first, away second: odds are 1 X 2 everywhere (club and national), and every score (form strips and their tooltips, last-ten ratings, opponent form, results lists, data hub, biggest win) reads home-away; an away win shows as 0-4 at Brighton.
+
+- Transfermarkt 2.12.2026 (Championship values of 1.12): Fer López 25, Isaac Price 22, Galbraith 16, Cozier-Duberry 15, Mukasa 15, Jhon Solís 12, Gudjohnsen 10 (contract 2028), Tanganga 7 (€M). Free agents, Serie A and DFB-Pokal facts already matched.
