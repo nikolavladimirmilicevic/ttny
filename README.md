@@ -1146,3 +1146,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Foreign clubs the data knows only a few men of are made up to eighteen with players of their level (deterministic, never in the save). Market values: past about 150m a rise counts half; form moves a value by 15% at most.
 
 - A side is never short in a match while its club has men: empty places go to whoever is left. Each club's academy replaces the men who retire from it (up to six a summer), so the world no longer shrinks year on year.
+
+- Foreign clubs have an academy: each summer a youngster or so comes through (more when old men leave), deterministic and never in the save; past 34 only a man still among his club's best fourteen stays on the foreign list. Club World Cup: each match carries its own group in its label and news.

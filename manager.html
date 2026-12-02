@@ -3115,7 +3115,7 @@ function onContinue(){
   if (ev.k === 'fic'){ const x0 = S.fic.st[S.fic.cur]; ficFill(x0); if (x0.h && x0.a && (x0.h === me() || x0.a === me())){ startLive(x0.h, x0.a, { cup: `${FIC} ${FIC_STEP[x0.k]}`, fic: true, mo: () => ({ neutral: !!x0.neutral }) }); return; } finishFIC(null); view(); return; }
   if (ev.k === 'usc'){ const u = S.usc; if (u.h === me() || u.a === me()){ startLive(u.h, u.a, { cup: USC, usc: true, mo: () => ({ neutral: true }) }); return; } finishUSC(null); view(); return; }
   if (ev.k === 'cwc'){ const W = S.cwc, d0 = W.days[W.cur], mine = d0.m.find(x => x.h === me() || x.a === me()), mo = m => ({ neutral: true, noPens: d0.st == null });
-    if (mine){ startLive(mine.h, mine.a, { cup: cwcLabel(d0), cwc: true, mo, others: d0.m.filter(x => x !== mine && (LG.has(x.h) || LG.has(x.a))) }); return; } finishCWC(null); view(); return; }
+    if (mine){ startLive(mine.h, mine.a, { cup: cwcLabel(d0, mine), cwc: true, mo, others: d0.m.filter(x => x !== mine && (LG.has(x.h) || LG.has(x.a))) }); return; } finishCWC(null); view(); return; }
   if (ev.k === 'eu'){
     const c = S.eu.c[ev.c], d0 = c.days[c.cur], mine = d0.m.find(x => x.h === me() || x.a === me());
     if (mine){ startLive(mine.h, mine.a, { cup: euLabel(ev.c, d0), eu: ev.c, mo: m => euOpts(c, d0.m.find(x => x.h === m.h && x.a === m.a) || mine), others: d0.m.filter(x => x !== mine && (LG.has(x.h) || LG.has(x.a))) }); return; }
@@ -3364,7 +3364,7 @@ function euFill(E){
       const t = L[clamp(lo + Math.floor((r() - .5) * 10), 0, L.length - 1)], d = t.ovr - ovr, a = {}, rr = {};
       for (const [x, v] of Object.entries(t.a)) a[x] = clamp(Math.round(v - d + (r() - .5) * 4), 35, 99); for (const [x, v] of Object.entries(t.r)) rr[x] = clamp(Math.round(v - d), 30, 99); rr[prim] = ovr;
       let no = 2 + k; while (used.has(no)) no++; used.add(no); const age = 19 + Math.floor(r() * 14);
-      E.players.push({ id: -(2e7 + c.id * 40 + k), n: `${pool[Math.floor(r() * pool.length)][0]} ${pool[Math.floor(r() * pool.length)].slice(-1)[0]}`, nat, age, no, club: c.id, prim, pos: [prim], ht: t.ht, wt: t.wt, a, r: rr, ovr, val: +Math.max(.2, 2 ** ((ovr - 70) / 4) * (age <= 23 ? 1.4 : age >= 31 ? .6 : 1)).toFixed(1), style: t.style, inj: 1 + Math.floor(r() * 3), eu: 1, wx: 1 });
+      E.players.push({ id: -(1e9 + c.id * 64 + k), n: `${pool[Math.floor(r() * pool.length)][0]} ${pool[Math.floor(r() * pool.length)].slice(-1)[0]}`, nat, age, no, club: c.id, prim, pos: [prim], ht: t.ht, wt: t.wt, a, r: rr, ovr, val: +Math.max(.2, 2 ** ((ovr - 70) / 4) * (age <= 23 ? 1.4 : age >= 31 ? .6 : 1)).toFixed(1), style: t.style, inj: 1 + Math.floor(r() * 3), eu: 1, wx: 1 });
       n++; if (prim === 'GK') g++; }
   }
 }
@@ -3382,6 +3382,26 @@ function euLoad(){
    age (each his own way, the same in every game), the clubs keeping roughly their level (the players move together so
    a club's best fourteen average what they did); past 36 a man retires if his club still has 18 without him. Players
    you have signed from abroad are yours (in S.gen) and leave the foreign list */
+function euYouth(c, sq, yrs){
+  const E = D.eu, G = E._yg = E._yg || new Map(), out = [];
+  if (!E._T){ E._T = {}; for (const p of D.all || []) if (p.a && p.r && p.prim) (E._T[p.prim] = E._T[p.prim] || []).push(p); for (const k in E._T) E._T[k].sort((a, b) => a.ovr - b.ovr); }
+  const POSS = ['GK', 'CB', 'CB', 'LB', 'RB', 'DMF', 'CMF', 'CMF', 'AMF', 'LMF', 'RMF', 'LWF', 'RWF', 'CF', 'CF'], nat = NAT3[c.ctry] || (sq[0] || {}).nat || '';
+  const pool = sq.length ? sq.map(p => String(p.n || 'A B').split(' ')).filter(x => x.length > 1) : [['Alex', 'Novak']];
+  for (let y = 1; y <= yrs; y++){
+    const r = rng(`euy-${c.id}-${y}`), gone = sq.filter(p => p._b.age + y === 35).length, n = Math.min(4, gone + (r() < .45 ? 1 : 0));
+    for (let k = 0; k < n; k++){ const id = -(2e9 + c.id * 2000 + y * 20 + k);
+      let p = G.get(id);
+      if (!p){ const prim = POSS[Math.floor(r() * POSS.length)], ovr = Math.round((c._q || c.q || 65) - 16 + r() * 8), L = E._T[prim] || E._T.CMF; if (!L || !L.length) continue;
+        let lo = 0, hi = L.length; while (lo < hi){ const m = (lo + hi) >> 1; if (L[m].ovr < ovr) lo = m + 1; else hi = m; }
+        const t = L[clamp(lo + Math.floor((r() - .5) * 10), 0, L.length - 1)], d = t.ovr - ovr, a = {}, rr = {};
+        for (const [x, v] of Object.entries(t.a)) a[x] = clamp(Math.round(v - d + (r() - .5) * 4), 35, 99); for (const [x, v] of Object.entries(t.r)) rr[x] = clamp(Math.round(v - d), 30, 99); rr[prim] = ovr;
+        p = { id, n: `${pool[Math.floor(r() * pool.length)][0]} ${pool[Math.floor(r() * pool.length)].slice(-1)[0]}`, nat, age: 17, no: 40 + y * 3 + k, club: c.id, prim, pos: [prim], ht: t.ht, wt: t.wt, a, r: rr, ovr, val: .3, style: t.style, inj: 1 + Math.floor(r() * 3), eu: 1, wx: 1 };
+        p._b = { age: 17 - y, ovr, a: { ...a }, r: { ...rr } }; G.set(id, p); }
+      // his growth from the summer he came through (the same curve as every foreign player)
+      let v = 0; for (let z = y; z < yrs; z++){ const ag = 17 + (z - y), x = rng(`eua-${id}-${z}`)(); v += ag <= 20 ? 1.5 + x * 3 : ag <= 23 ? .5 + x * 2 : ag <= 28 ? -.5 + x : -1.5 + x; }
+      p._dv = v; p.club = c.id; out.push(p); } }
+  return out;
+}
 function euApply(){
   if (!D.eu) return;
   const yrs = Math.max(0, S.season - (D.eu.season || D.season)), out = new Set(S.euOut || []), dv = new Map();
@@ -3391,7 +3411,9 @@ function euApply(){
   const act = [];
   for (const c of D.eu.clubs){ const sq = D.euAll.filter(p => p.club === c.id && dv.has(p.id));
     // past 36 a man goes at the end of a season: in the first one everyone in the data plays (Messi, Suárez, Sommer)
-    let keep = sq.filter(p => !yrs || p._b.age + yrs <= 36); if (keep.length < 18) keep = sq.slice().sort((a, b) => a._b.age - b._b.age).slice(0, Math.max(18, keep.length));
+    const Y = yrs ? euYouth(c, sq, yrs).filter(y => !out.has(y.id)) : []; for (const y of Y) dv.set(y.id, y._dv);   // the club's academy (euYouth)
+    const top14 = new Set(sq.slice().sort((a, b) => (b._b.ovr + dv.get(b.id)) - (a._b.ovr + dv.get(a.id))).slice(0, 14));   // past 34 only a man still among the club's best fourteen stays on the list (the rest drop down a level or stop)
+    let keep = sq.filter(p => !yrs || p._b.age + yrs <= 34 || (p._b.age + yrs <= 36 && top14.has(p))).concat(Y); if (keep.length < 18) keep = keep.concat(sq.filter(p => !keep.includes(p)).sort((a, b) => a._b.age - b._b.age).slice(0, 18 - keep.length));
     const top = keep.map(p => p._b.ovr + dv.get(p.id)).sort((a, b) => b - a).slice(0, 14), mean = top.reduce((t, v) => t + v, 0) / Math.max(1, top.length), shift = yrs ? (c._q - mean) * .8 : 0;
     for (const p of keep){ const d = Math.round(dv.get(p.id) + shift); p.age = p._b.age + yrs; p.ovr = clamp(p._b.ovr + d, 40, 95); const dd = p.ovr - p._b.ovr;
       for (const k in p.a) p.a[k] = clamp(p._b.a[k] + dd, 40, 99); for (const k in p.r) p.r[k] = clamp(p._b.r[k] + dd, 30, 99); p.val = +Math.max(.3, 2 ** ((p.ovr - 70) / 4) * (p.age <= 23 ? 1.4 : p.age >= 31 ? .6 : 1)).toFixed(1); act.push(p); }
@@ -3946,14 +3968,14 @@ function cwcKO(st){
   const mine = W.ko.ties.find(t => t.st === st && (t.a === me() || t.b === me()));
   if (mine){ const pr = CWC_PRIZE.ko[st]; S.fin.tv += pr; S.fin.bal += pr; news('comp', `${CWC}: ${CWC_KO[st]}`, `${esc(club(me()).name)} play ${esc(club(mine.a === me() ? mine.b : mine.a).name)}. Reaching this round is worth ${cash(pr)}.`); }
 }
-const cwcLabel = d => d.st == null ? `${CWC}, group ${d.m[0].g}` : `${CWC} ${CWC_KO[d.st]}`;
+const cwcLabel = (d, m) => d.st == null ? `${CWC}, group ${(m || d.m[0]).g}` : `${CWC} ${CWC_KO[d.st]}`;   // each match its own group (a matchday has several)
 function finishCWC(myM, others){
-  const W = S.cwc, d0 = W.days[W.cur], r = rng(`${S.seed}-cwc-${W.y}-${W.cur}`), res = [], label = cwcLabel(d0);
+  const W = S.cwc, d0 = W.days[W.cur], r = rng(`${S.seed}-cwc-${W.y}-${W.cur}`), res = [], label = cwcLabel(d0, d0.m.find(m => m.h === me() || m.a === me()));
   for (const m of d0.m){ let x; const ko = m.st != null;
     if (!LG.has(m.h) && !LG.has(m.a) && !(myM && myM.h === m.h)){ const [g1, g2] = chMatch(m.h, m.a, r, true, .16); x = { h: m.h, a: m.a, s: [g1, g2], p: null, bg: 1, hs: [], inc: [], st: {} };
       if (ko && g1 === g2){ x.p = [3 + Math.floor(r() * 3), 3 + Math.floor(r() * 3)]; if (x.p[0] === x.p[1]) x.p[r() < .5 ? 0 : 1]++; } x.w = g1 > g2 ? m.h : g2 > g1 ? m.a : x.p ? (x.p[0] > x.p[1] ? m.h : m.a) : null; }
     else { const done = myM && myM.h === m.h && myM.a === m.a ? myM : (others || []).find(z => z.h === m.h && z.a === m.a);
-      const M = done ? playOut(done) : playOut(newMatch(m.h, m.a, { cup: label, date: d0.d, neutral: true, noPens: !ko })); apply(M, 'eu'); x = summary(M); }
+      const M = done ? playOut(done) : playOut(newMatch(m.h, m.a, { cup: cwcLabel(d0, m), date: d0.d, neutral: true, noPens: !ko })); apply(M, 'eu'); x = summary(M); }
     res.push(x);
     if (!ko){ for (const [id, gf, ga] of [[m.h, x.s[0], x.s[1]], [m.a, x.s[1], x.s[0]]]){ const t = W.tab[id]; t.p++; t.gf += gf; t.ga += ga; t[gf > ga ? 'w' : gf === ga ? 'd' : 'l']++;
       if (id === me()){ const pr = gf > ga ? CWC_PRIZE.w : gf === ga ? CWC_PRIZE.d : 0; S.fin.tv += pr; S.fin.bal += pr; } } }
@@ -5484,7 +5506,7 @@ function nextFixture(cid){
   if (S.lc && S.lc.stage < 6 && S.lc.alive.concat(S.lc.stage === 1 ? S.lc.wait : []).includes(cid)){ const t0 = (lcDraw() || []).find(isM); L.push({ date: S.lc.dates[S.lc.stage], comp: LC + ' · ' + LC_NAMES[S.lc.stage], m: t0 ? { h: t0.h, a: t0.a } : null }); }
   if (S.usc && !S.usc.res && (S.usc.h === cid || S.usc.a === cid)) L.push({ date: S.usc.date, comp: USC, m: { h: S.usc.h, a: S.usc.a } });
   if (S.fic){ const x = S.fic.st.slice(S.fic.cur).find(x => x.h === cid || x.a === cid); if (x) L.push({ date: x.d, comp: `${FIC} ${FIC_STEP[x.k]}`, m: x.a ? { h: x.h, a: x.a } : null }); }
-  if (S.cwc){ const d = S.cwc.days.slice(Math.max(0, S.cwc.cur)).find(x => !x.res && x.m.some(m => m.h === cid || m.a === cid)); if (d) L.push({ date: d.d, comp: cwcLabel(d), m: d.m.find(m => m.h === cid || m.a === cid) }); }
+  if (S.cwc){ const d = S.cwc.days.slice(Math.max(0, S.cwc.cur)).find(x => !x.res && x.m.some(m => m.h === cid || m.a === cid)); if (d){ const mm = d.m.find(m => m.h === cid || m.a === cid); L.push({ date: d.d, comp: cwcLabel(d, mm), m: mm }); } }
   if (euOn() && euDrawn()) for (const c of Object.values(S.eu.c)){ const d = c.days.slice(c.cur).find(x => x.m.some(m => m.h === cid || m.a === cid)); if (d) L.push({ date: d.d, comp: euLabel(c.k, d), m: d.m.find(m => m.h === cid || m.a === cid) }); }
   // your friendlies count too: the next match is the next one you play, whatever it is
   if (cid === me()){ const f = (S.frs || []).filter(f => !f.res && !f.x && f.d >= S.date).sort((a, b) => a.d < b.d ? -1 : 1)[0]; if (f) L.push({ date: f.d, comp: 'Friendly', m: { h: f.h, a: f.a }, fr: 1 }); }
@@ -5771,7 +5793,7 @@ function fixtureRows(cid){
   if (S.usc && (S.usc.h === cid || S.usc.a === cid)) rows.push({ date: S.usc.date, comp: USC, m: { h: S.usc.h, a: S.usc.a }, rr: S.usc.res, nr: !S.usc.res || S.usc.res.bg ? 1 : 0, eur: S.usc.res && !S.usc.res.bg ? 'usc' : null, neutral: true });
   if (S.fic) S.fic.st.forEach(x => { if (x.h !== cid && x.a !== cid) return; rows.push({ date: x.d, comp: `${FIC} ${FIC_STEP[x.k]}`, m: { h: x.h, a: x.a || x.h }, rr: x.res, nr: !x.res || x.res.bg ? 1 : 0, eur: x.res && !x.res.bg ? `fic|${x.k}|0` : null, neutral: !!x.neutral }); });
   if (S.cwc) S.cwc.days.forEach((d, di) => { const i = d.m.findIndex(m => m.h === cid || m.a === cid); if (i < 0) return; const rr = d.res && d.res[i];
-    rows.push({ date: d.d, comp: cwcLabel(d), m: d.m[i], rr, nr: !rr || rr.bg ? 1 : 0, eur: rr && !rr.bg ? `cwc|${di}|${i}` : null, neutral: true }); });
+    rows.push({ date: d.d, comp: cwcLabel(d, d.m[i]), m: d.m[i], rr, nr: !rr || rr.bg ? 1 : 0, eur: rr && !rr.bg ? `cwc|${di}|${i}` : null, neutral: true }); });
   if (S.euq && S.euq.s === S.season) for (const f of S.euq.fx) if (f.h === cid || f.a === cid) rows.push({ date: f.d, comp: euqLabel(f), m: { h: f.h, a: f.a }, rr: f.res, nr: 1 });
   if (cid === S.club) for (const f of S.frs || []) if (!f.x) rows.push({ date: f.d, comp: 'Friendly', m: { h: f.h, a: f.a }, rr: f.res, nr: 1 });
   rows.sort((a, b) => a.date < b.date ? -1 : 1);
