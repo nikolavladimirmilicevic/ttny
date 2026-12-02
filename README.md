@@ -994,3 +994,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Next Match (and everything that looks at your next game: the club overview, the opposition report, preparation, rest) counts your friendlies too: the next match is the next one you play.
 
 - A league record fee is announced only where the data knows the league's record from history (England, Spain, Italy, France, from the world's biggest fees); elsewhere, and below the historic record, nothing is said.
+
+- Space walks through the unread news, oldest first, from any screen; with nothing unread it presses Continue Game (as Enter does; both had stopped finding the button).
