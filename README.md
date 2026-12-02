@@ -1042,3 +1042,7 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A player's profile shows the goalkeeping attributes for goalkeepers only (as in CM), and no up/down arrows until there is a month to compare with.
 - A youngster stepping up from the club's own youth or reserve side is not listed as an arrival.
 - Your date of birth reads in full (15 March 1980) on the Career page; This season appears there once you have played.
+- More empty parts gone: the Development table in Training until someone has changed; in the Dressing Room the relationship boxes with nobody in them, Promises when you have made none, Lowest morale when nobody is below good, promises kept or broken at nil.
+- Another club's player: his morale and condition are not shown (you would not know them).
+- Checked overnight: a whole season played to the second one (August 2027) without an error.
+- The end of the season: the other leagues' champions, cups and relegations in one message (Around the leagues); clubs looking for a manager, men leaving on a free and suspensions on the same day in one message each; a loan return told once.
