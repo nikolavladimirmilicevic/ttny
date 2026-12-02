@@ -1063,3 +1063,6 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - News in order: the result is the first word on a match day, the team of the week and the hat-tricks follow it; briefings and staff reports written after a game keep a morning time; same-day merges look beyond the top message.
 - Home: no repeated season lines in the first season (career table, goals, clubs managed); penalty shoot-outs shown in the form box.
 - Tactics: no rating columns before anyone has played. Captain pick favours regulars. Dressing room groups wrap.
+
+- Seasons after the first end in late May: free weekends first, then Boxing Day, New Year and a few midweek rounds (never Christmas Eve or Day); before, generated seasons ran into June and clashed with the international window.
+- Medical centre lists only players at some risk. Match preview: Your side / Their likely side / The opposition (no repeated club names), league name instead of "League". Finances: transfer budget shown once. Staff abilities note corrected. Departures merge "The dressing room feels it".
