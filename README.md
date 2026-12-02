@@ -986,3 +986,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Sorting by position, everywhere (squad, search, line-ups, ratings): the main position (from the goalkeeper on), then his other green positions, then his lowest yellow, the next yellow and so on, then the reds the same way; a man with fewer comes after. Then the shirt number.
 
 - Sorting by position, everywhere (squad, search, line-ups, ratings), as in the draft game: by the main position, then the second, the third and so on (fewer positions first on a tie), in the draft order GK, CB, RB, LB, DMF, CMF, RMF, LMF, AMF, RWF, LWF, SS, CF; then the shirt number.
+
+- The inbox button is always in the menu bar: red with the count while something is unread (also on the inbox itself), plain "Inbox" when everything is read.
