@@ -1106,3 +1106,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - New responsibility, Team instructions (Matches): left to the assistant or a coach, he sets mentality, passing, tackling and pressing for each opponent the day before the game and says so in a staff note. Otherwise the instructions stay as you set them. The Director profile hands it over.
 
 - Region scouting reports only men you could bring in: within reach of the budget, not at a club far above yours, and not a regular of a bigger club (Red Star was being sent Lamine Yamal and Arda Güler). Player cards in the news use the small crest.
+
+- Extra time: a knockout tie level after 90 minutes (on the night or on aggregate) now plays thirty minutes of extra time, with a break before it (the live match stops as at half-time, clock ET) and half-time in extra time, then penalties. The League Cup goes straight to penalties before its final, as in England. Before, a level tie went to an unseen shoot-out at the final whistle.

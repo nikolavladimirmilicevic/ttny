@@ -2715,7 +2715,13 @@ function step(M){
   if (M.min === 0 && M.half === 1) say(M, null, '', `${M.ref ? esc(M.ref.n) + ' gets the game under way' : 'Kick-off'} at ${esc(club(M.h).venue || club(M.h).name)}. ${esc(M.weather)}, ${M.temp}°C.`);
   M.min++;
   if (M.half === 1 && M.min > 45 + M.add1){ M.half = 2; M.min = 45; M.ht = true; say(M, null, '', `Half-time: ${esc(club(M.h).name)} ${M.H.goals}-${M.A.goals} ${esc(club(M.a).name)}.`); for (const s of [M.H, M.A]) for (const y of s.on) y.e = Math.min(100, y.e + 5); return true; }
-  if (M.half === 2 && M.min > 90 + M.add2){ finish(M); return false; }
+  if (M.half === 2 && M.min > 90 + M.add2){
+    // a knockout tie still level (on the night, or on aggregate): thirty minutes of extra time, then penalties
+    if (M.cup && !M.noPens && !/friendly/i.test(String(M.cup)) && !(typeof LC === 'string' && String(M.cup).startsWith(LC) && !/Final/.test(M.cup)) /* the League Cup goes straight to penalties before its final */ && M.H.goals + (M.agg ? M.agg[0] : 0) === M.A.goals + (M.agg ? M.agg[1] : 0)){
+      M.half = 3; M.min = 90; M.ht = true; say(M, null, 'yel', `Full time: ${esc(club(M.h).name)} ${M.H.goals}-${M.A.goals} ${esc(club(M.a).name)}${M.agg ? `, ${M.H.goals + M.agg[0]}-${M.A.goals + M.agg[1]} on aggregate` : ''}. Level: extra time.`); return true; }
+    finish(M); return false; }
+  if (M.half === 3 && M.min > 105){ M.half = 4; M.min = 105; say(M, null, '', `Half-time in extra time: ${esc(club(M.h).name)} ${M.H.goals}-${M.A.goals} ${esc(club(M.a).name)}.`); return true; }
+  if (M.half === 4 && M.min > 120){ finish(M); return false; }
   minute(M);
   if (M.half === 1 && M.min === 45) say(M, null, 'minor', `The fourth official signals ${M.add1} minute${M.add1 > 1 ? 's' : ''} of added time.`);
   if (M.half === 2 && M.min === 90) say(M, null, 'minor', `${M.add2} minutes of added time.`);
@@ -11138,7 +11144,7 @@ function viewMatch(){
   const L = LIVE, M = L.M, [kh, kh2] = kitOf(M.h), [ka, ka2] = kitOf(M.a);
   if (L.pre){ viewPre(); return; }
   if (MTAB === 'tactics'){ viewMatchTac(); return; }
-  const clock = M.over ? 'FT' : !L.started ? '0' : L.atHT ? 'HT' : label(M);
+  const clock = M.over ? 'FT' : !L.started ? '0' : L.atHT ? (M.half > 2 ? 'ET' : 'HT') : label(M);
   const last = M.feed[M.feed.length - 1] || { t: 'The teams are out.', c: '' };
   const scorers = side => scorerLine(M.hs, side);
   const pct = (from) => { const Z = M.zones.filter(([m, h]) => (h - 1) * 100 + m > from); const hp = Z.length ? Z.filter(z => z[2] === 2).length + Z.filter(z => z[2] === 1).length / 2 : 0; return Z.length ? Math.round(100 * hp / Z.length) : 50; };
@@ -11147,7 +11153,7 @@ function viewMatch(){
   const fel = Date.now() - (L.flashT || 0), fresh = (last.c === 'goal' || last.c === 'red') && fel < 4200, fd = `;animation-delay:-${fel}ms`;   // the flash runs on through re-renders
   const gk = last.c === 'goal' && last.cid != null ? kitOf(last.cid) : null, gst = gk ? `--g1:${gk[0]};--g2:${gk[1]}` : '';
   const bigCls = last.c === 'goal' ? (last.side === 'them' ? 'goal them' : 'goal') : comCls(last);
-  const half = M.over ? 'Full Time' : !L.started ? 'Kick Off' : L.atHT ? 'Half Time' : M.half === 1 ? 'First Half' : 'Second Half';
+  const half = M.over ? 'Full Time' : !L.started ? 'Kick Off' : L.atHT ? (M.half > 2 ? 'Extra Time to Come' : 'Half Time') : M.half === 1 ? 'First Half' : M.half === 2 ? 'Second Half' : 'Extra Time';
   const us = M.h === me() ? M.H : M.A;
   // every page of the match in one row on top
   const tabs = [['overview', 'Overview'], ['stats', 'Stats'], ['zones', 'Zones'], ['report', 'Report'], ['ratings', 'Ratings'], ['scores', 'Scores'], ['table', M.cup || L.cup ? 'Bracket' : 'Table']];
@@ -11210,7 +11216,7 @@ function scorerLine(hs, side){
   return [...by].map(([id, m]) => { const p = P.get(id); return `<span class="sg"><span class="lk" data-lp="${id}">${esc(p ? surname(p.n) : '?')}</span> ${m.join(', ')}</span>`; }).join('; ');
 }
 function viewMatchTac(){
-  const L = LIVE, M = L.M, [kh, kh2] = kitOf(M.h), [ka, ka2] = kitOf(M.a), clock = M.over ? 'FT' : !L.started ? '0' : L.atHT ? 'HT' : label(M);
+  const L = LIVE, M = L.M, [kh, kh2] = kitOf(M.h), [ka, ka2] = kitOf(M.a), clock = M.over ? 'FT' : !L.started ? '0' : L.atHT ? (M.half > 2 ? 'ET' : 'HT') : label(M);
   mframe(`<div class="mclock">${clock}</div><button class="sb go" id="tacback">${L.wasRun ? 'Back to the Match (it runs on)' : 'Back to the Match'}</button><button class="sb" id="taccancel" title="Undo everything done since you came in here, and go back">Cancel</button>${L.why ? `<p class="small yel" style="margin:8px 6px"><b>${L.why}</b></p>` : ''}<p class="small dim" style="margin:8px 6px">The match waits while you are here.</p>`,
     `<div class="mteams"><div class="t" style="background:${kh};color:${kh2}">${crest(M.h, 'mcr')}<span>${esc(club(M.h).name)}</span><b>${M.H.goals}</b></div><div class="t" style="background:${ka};color:${ka2}">${crest(M.a, 'mcr')}<span>${esc(club(M.a).name)}</span><b>${M.A.goals}</b></div></div>${aggLine(M)}
     <div class="banner"><span></span><h1>${esc(club(me()).name)} Tactics<span class="sub">${clock === '0' ? 'Before kick-off' : clock === 'HT' ? 'Half time' : clock === 'FT' ? 'Full time' : `${clock}'`}</span></h1><span></span></div>
