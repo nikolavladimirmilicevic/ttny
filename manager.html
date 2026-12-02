@@ -4300,7 +4300,10 @@ const valueOf = p => cash(p.val * 1e6);
 
 // where we are: a screen and what it shows; back and forward like a browser
 let V = { s: 'home' }, HIST = [], FWD = [], PICK = null, SORT = { k: 'pos', d: 1 };
-function go(v, keep, stay){ const y0 = scrollY; if (!keep && V && LIVE == null) { HIST.push({ ...V, _y: y0 }); if (HIST.length > 60) HIST.shift(); FWD = []; } V = v; PICK = null; view(); scrollTo(0, stay ? y0 : 0); }   // stay: moving sideways (previous / next player or club) keeps the page where it was   // the screen you leave remembers where you were on it
+function go(v, keep, stay){ const y0 = scrollY;
+  // leaving a live match for any other screen: the match waits (paused), and Back comes back to it where you were
+  if (LIVE && !LIVE.M.over && (!LIVE.peek || !HIST.some(x => x._match))){ const L = LIVE; if (L.started && !L.paused){ L.paused = true; L.wasRun = true; clearTimeout(TIMER); } L.peek = true; HIST.push({ _match: 1, _y: y0 }); FWD = []; }
+  else if (!keep && V && (LIVE == null || LIVE.peek)) { HIST.push({ ...V, _y: y0 }); if (HIST.length > 60) HIST.shift(); FWD = []; } V = v; PICK = null; view(); scrollTo(0, stay ? y0 : 0); }   // stay: moving sideways (previous / next player or club) keeps the page where it was   // the screen you leave remembers where you were on it
 const restoreY = () => { const y = V._y || 0; requestAnimationFrame(() => scrollTo(0, y)); };
 const SCREEN_SET = s => go(s);   // (kept for the calendar code)
 /* every name is a way in: a player's, a club's or a competition's name, wherever it is written (news, tables, reports,
@@ -4420,7 +4423,7 @@ function openPlayer(id){ if (!P.get(+id)) return;
 document.addEventListener('dblclick', e => { const el = e.target.closest('[data-dp],[data-pl],[data-lp],[data-prof],[data-sel],[data-cmp],[data-drag^="p:"]'); if (!el) return;
   const id = el.dataset.dp || el.dataset.pl || el.dataset.lp || el.dataset.prof || el.dataset.sel || el.dataset.cmp || (el.dataset.drag || '').slice(2); if (!id || !P.get(+id)) return;
   e.preventDefault(); e.stopPropagation(); openPlayer(id); }, true);
-function backToMatch(){ const L = LIVE; if (!L) return; L.peek = false; MTAB = MTAB === 'tactics' ? 'overview' : MTAB; if (L.wasRun){ L.wasRun = false; L.paused = false; viewMatch(); run(); } else viewMatch(); }
+function backToMatch(y){ const L = LIVE; if (!L) return; L.peek = false; const k = HIST.map(x => !!x._match).lastIndexOf(true); if (k >= 0) HIST = HIST.slice(0, k); FWD = []; MTAB = MTAB === 'tactics' ? 'overview' : MTAB; if (L.wasRun){ L.wasRun = false; L.paused = false; viewMatch(); run(); } else viewMatch(); if (typeof y === 'number') requestAnimationFrame(() => scrollTo(0, y)); }
 function view(){
   if (!D) return;
   if (!S || SETUP_OPEN){ viewSetup(); return; }
@@ -4684,7 +4687,7 @@ function frame(o){
       <div class="bn"><button id="back" ${HIST.length ? '' : 'disabled'}>Back</button><button id="next" ${o.next ? '' : 'disabled'}>Next</button></div>
     </div></div>`;
   const on = (sel, f) => { const el = $(sel); if (el) el.addEventListener('click', f); };
-  const back = () => { if (!HIST.length) return; FWD.push({ ...V, _y: scrollY }); V = HIST.pop(); PICK = null; view(); restoreY(); };
+  const back = () => { if (!HIST.length) return; const h = HIST[HIST.length - 1]; if (h._match && LIVE){ backToMatch(h._y); return; } if (h._match){ HIST.pop(); if (!HIST.length) return; } FWD.push({ ...V, _y: scrollY }); V = HIST.pop(); PICK = null; view(); restoreY(); };
   on('#navb', back); on('#back', back);
   on('#navf', () => { if (!FWD.length) return; HIST.push({ ...V, _y: scrollY }); V = FWD.pop(); view(); restoreY(); });
   wireStrip(); stripAnim(); on('#cont', onContinue); on('#backm', backToMatch); on('#needs', () => { const a = pendingActs()[0]; if (a) go(a.v); });

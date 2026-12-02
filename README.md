@@ -998,3 +998,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Space walks through the unread news, oldest first, from any screen; with nothing unread it presses Continue Game (as Enter does; both had stopped finding the button).
 
 - Squad: Undo (button in the bar, or Ctrl+Z) steps back through the changes to your side one at a time: picks, bench, swaps, clears, the assistant's fill, first team or reserves, the formation. It keeps the last 30 changes of the day.
+
+- During a match, opening a player, a club or any other screen pauses the match; Back walks back through what you opened and, at the end, returns to the match on the tab and at the place you left it (Back to Match still does it in one step).
