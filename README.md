@@ -1049,3 +1049,6 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The empty-section sweep also treats a placeholder line as empty (None yet, No games yet, Nobody yet...): the section goes, and a grid cell left with nothing goes too. Whole-screen messages stay.
 - Nation overview: no empty Recent results or Unavailable, no 0-goal in-form man; Jobs: one line when no club is looking and nobody is under pressure, otherwise only the part with something in it.
 - Saves are gzipped (the browser's own compression) and written in the background: a season's save had grown to some 4.4 million characters by March, near what a browser keeps for a site (a second save slot would not have fitted); gzipped it is about a quarter of that. Older plain saves still load; export and import work as before.
+- Squad Planner rows use the PES names (GK, RB, CB, LB, DMF, CMF, LMF/RMF, AMF, LWF/RWF, CF) instead of CM's DR, DC, MC, AMC, ST.
+- Tactics: the men not in the squad are listed by position (no longer by hidden ability). Data Hub with no official game yet: one line.
+- Internationals in a second season: a scorer who has left the game no longer breaks the screens.

@@ -5792,7 +5792,7 @@ function boardWeek(){
   const t = S.tac[me()], slots = slotsOf(t);
   return { live: false, t, slots,
     places: slots.map(([code, x, y], i) => { const id = t.xi[i]; return { i, code, x, y, id, p: id ? P.get(id) : null, e: id ? ps(id).cond : 0 }; }),
-    bench: t.bench.slice(), rest: squadOf(me()).filter(p => !t.xi.includes(p.id) && !t.bench.includes(p.id)).sort((a, b) => ovrNow(b) - ovrNow(a)).map(p => p.id),
+    bench: t.bench.slice(), rest: squadOf(me()).filter(p => !t.xi.includes(p.id) && !t.bench.includes(p.id)).sort((a, b) => posKey(a).localeCompare(posKey(b)) || (a.no || 99) - (b.no || 99)).map(p => p.id),
     put(id, i){ const p = P.get(id); if (!avail(id)) return toast(`${cmName(p.n)} is not available.`);
       if (!canPlay(p, slots[i][0])) toast(`${cmName(p.n)} is out of position at ${slots[i][0]}.`);
       const old = t.xi[i], was = t.xi.indexOf(id), bj = t.bench.indexOf(id); if (was >= 0) t.xi[was] = old || null; t.xi[i] = id;
@@ -8062,9 +8062,9 @@ function coachRepHTML(p){
 }
 /* ==== squad planner: your squad position by position, this season and the next two, as your assistant sees it:
    who is under contract, who is getting old, who should grow, and where the gaps are ==== */
-const SP_ROWS = [['GK', 'Goalkeepers', p => p.prim === 'GK', 2, 'GK'], ['DR', 'Right-backs', p => p.prim === 'RB', 2, 'FB'], ['DC', 'Centre-backs', p => p.prim === 'CB', 4, 'CB'], ['DL', 'Left-backs', p => p.prim === 'LB', 2, 'FB'],
-  ['DM', 'Defensive midfield', p => p.prim === 'DMF', 2, 'DMF'], ['MC', 'Central midfield', p => p.prim === 'CMF', 3, 'CMF'], ['ML/MR', 'Wide midfield', p => ['LMF', 'RMF'].includes(p.prim), 2, 'W'],
-  ['AMC', 'Attacking midfield', p => ['AMF', 'SS'].includes(p.prim), 2, 'AMF'], ['AML/AMR', 'Wingers', p => ['LWF', 'RWF'].includes(p.prim), 2, 'W'], ['ST', 'Strikers', p => p.prim === 'CF', 3, 'CF']];
+const SP_ROWS = [['GK', 'Goalkeepers', p => p.prim === 'GK', 2, 'GK'], ['RB', 'Right-backs', p => p.prim === 'RB', 2, 'FB'], ['CB', 'Centre-backs', p => p.prim === 'CB', 4, 'CB'], ['LB', 'Left-backs', p => p.prim === 'LB', 2, 'FB'],
+  ['DMF', 'Defensive midfield', p => p.prim === 'DMF', 2, 'DMF'], ['CMF', 'Central midfield', p => p.prim === 'CMF', 3, 'CMF'], ['LMF/RMF', 'Wide midfield', p => ['LMF', 'RMF'].includes(p.prim), 2, 'W'],
+  ['AMF', 'Attacking midfield', p => ['AMF', 'SS'].includes(p.prim), 2, 'AMF'], ['LWF/RWF', 'Wingers', p => ['LWF', 'RWF'].includes(p.prim), 2, 'W'], ['CF', 'Strikers', p => p.prim === 'CF', 3, 'CF']];
 function clubPlan(cid, o){
   const lv = myLevel(), sp = assSpread(), ln = S.loans || {};
   const est = (p, j) => { const r = rng(`sp-${p.id}-${S.season}`), base = ovrNow(p) + (r() * 2 - 1) * sp * .6; let v = base; for (let y = 0; y < j; y++){ const ag = p.age + y; v += ag < 24 ? Math.min(4, 1.7 * potOf(p)) * (.7 + r() * .6) : ag >= 31 ? -1.5 - r() : 0; } return v; };
@@ -9304,7 +9304,8 @@ function clubData(cid, o){
   const us = x => x.m.h === me() ? 0 : 1, r1 = v => (+v).toFixed(1);
   const T = rows.reduce((t, x) => { const k = us(x); t.n++; t.gf += x.rr.s[k]; t.ga += x.rr.s[1 - k]; t.xg += x.rr.st.xg[k]; t.xa += x.rr.st.xg[1 - k]; t.sh += x.rr.st.sh[k]; t.sa += x.rr.st.sh[1 - k]; t.sot += x.rr.st.sot[k]; return t; }, { n: 0, gf: 0, ga: 0, xg: 0, xa: 0, sh: 0, sa: 0, sot: 0 });
   let body;
-  if (tab === 'team'){
+  if (tab === 'team' && !rows.length) body = '<p class="empty">No official games yet this season: the numbers start with the first.</p>';
+  else if (tab === 'team'){
     const last = rows.slice(-12), mx = Math.max(3, ...last.flatMap(x => [x.rr.st.xg[us(x)], x.rr.s[us(x)], x.rr.st.xg[1 - us(x)]]));
     const W = 640, H = 170, bw = W / Math.max(1, last.length);
     const svg = last.length ? `<svg viewBox="0 0 ${W} ${H + 34}" class="dhc" role="img" aria-label="Expected goals by match">${last.map((x, i) => { const k = us(x), xg = x.rr.st.xg[k], xa = x.rr.st.xg[1 - k], g = x.rr.s[k], X = i * bw + bw * .18, w = bw * .3, y = v => H - v / mx * (H - 10);
