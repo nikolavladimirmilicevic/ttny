@@ -980,3 +980,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 
 - Europe: the league phase is drawn on 28 August. Before then the opponents and dates are unknown everywhere (the news, the Europe screen, the fixtures, the next match); on the day the draw comes in the news with your eight games.
 - Media predictions carry the bookmakers' prices: to win the league (the top four, and you) and to go down (the bottom four, and you if in the bottom half).
+
+- Squad sorted by position: the line, the exact position, then the eleven, the bench and the rest, then the shirt number (no longer by hidden ability).
