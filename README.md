@@ -1014,3 +1014,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A player who has just signed (in the game, or for real in the summer before it) is not for sale for about half a year: no bids for him (your new signings included, unless you transfer-list him) and no club buys him.
 
 - No second striker (SS) anywhere, as in the draft game: an SS is a centre-forward (merged into CF when the game loads; the pipeline maps Transfermarkt's Second Striker to CF).
+
+- Match ratings are coloured the same everywhere: green from 7.0, yellow from 6.3, red below (pitch, substitutes, live match, squad form, profile).
