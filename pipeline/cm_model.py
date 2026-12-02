@@ -385,7 +385,7 @@ def _fold(s):
 
 TM_POS = {'goalkeeper': 'GK', 'centre-back': 'CB', 'left-back': 'LB', 'right-back': 'RB', 'defensive midfield': 'DMF',
           'central midfield': 'CMF', 'attacking midfield': 'AMF', 'left midfield': 'LMF', 'right midfield': 'RMF',
-          'left winger': 'LWF', 'right winger': 'RWF', 'second striker': 'SS', 'centre-forward': 'CF'}
+          'left winger': 'LWF', 'right winger': 'RWF', 'second striker': 'CF', 'centre-forward': 'CF'}
 
 
 try:
@@ -1390,7 +1390,7 @@ CH_KIT = {'West Ham United': ['#7A263A', '#1BB1E7'], 'Wolverhampton Wanderers': 
           'Bolton Wanderers': ['#FFFFFF', '#263C7E'], 'Cardiff City': ['#0070B5', '#FFFFFF'], 'Lincoln City': ['#E21C23', '#FFFFFF']}
 CH_POS = {'Goalkeeper': 'GK', 'Centre-Back': 'CB', 'Left-Back': 'LB', 'Right-Back': 'RB', 'Defensive Midfield': 'DMF',
           'Central Midfield': 'CMF', 'Attacking Midfield': 'AMF', 'Left Winger': 'LWF', 'Right Winger': 'RWF',
-          'Centre-Forward': 'CF', 'Left Midfield': 'LMF', 'Right Midfield': 'RMF', 'Second Striker': 'SS', 'Striker': 'CF', 'Midfielder': 'CMF'}
+          'Centre-Forward': 'CF', 'Left Midfield': 'LMF', 'Right Midfield': 'RMF', 'Second Striker': 'CF', 'Striker': 'CF', 'Midfielder': 'CMF'}
 GK_KEYS = ('ga', 'gc', 'gl', 'gr', 'gh')
 
 
