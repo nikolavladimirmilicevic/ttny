@@ -1000,3 +1000,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Squad: Undo (button in the bar, or Ctrl+Z) steps back through the changes to your side one at a time: picks, bench, swaps, clears, the assistant's fill, first team or reserves, the formation. It keeps the last 30 changes of the day.
 
 - During a match, opening a player, a club or any other screen pauses the match; Back walks back through what you opened and, at the end, returns to the match on the tab and at the place you left it (Back to Match still does it in one step).
+
+- Substitutions: five in a competitive game and a sixth in extra time; in a club friendly up to eleven, with everyone fit who is not in the eleven on the bench (up to 12), and the other managers change more and earlier; in an international friendly six.

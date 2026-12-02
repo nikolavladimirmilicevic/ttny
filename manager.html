@@ -2470,10 +2470,15 @@ function derbyOf(h, a){
   if (!DERBY_IX && C.size){ DERBY_IX = new Map(); const byName = new Map(everyClub().map(c => [c.name, c.id])); for (const [x, y, n] of DERBIES){ const i = byName.get(x), j = byName.get(y); if (i != null && j != null){ DERBY_IX.set(i + '-' + j, n); DERBY_IX.set(j + '-' + i, n); } } }
   return (DERBY_IX && DERBY_IX.get(h + '-' + a)) || null;
 }
+// substitutions allowed: five in a competitive game and a sixth in extra time; in a club friendly up to eleven (the clubs
+// agree it), in an international friendly six
+const subMax = M => M && /friendly/i.test(String(M.cup || '')) ? (ntOfC(M.h) || ntOfC(M.a) ? 6 : 11) : M && M.half > 2 ? 6 : 5;
 function newMatch(h, a, opts = {}){
   const cond = opts.cond || matchConditions(h, a, opts.date || S.date);
   const M = { h, a, min: 0, add1: 1 + Math.floor(Math.random() * 3), add2: 2 + Math.floor(Math.random() * 4), half: 1, feed: [], over: false, live: !!opts.live, cup: opts.cup || null, noPens: !!opts.noPens, agg: opts.agg || null, neutral: !!opts.neutral, mom: null, hs: [], zones: [], inc: [], ...cond };
   M.H = sideOf(h, true); M.A = sideOf(a, false);
+  // a club friendly: everyone fit who is not in the eleven can come on (a bench of up to 12), so all eleven changes are possible
+  if (subMax(M) > 6) for (const sd of [M.H, M.A]){ const used = new Set([...sd.on.map(x => x.id != null ? x.id : x), ...sd.bench]); const more = squadOf(sd.cid).filter(p => !used.has(p.id) && avail(p.id) && !onLoan(p)).map(p => p.id); sd.bench = [...sd.bench, ...more].slice(0, 12); }
   M.derby = derbyOf(h, a);
   return M;
 }
@@ -2560,7 +2565,7 @@ function injure(M, side, who_){
   if (!substitute(M, side, x, true)) off(side, x);
 }
 function substitute(M, side, out, forced, inId){
-  if (side.subs >= 5) return false;
+  if (side.subs >= subMax(M)) return false;
   let pos = out.pos; const cands = side.bench.map(id => P.get(id)).filter(p => p && avail(p.id)), tier = (p, c) => { const k = fitTier(p, c); return k < 0 ? 99 : k; };
   const p = inId ? P.get(inId) : cands.sort((a, b) => tier(a, pos) - tier(b, pos) || fitIn(b, pos) - fitIn(a, pos))[0];
   if (!p) return false;
@@ -2583,7 +2588,7 @@ function aiManage(M, side){
   const diff = side === M.H ? M.H.goals - M.A.goals : M.A.goals - M.H.goals;
   // the computer's managers change their approach late on: chase a game they are losing, protect a lead
   if (!yours && M.half === 2 && (M.min === 70 || M.min === 80)){ if (diff < 0 && side.t.men < 4){ side.t.men++; say(M, side, 'minor', `${esc(club(side.cid).name)} push more men forward.`); } else if (diff > 0 && side.t.men > 1 && M.min === 80){ side.t.men--; say(M, side, 'minor', `${esc(club(side.cid).name)} sit back to protect their lead.`); } }
-  if (M.half < 2 || M.min < 58 || side.subs >= 5 || Math.random() > (M.min > 75 ? .35 : .12)) return;
+  if (M.half < 2 || M.min < (subMax(M) > 6 ? 46 : 58) || side.subs >= subMax(M) || Math.random() > (M.min > 75 ? .35 : .12)) return;
   const tired = side.on.filter(x => x.pos !== 'GK' && !x.sub).sort((a, b) => a.e - b.e)[0];
   if (tired && (tired.e < 72 || diff < 0 && M.min > 65)) substitute(M, side, tired, false);
 }
@@ -5780,7 +5785,7 @@ function boardLive(){
   const L = LIVE, M = L.M, us = M.h === me() ? M.H : M.A, them = us === M.H ? M.A : M.H, t = us.t, slots = slotsOf(t) || [];
   const places = livePlaces(M, us);
   return { live: true, M, them, t, slots, us, places, bench: us.bench.filter(id => P.get(id)), rest: [],
-    put(id, i){ if (M.over) return toast('The match is over.'); if (us.subs >= 5) return toast('No more substitutions allowed.');
+    put(id, i){ if (M.over) return toast('The match is over.'); if (us.subs >= subMax(M)) return toast('No more substitutions allowed.');
       const out = us.on[i]; if (!out) return; if (!avail(id)) return toast(`${cmName(P.get(id).n)} is not available.`);
       return substitute(M, us, out, false, id) || false; },
     swap(i, j){ const a = us.on[i], b = us.on[j]; if (!a || !b) return;
@@ -5823,7 +5828,7 @@ function boardHTML(B){
     return `<div class="tbrow ${sel === 'p:' + id ? 'sel' : ''} ${out ? 'c-out' : ''}" data-drag="p:${id}" data-drop="${where}"><span class="pos">${p.prim}</span><span class="nm"><b class="${nameCls(p)}">${esc(cmName(p.n))}</b>${playerFlags(p)}<span class="small dim"> ${cmPos(p.pos, p)}</span></span><span class="rt2" title="Average match rating this season">${(() => { const v = avgRt(q); return v === '-' ? '<span class="dim">-</span>' : `<b style="color:${+v >= 7.2 ? 'var(--win)' : +v >= 6.5 ? 'var(--gold)' : +v >= 5.9 ? 'var(--text)' : 'var(--loss)'}">${(+v).toFixed(1)}</b>`; })()}</span><span class="fm2" title="Form: average of the last five">${fm ? `<b style="color:${fc}">${fm.toFixed(1)}</b>` : '<span class="dim">-</span>'}</span><span class="cnd" title="Condition"><span class="sqc" style="--w:${Math.round(q.cond)}%;--c:${q.cond >= 85 ? 'var(--win)' : q.cond >= 68 ? 'var(--gold)' : 'var(--loss)'}"><i></i></span>${Math.round(q.cond)}%</span><button class="ib" data-prof="${id}" title="Profile">i</button></div>`; };
   const rowHead = `<div class="tbrow hd"><span>Pos</span><span>Name</span><span title="Average match rating this season">Av R</span><span title="Form: average of the last five">Form</span><span title="Condition">Cond</span><span></span></div>`;
   const squad = B.live
-    ? `<div class="ptitle">Substitutes <span class="pill">${B.us.subs}/5 used</span></div>${rowHead}${B.bench.map(id => row(id, 'bench')).join('') || '<p class="empty">Nobody left on the bench.</p>'}
+    ? `<div class="ptitle">Substitutes <span class="pill">${B.us.subs}/${subMax(B.M || (LIVE && LIVE.M))} used</span></div>${rowHead}${B.bench.map(id => row(id, 'bench')).join('') || '<p class="empty">Nobody left on the bench.</p>'}
        <p class="small dim">Drag a substitute onto a player on the pitch to bring him on, or tap one and then the other. Drag one player onto another to swap their places.</p>`
     : `<div class="ptitle">Substitutes <span class="pill">${B.bench.length}/${BENCH}</span></div>${rowHead}<div class="tbzone" data-drop="bench">${B.bench.map(id => row(id, 'bench')).join('') || '<p class="small dim">Drag players here.</p>'}</div>
        <div class="ptitle">Not in the squad</div><div class="tbzone" data-drop="rest">${B.rest.map(id => row(id, 'rest')).join('')}</div>`;
@@ -10904,7 +10909,7 @@ function viewPre(){
 }
 // the overview during a match: both sides as they stand with ratings and legs left, the main numbers, the other scores
 function livePitch(M, side){ const [k1, k2] = kitOf(side.cid), rc = v => v >= 7.5 ? 'var(--win)' : v >= 6.5 ? '#E8B930' : v >= 5.8 ? '#dfe6ef' : 'var(--loss)';
-  return `<div class="mov-p"><div class="ovh"><span>${esc(club(side.cid).name)}</span><span class="small dim">${esc(formLabel(side.t, side.on))} · subs ${side.subs || 0}/5</span></div><div class="pitch mini" style="--k1:${k1};--k2:${k2}"><div class="bx t"></div><div class="bx"></div>${livePlaces(M, side).map(pl => `<div class="tok ro" data-dp="${pl.p.id}" style="left:${pl.x}%;top:${pl.y}%" title="${esc(pl.p.n)} · ${pl.code} · energy ${Math.round(pl.e)}%"><span class="dot rtd" style="--rc:${rc(pl.rt)}">${pl.rt.toFixed(1)}</span><span class="nm">${pl.g ? '⚽' : ''}${pl.yc ? '🟨' : ''}${esc(surname(pl.p.n))}</span><i class="cb" style="--w:${Math.round(pl.e)}%;--c:${pl.e >= 80 ? 'var(--win)' : pl.e >= 62 ? '#E8B930' : 'var(--loss)'}"></i></div>`).join('')}</div>${liveBench(M, side)}</div>`; }
+  return `<div class="mov-p"><div class="ovh"><span>${esc(club(side.cid).name)}</span><span class="small dim">${esc(formLabel(side.t, side.on))} · subs ${side.subs || 0}/${subMax(M)}</span></div><div class="pitch mini" style="--k1:${k1};--k2:${k2}"><div class="bx t"></div><div class="bx"></div>${livePlaces(M, side).map(pl => `<div class="tok ro" data-dp="${pl.p.id}" style="left:${pl.x}%;top:${pl.y}%" title="${esc(pl.p.n)} · ${pl.code} · energy ${Math.round(pl.e)}%"><span class="dot rtd" style="--rc:${rc(pl.rt)}">${pl.rt.toFixed(1)}</span><span class="nm">${pl.g ? '⚽' : ''}${pl.yc ? '🟨' : ''}${esc(surname(pl.p.n))}</span><i class="cb" style="--w:${Math.round(pl.e)}%;--c:${pl.e >= 80 ? 'var(--win)' : pl.e >= 62 ? '#E8B930' : 'var(--loss)'}"></i></div>`).join('')}</div>${liveBench(M, side)}</div>`; }
 /* the match's momentum, five minutes a bar: up for the home side's attacks, down for the away side's, each in its colours;
    a ball where a goal went in */
 function momentum(M){
