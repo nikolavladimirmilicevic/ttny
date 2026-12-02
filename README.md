@@ -1074,3 +1074,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Players: no average rating before a first official game; the stats strip and the history table only once he has played; the history tab names his previous clubs when there are no transfers to show. A word (Personal) only with your own players.
 
 - Continue stops on the day an international window opens, so the call-ups arrive on time rather than after the break. Match-day previews keep a morning time after the other morning news.
+
+- Deadline day: the empty bids and offers boxes are gone (a one-line hint instead), the chief scout lists last-minute ideas from scouted players, early deals say Early, and the day strip shows PM from midday.
