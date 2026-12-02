@@ -1144,3 +1144,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Market values move: the data's (Transfermarkt) value is the value at the age and level he had then; from there it follows his development (about +21% a point), his age (a model fitted on the data's values) and this season's form. On the first day every value is Transfermarkt's. Foreign-list players who retire leave the squads at once. National-team offers only come from federations near your level.
 
 - Foreign clubs the data knows only a few men of are made up to eighteen with players of their level (deterministic, never in the save). Market values: past about 150m a rise counts half; form moves a value by 15% at most.
+
+- A side is never short in a match while its club has men: empty places go to whoever is left. Each club's academy replaces the men who retire from it (up to six a summer), so the world no longer shrinks year on year.

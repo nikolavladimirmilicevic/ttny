@@ -2427,7 +2427,11 @@ function matchConditions(h, a, date){
 function sideOf(cid, home){
   if (cid === me()) try { capSync(S.tac[me()]); } catch (e) {}
   const t = readyTactic(cid), slots = slotsOf(t);
-  const on = t.xi.map((id, i) => id ? { id, p: P.get(id), pos: slots[i][0], e: 100, st: A(P.get(id), 'st') } : null).filter(Boolean);
+  const on = t.xi.map((id, i) => id && P.get(id) ? { id, p: P.get(id), pos: slots[i][0], e: 100, st: A(P.get(id), 'st') } : null).filter(Boolean);
+  // never fewer than eleven while the club has men: the empty places go to whoever is left (hurt or not), so a match always has two sides
+  if (on.length < 11 && slots){ const inXI = new Set(on.map(x => x.id)), spare = squadOf(cid).filter(p => !inXI.has(p.id) && !t.bench.includes(p.id)).concat(t.bench.map(id => P.get(id)).filter(Boolean)).filter((p, i, L) => !inXI.has(p.id) && L.indexOf(p) === i);
+    slots.forEach((sl, i) => { if (on.length >= 11 || (t.xi[i] && P.get(t.xi[i]))) return; const p = spare.shift(); if (p){ on.push({ id: p.id, p, pos: sl[0], e: 100, st: A(p, 'st') }); t.bench = t.bench.filter(x => x !== p.id); } });
+    if (on.length < 7) try { (window.__thin = window.__thin || []).push(`${S.date} ${club(cid).name} ${on.length}/${squadOf(cid).length}`); } catch (e) {} }
   return { cid, home, t, on, bench: t.bench.slice(), subs: 0, goals: 0, sh: 0, sot: 0, xg: 0, poss: 0, pa: 0, pc: 0, fouls: 0, corners: 0, off: 0, yc: 0, rc: 0, ev: {}, rate: {}, subbed: [], inj: [] };
 }
 function eff(side, x){
@@ -2582,8 +2586,8 @@ function newMatch(h, a, opts = {}){
 const label = M => M.half === 1 && M.min > 45 ? `45+${M.min - 45}` : M.half === 2 && M.min > 90 ? `90+${M.min - 90}` : String(M.min);
 const sideKey = (M, s) => s === M.H ? 'h' : 'a';
 function say(M, side, cls, text){ if (M.live) M.feed.push({ m: M.min && M.half !== 5 ? label(M) : '', side: side ? (side.cid === me() ? 'us' : 'them') : '', cid: side ? side.cid : null, c: cls, t: text }); }
-function rateAdd(side, x, v){ side.rate[x.id] = (side.rate[x.id] || 0) + v; }
-function evAdd(side, x, k){ const e = side.ev[x.id] = side.ev[x.id] || {}; e[k] = (e[k] || 0) + 1; }
+function rateAdd(side, x, v){ if (!x) return; side.rate[x.id] = (side.rate[x.id] || 0) + v; }
+function evAdd(side, x, k){ if (!x) return; const e = side.ev[x.id] = side.ev[x.id] || {}; e[k] = (e[k] || 0) + 1; }
 function goal(M, S1, S2, x, how, assist){
   S1.goals++; evAdd(S1, x, 'g'); rateAdd(S1, x, 1.1); if (assist){ evAdd(S1, assist, 'a'); rateAdd(S1, assist, .6); }
   S2.on.filter(y => ['GK', 'CB', 'FB'].includes(ROLE[y.pos])).forEach(y => rateAdd(S2, y, -.25));
@@ -4288,7 +4292,7 @@ const YOUTH_NAMES = {
   Wales: [['Rhys', 'Dylan', 'Owain', 'Ieuan'], ['Jones', 'Evans', 'Davies', 'Price']],
 };
 function retireAndIntake(){
-  S.ret = S.ret || []; S.gen = S.gen || [];
+  S.ret = S.ret || []; S.gen = S.gen || []; const gone = {};   // each club's men who retire this summer: its academy replaces them, so the world does not shrink year on year
   for (const p of (D.pool || D.players).slice()){
     const chance = p.age >= 38 ? 1 : p.age >= 35 ? (p.age - 34) * .3 : 0;
     if (!chance || rng(`ret-${p.id}-${S.season}`)() >= chance || (S.retNo || {})[p.id] === S.season) continue;
@@ -4297,14 +4301,15 @@ function retireAndIntake(){
     else if (p.age >= 33 && (p.club === me() ? rng(`exm-${p.id}`)() < .7 : p.ovr >= 76 && rng(`exm-${p.id}`)() < .3)){ const x = exProFrom(p); (S.exPro = S.exPro || []).push(x);
       if (p.club === me()) news('club', `${p.n} wants to coach`, `<b>${esc(p.n)}</b> would like to stay in the game as ${STAFF_ROLES[x.role][0].toLowerCase()}. He is on the staff market (Search, Staff) if you want him.`); }
     if (S.gen.some(x => x.id === p.id)) S.gen = S.gen.filter(x => x.id !== p.id); else S.ret.push(p.id);
+    if (p.club) gone[p.club] = (gone[p.club] || 0) + 1;
     for (const t of Object.values(S.tac)){ t.xi = t.xi.map(x => x === p.id ? null : x); t.bench = t.bench.filter(x => x !== p.id); }
   }
   const POSS = ['GK', 'CB', 'CB', 'LB', 'RB', 'DMF', 'CMF', 'CMF', 'AMF', 'LMF', 'RMF', 'LWF', 'RWF', 'CF', 'CF'];
   let nid = Math.min(-1000000, ...S.gen.map(x => x.id).filter(id => id > -6e6)) - 1;   // the youngsters' own numbers (free agents and foreign signings have theirs)
   const mineNew = [];
   for (const c of D.allClubs || D.clubs){
-    const rr = rng(`yi-${c.id}-${S.season}-${S.seed}`), n = (LG.has(c.id) ? 2 + (rr() < .4 ? 1 : 0) : 1 + (rr() < .5 ? 1 : 0)) + (c.id === me() && (S.fac || {}).youth ? 1 : 0) - (c.id === me() && S.yiS === S.season - 1 ? 99 : 0);   // your own intake came in March
-    for (let k = 0; k < n; k++){
+    const rr = rng(`yi-${c.id}-${S.season}-${S.seed}`), n = (LG.has(c.id) ? 2 + (rr() < .4 ? 1 : 0) : 1 + (rr() < .5 ? 1 : 0)) + (c.id === me() && (S.fac || {}).youth ? 1 : 0) - (c.id === me() && S.yiS === S.season - 1 ? 99 : 0), n2 = c.id === me() ? n : Math.max(n, Math.min(6, gone[c.id] || 0));   // your own intake came in March
+    for (let k = 0; k < n2; k++){
       const prim = POSS[Math.floor(rr() * POSS.length)], tmpls = D.all.filter(p => p.prim === prim && p.a), t = tmpls[Math.floor(rr() * tmpls.length)];
       if (!t) continue;
       const age = 16 + (rr() < .5 ? 1 : 0), ovr = Math.round(50 + rr() * 10 + (c.q - 75) * .4 + (rr() < .08 ? 8 : 0) + (c.id === me() ? ((S.fac || {}).youth || 0) * 2.5 : 0)), drop = t.ovr - ovr;
