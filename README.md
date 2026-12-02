@@ -1118,3 +1118,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A first press conference waits when you take over a club (four questions: why the job, the board's target, the fans' favourite, the market); the onboarding press step opens it. New onboarding step: Choose your captains (Dressing Room), which can be left to the assistant.
 
 - Players tire faster in a match (about 80% at half-time, 70% at the hour, against 100% for the bench) and get a little less back at half-time, so you can see who has played. Live tactics list the men already substituted (minute, who came on, their rating) under the substitutes.
+
+- Go to Match always asks "Are you sure?" (opponent and shape) before the side goes out, even when the side and bench are complete.
