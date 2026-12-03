@@ -180,7 +180,7 @@ td.r,th.r{text-align:right}td.c,th.c{text-align:center}
 tr.click{cursor:pointer}tr.click:hover td{background:rgba(21,21,21,.035)}
 tr.me td{background:rgba(79,209,139,.10)}
 .tw{overflow-x:auto}
-.cell{display:inline-block;min-width:24px;text-align:center}
+.cell{display:inline-block;min-width:24px;text-align:center}.cell.win{color:var(--win);font-weight:700}.cell.loss{color:var(--loss)}
 .pill{display:inline-block;min-width:34px;padding:2px 6px;text-align:center;background:var(--panel-2);border-radius:6px;font-weight:700}
 .form span{display:inline-block;width:17px;height:17px;line-height:17px;text-align:center;border-radius:4px;font-size:10px;font-weight:700;margin-right:2px;color:#0A1424}
 .form .W{background:var(--win)}.form .D{background:var(--draw)}.form .L{background:var(--loss)}
@@ -2257,7 +2257,9 @@ function newsMore(cat, title, body, a){
 // discipline news from the evening; always later than the one before it that day, so the list reads in order
 let NEWS_EVE = false;   // set while your game is being wrapped up: what the fans, the board and the dressing room make of it comes that evening
 function newsTime(cat){ const base = S.dd && S.dd.d === S.date && S.dd.h ? S.dd.h * 60 : cat === 'match' || cat === 'discipline' || (NEWS_EVE && cat !== 'injury') ? 19 * 60 : cat === 'injury' ? 13 * 60 : 8 * 60, k = S.nclk && S.nclk.d === S.date ? S.nclk.m : 0;
-  const m = Math.min(23 * 60 + 55, Math.max(base + Math.floor(Math.random() * 40), k + 3 + Math.floor(Math.random() * 18))); S.nclk = { d: S.date, m };
+  // the day has not got past its morning yet (no match of yours today, or not played): nothing is stamped later than now
+  let am = false; try { am = !LIVE && S.eve !== S.date && !(S.dd && S.dd.d === S.date && S.dd.h >= 12) && !NEWS_EVE && (events()[0] || {}).date !== S.date; } catch (e) {}
+  let m = Math.min(23 * 60 + 55, Math.max((am ? Math.min(base, 7 * 60) : base) + Math.floor(Math.random() * 40), k + 3 + Math.floor(Math.random() * 18))); if (am) m = Math.min(m, 11 * 60 + 50 - Math.floor(Math.random() * 8)); S.nclk = { d: S.date, m };
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
 // a morning piece (a briefing, a report, a word from the board) written after the day's game: it keeps a morning time
 // and goes below the afternoon's and evening's news, so the day still reads in order
@@ -2359,6 +2361,16 @@ function autoTactic(cid, jq, fresh){
   const q = club(cid).q || 75, top = Math.max(...D.clubs.map(c => c.q)), r0 = rng(`t-${cid}`);
   return { form: best, shape: cs.shape, name: cs.name, xi, bench, men: q >= top - 3 ? 3 : q < top - 9 ? 1 : 2, pass: [0, 1, 2, 0][Math.floor(r0() * 4)], tack: 1, press: q >= top - 5, offside: r0() < .3, counter: q < top - 6, mbb: q < top - 10, set: setPieces(cid, xi), pi: {} };
 }
+/* a regular who missed games (injury, a ban, his country) is put back in his place the day he is available again, if it
+   is still empty or held by the stand-in; if you have filled it yourself, your pick stays */
+function backToSide(cid = me()){
+  const t = S.tac[cid]; if (!t) return; const slots = slotsOf(t);
+  t.out = t.out || {}; t.stand = t.stand || {};
+  for (const i of Object.keys(t.out)){ const back = t.out[i], cur = t.xi[i];
+    if (!P.has(back) || P.get(back).club !== cid || t.xi.includes(back) && t.xi.indexOf(back) !== +i){ delete t.out[i]; delete t.stand[i]; continue; }
+    if (cur && cur !== t.stand[i]){ delete t.out[i]; delete t.stand[i]; continue; }   // you have put someone there since
+    if (avail(back) && canPlay(P.get(back), slots[i] ? slots[i][0] : '')){ t.xi[i] = back; t.bench = t.bench.filter(x => x !== back); if (cur && t.bench.length < BENCH && !t.bench.includes(cur)) t.bench.push(cur); delete t.out[i]; delete t.stand[i]; } }
+}
 // before a match: anyone unavailable leaves the eleven; for every club but yours, rotation as well
 function readyTactic(cid){
   if (!S.tac[cid]) S.tac[cid] = autoTactic(cid);   // a Championship club in a cup tie
@@ -2373,11 +2385,7 @@ function readyTactic(cid){
   const slots = slotsOf(t);
   // a regular who missed games through injury or a ban gets his place back once he is fit, if it is still empty (or still
   // held by the man the assistant put there); if you have filled it yourself, your pick stays
-  t.out = t.out || {}; t.stand = t.stand || {};
-  for (const i of Object.keys(t.out)){ const back = t.out[i], cur = t.xi[i];
-    if (!P.has(back) || P.get(back).club !== cid || t.xi.includes(back) && t.xi.indexOf(back) !== +i){ delete t.out[i]; delete t.stand[i]; continue; }
-    if (cur && cur !== t.stand[i]){ delete t.out[i]; delete t.stand[i]; continue; }   // you have put someone there since
-    if (avail(back) && canPlay(P.get(back), slots[i] ? slots[i][0] : '')){ t.xi[i] = back; t.bench = t.bench.filter(x => x !== back); if (cur && t.bench.length < BENCH && !t.bench.includes(cur)) t.bench.push(cur); delete t.out[i]; delete t.stand[i]; } }
+  backToSide(cid);
   t.xi = t.xi.map((id, i) => { if (id && !avail(id)){ t.out[i] = id; return null; } return id; }); t.bench = t.bench.filter(id => avail(id) && !t.xi.includes(id));
   // a place left empty stays empty: nobody is put in your side without you (Continue warns, and the assistant can fill it)
   const keep = Object.fromEntries(Object.entries(t.set || {}).filter(([, v]) => typeof v !== 'number' || t.xi.includes(v)));
@@ -3033,7 +3041,7 @@ function passDays(n){
   scoutTick();
   transferTick();
   try { promTick(); sqPromTick(); relTick(); visEnsure(); } catch (e) { console.warn(e); }
-  try { cgTick(); fanTick(); affTick(); agTick(); respTick(); wordTick(); dofTick(); delegTick(); frTick(); stTick(); jobAppTick(); nudgeTick(); totwTick(); euDrawTick(); cupDrawTick(); deadlineTick(); buildTick(); trialTick(); } catch (e) { console.warn(e); }
+  try { cgTick(); fanTick(); affTick(); agTick(); respTick(); wordTick(); backToSide(); dofTick(); delegTick(); frTick(); stTick(); jobAppTick(); nudgeTick(); totwTick(); euDrawTick(); cupDrawTick(); deadlineTick(); buildTick(); trialTick(); } catch (e) { console.warn(e); }
   contractWarn(); try { capTick(); medDay(); } catch (e) { console.warn(e); }
   if (!S.mstat || S.mstat.m !== S.date.slice(0, 7)) monthAwards();
   intlTick(); ntTick();
@@ -4412,7 +4420,7 @@ function retireAndIntake(){
     if (p.club === me()) news('club', `${p.n} retires`, `<b>${esc(p.n)}</b> has decided to hang up his boots at ${p.age}.`);
     if ((S.retCoach || {})[p.id]){ const x = exProFrom(p); ensureStaff(); S.staff.push(x); news('club', `${p.n} joins your staff`, `<b>${esc(p.n)}</b> has joined your backroom staff as ${STAFF_ROLES[x.role][0].toLowerCase()}, as you agreed.`); }
     else if (p.age >= 33 && (p.club === me() ? rng(`exm-${p.id}`)() < .7 : p.ovr >= 76 && rng(`exm-${p.id}`)() < .3)){ const x = exProFrom(p); (S.exPro = S.exPro || []).push(x);
-      if (p.club === me()) news('club', `${p.n} wants to coach`, `<b>${esc(p.n)}</b> would like to stay in the game as ${STAFF_ROLES[x.role][0].toLowerCase()}. He is on the staff market (Search, Staff) if you want him.`); }
+      if (p.club === me()) news('club', `${p.n} wants to coach`, `<b>${esc(p.n)}</b> would like to stay in the game as ${STAFF_ROLES[x.role][0].toLowerCase()}. He is on the staff market (Hire & Release Staff) if you want him.`); }
     if (S.gen.some(x => x.id === p.id)) S.gen = S.gen.filter(x => x.id !== p.id); else S.ret.push(p.id);
     if (p.club) gone[p.club] = (gone[p.club] || 0) + 1;
     for (const t of Object.values(S.tac)){ t.xi = t.xi.map(x => x === p.id ? null : x); t.bench = t.bench.filter(x => x !== p.id); }
@@ -5818,7 +5826,7 @@ function clubOverview(cid, o){
   const resRow = r => { const home = r.h === cid, op = home ? r.a : r.h, gf = r.s[home ? 0 : 1], ga = r.s[home ? 1 : 0], x = r.w === cid ? 'W' : r.w == null ? 'D' : 'L';
     return `<tr><td><span class="form"><span class="${x}">${x}</span></span></td><td>${home ? '' : '<span class="dim">at</span> '}<b>${esc(club(op).name)}</b></td><td class="small dim">${r.comp === 'League' ? esc(A ? D.lgs[leagueOf(cid)].league : lg ? D.league : D.second && D.second.name || 'League') : esc(r.comp === 'Cup' ? CUP : r.comp)}</td><td class="r"><b>${r.s[0]} - ${r.s[1]}</b>${r.p ? ' <span class="small dim">p</span>' : ''}</td></tr>`; };
   const nf = lg ? nextFixture(cid) : null, op = nf && nf.m ? (nf.m.h === cid ? nf.m.a : nf.m.h) : null;
-  const next = !nf ? '<p class="dim">No more matches this season.</p>' : `<div class="ovnext">${op ? `${shirt(...kit0(nf.m.h), 'kit sm')}<div><div class="small dim">${esc(nf.comp)} · ${fmtDate(nf.date)}</div><div class="ovvs">${nf.m.h === cid ? `<b>${esc(c.name)}</b> v <b>${esc(club(op).name)}</b>` : `<b>${esc(club(op).name)}</b> v <b>${esc(c.name)}</b>`}</div><div class="small dim">${nf.comp === SHIELD ? 'Wembley Stadium' : esc(club(nf.m.h).venue || '')}</div></div>${shirt(...kitVs(nf.m.a, nf.m.h), 'kit sm')}` : `<div><div class="small dim">${esc(nf.comp)} · ${fmtDate(nf.date)}</div><div>The draw is made on the day.</div></div>`}</div>${op ? `<button class="btn" data-ctab2="next">Match preview</button>` : ''}`;
+  const next = !nf ? '<p class="dim">No more matches this season.</p>' : `<div class="ovnext">${op ? `${shirt(...kit0(nf.m.h), 'kit sm')}<div><div class="small dim">${esc(String(nf.comp).replace(/^League$/, LG.has(cid) ? D.league : 'League'))} · ${fmtDate(nf.date)}</div><div class="ovvs">${nf.m.h === cid ? `<b>${esc(c.name)}</b> v <b>${esc(club(op).name)}</b>` : `<b>${esc(club(op).name)}</b> v <b>${esc(c.name)}</b>`}</div><div class="small dim">${nf.comp === SHIELD ? 'Wembley Stadium' : esc(club(nf.m.h).venue || '')}</div></div>${shirt(...kitVs(nf.m.a, nf.m.h), 'kit sm')}` : `<div><div class="small dim">${esc(String(nf.comp).replace(/^League$/, LG.has(cid) ? D.league : 'League'))} · ${fmtDate(nf.date)}</div><div>The draw is made on the day.</div></div>`}</div>${op ? `<button class="btn" data-ctab2="next">Match preview</button>` : ''}`;
   let place = '';
   if ((lg && S.round) || (A && A.n)){ const st = lg ? standings() : sortTbl(A.t), i = st.findIndex(r => r.id === cid), lo = Math.max(0, Math.min(st.length - 5, i - 2));
     place = `<table><tbody>${st.slice(lo, lo + 5).map((r, k) => `<tr class="click ${r.id === cid ? 'me' : ''}" data-cv="${r.id}"><td class="dim">${lo + k + 1}</td><td><b>${esc(club(r.id).name)}</b></td><td class="c">${r.p}</td><td class="c">${r.gf - r.ga > 0 ? '+' : ''}${r.gf - r.ga}</td><td class="c yel"><b>${r.pts}</b></td></tr>`).join('')}</tbody></table>`; }
@@ -8077,7 +8085,7 @@ function youthWord(L, sp){ const r = rng(`yw-${S.seed}-${S.season}`), lv = club(
 function youthMonth(){
   const mon = +S.date.slice(5, 7), h = hoyOf(), who = h ? `${esc(h.n)}, your head of youth development,` : 'Your youth coaches';
   if (mon === 11 && S.yiPrev !== S.season){ S.yiPrev = S.season; const { L } = myIntake(), sp = h ? 3 + (20 - h.ju) * .5 : 9;
-    news('club', 'Youth intake preview', `${who} ${h ? 'has' : 'have'} had a look at the boys coming through for next March: ${L.length} of them, and the intake looks ${youthWord(L, sp)}.${h ? '' : ' A head of youth development (Search, Staff) would bring better youngsters, and judge them better.'}`); }
+    news('club', 'Youth intake preview', `${who} ${h ? 'has' : 'have'} had a look at the boys coming through for next March: ${L.length} of them, and the intake looks ${youthWord(L, sp)}.${h ? '' : ' A head of youth development (Hire & Release Staff) would bring better youngsters, and judge them better.'}`); }
   if (mon === 3 && S.yiS !== S.season){ S.yiS = S.season; const { L, gold } = myIntake(), c = club(me()), hy = h && h.co >= 14;
     for (const { p, w } of L){ regYouth(p, c, w); if (hy){ S.hidD = S.hidD || {}; S.hidD[p.id] = { pro: 2, det: 1 }; } }
     S.yc = { d: S.date, until: day(S.date, 30), ids: L.map(x => x.p.id), ok: [] }; rebuildPlayers();
@@ -9726,7 +9734,7 @@ function clubData(cid, o){
       <p class="small dim"><span style="color:#4CD68C">■</span> our xG <span style="color:#E5675F">■</span> their xG <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;border:1px solid var(--ink)"></span> our goals. The last ${last.length} official games.</p>` : '<p class="empty">No official games yet this season.</p>';
     const line = (n, a, b) => `<dt>${n}</dt><dd>${a}${b != null ? ` <span class="dim">(${b})</span>` : ''}</dd>`;
     body = `<div class="ovgrid"><div class="ovc"><div class="ovh"><span>Going forward</span></div><dl class="kv">${line('Goals', T.gf, `xG ${r1(T.xg)}`)}${line('Shots per game', T.n ? r1(T.sh / T.n) : '-')}${line('On target', T.sh ? Math.round(100 * T.sot / T.sh) + '%' : '-')}${line('Shots per goal', T.gf ? r1(T.sh / T.gf) : '-')}${line('Finishing', T.n ? (Math.abs(T.gf - T.xg) < .05 ? 'level with xG' : T.gf - T.xg >= 0 ? `<span style="color:var(--win)">${r1(T.gf - T.xg)} above xG</span>` : `<span style="color:var(--loss)">${r1(T.xg - T.gf)} below xG</span>`) : '-')}</dl></div>
-      <div class="ovc"><div class="ovh"><span>At the back</span></div><dl class="kv">${line('Conceded', T.ga, `xG against ${r1(T.xa)}`)}${line('Shots faced per game', T.n ? r1(T.sa / T.n) : '-')}${line('Keeping', T.n ? (Math.abs(T.xa - T.ga) < .05 ? 'as many as expected' : T.xa - T.ga >= 0 ? `<span style="color:var(--win)">${r1(T.xa - T.ga)} fewer than expected</span>` : `<span style="color:var(--loss)">${r1(T.ga - T.xa)} more than expected</span>`) : '-')}${line('Games', T.n)}</dl></div></div>
+      <div class="ovc"><div class="ovh"><span>At the back</span></div><dl class="kv">${line('Conceded', T.ga, `xG against ${r1(T.xa)}`)}${line('Shots faced per game', T.n ? r1(T.sa / T.n) : '-')}${line('Keeping', T.n ? (Math.abs(T.xa - T.ga) < .05 ? 'as many as expected' : T.xa - T.ga >= 0 ? `<span style="color:var(--win)">${r1(T.xa - T.ga)} fewer goals than the xG against</span>` : `<span style="color:var(--loss)">${r1(T.ga - T.xa)} more goals than the xG against</span>`) : '-')}${line('Games', T.n)}</dl></div></div>
       <div class="ptitle">Match by match</div>${svg}`;
   } else if (tab === 'league'){
     const L = {}; for (const r of S.results || []) for (const x of r.res || []){ if (!x.st || !x.st.xg) continue; for (const [id, k] of [[x.h, 0], [x.a, 1]]){ const t = L[id] = L[id] || { id, n: 0, gf: 0, ga: 0, xg: 0, xa: 0 }; t.n++; t.gf += x.s[k]; t.ga += x.s[1 - k]; t.xg += x.st.xg[k]; t.xa += x.st.xg[1 - k]; } }
@@ -10536,22 +10544,22 @@ function clubStaff(cid, o){
   o.body = `<div class="sqsum"><span><b>${St.length}</b> staff</span><span>wages ${wage(wageAll)}</span><span>${dofOf() ? 'with a director of football' : 'no director of football'}</span></div>
     <div class="ovgrid">
       <div class="ovc"><div class="ovh"><span>Manager</span></div>${person(S.manager + (S.mode === 'dof' ? ' (director of football)' : ''), S.nat, myAge(), `<div class="small dim">${S.mode === 'owner' ? 'Owner and manager' : wage(mWage())}</div>`)}${S.mode === 'dof' ? person((S.hc || 'Head coach') + ' (head coach)', null, null) : ''}</div>
-      ${card('Director of football', role('dof'), 'None. One can take on transfers and contracts (Search, Staff).')}
-      ${card('Assistant managers', role('ass'), 'None: hire one in Search, Staff. The first is your number two; the others coach.')}
+      ${card('Director of football', role('dof'), 'None. One can take on transfers and contracts (Hire & Release Staff).')}
+      ${card('Assistant managers', role('ass'), 'None: hire one in Hire & Release Staff. The first is your number two; the others coach.')}
       ${card('Coaches', role('coach'), role('ass').length >= 2 ? 'None: your assistant managers do the coaching.' : 'None.')}
       ${card('Goalkeeping coaches', role('gk'), 'None.')}
       ${card('Fitness coaches', role('fit'), 'None. One gets the players\' legs back sooner after games.')}
       ${card('Physios', role('phys'), 'None.')}
       ${card('Club doctors', role('doc'), 'None. One shortens the time out with injury a little more.')}
-      ${card('Head of youth development', role('hoy'), 'None. One brings better youngsters through the academy (Search, Staff).')}
+      ${card('Head of youth development', role('hoy'), 'None. One brings better youngsters through the academy (Hire & Release Staff).')}
       ${card('Sports scientist', role('sci'), 'None. One cuts the risk of injury and speeds recovery.')}
       ${card('Data analyst', role('ana'), 'None. One sharpens your opposition instructions and your assistant\'s reading of the game.')}
       ${card('Set-piece coach', role('spc'), 'None. One makes your corner routines more dangerous.')}
       ${card('Head of youth scouting', role('ysc'), 'None. One finds better boys for the youth intake.')}
-      <div class="ovc"><div class="ovh"><span>Scouts</span></div>${sc}<div class="small dim" style="margin-top:4px">Scout reports in ${scoutDays()} days${(S.fac || {}).scout ? ' (wider network)' : ''}. Scouts you hire (Search, Staff) take these two posts.</div></div>
+      <div class="ovc"><div class="ovh"><span>Scouts</span></div>${sc}<div class="small dim" style="margin-top:4px">Scout reports in ${scoutDays()} days${(S.fac || {}).scout ? ' (wider network)' : ''}. Scouts you hire (Hire & Release Staff) take these two posts.</div></div>
       ${mgCard(me())}
     </div>
-    <p class="small dim">Abilities out of 100; the one that matters for the job is boxed. Hire, release and hand out responsibilities in <span class="lk" id="stgo">Search, Staff</span>.</p>`;
+    <p class="small dim">Abilities out of 100; the one that matters for the job is boxed. Hire, release and hand out responsibilities in <span class="lk" id="stgo">Hire & Release Staff</span>.</p>`;
   frame(o);
   const g = $('#stgo'); if (g) g.addEventListener('click', () => go({ s: 'find', tab: 'staff' }));
 }
@@ -10950,7 +10958,7 @@ function scrRecords(){
   const seasons = D.players.flatMap(p => [...((S.pl[p.id] || {}).hs || []).map(h => ({ p, ...h })), ...(S.pl[p.id] && S.pl[p.id].apps ? [{ p, s: S.season, apps: S.pl[p.id].apps, g: S.pl[p.id].lg || 0, a: S.pl[p.id].la || 0, cur: true }] : [])].map(x => x.cur ? x : { ...x, g: x.lg ?? x.g, a: x.la ?? x.a }));
   const topG = seasons.filter(x => x.g).sort((a, b) => b.g - a.g).slice(0, 5), topA = seasons.filter(x => x.a).sort((a, b) => b.a - a.a).slice(0, 5);
   const sn = y => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
-  const res = x => `<tr><td>${crest(x.h)}${esc(club(x.h).name)}</td><td class="c"><span class="pill">${x.s[0]} - ${x.s[1]}</span></td><td>${crest(x.a)}${esc(club(x.a).name)}</td><td class="r dim">${x.comp}, ${fmtDate(x.date)}</td></tr>`;
+  const res = x => `<tr><td>${crest(x.h)}${esc(club(x.h).name)}</td><td class="c"><span class="pill">${x.s[0]} - ${x.s[1]}</span></td><td>${crest(x.a)}${esc(club(x.a).name)}</td><td class="r dim">${String(x.comp).replace(/^League$/, D.league)}, ${fmtDate(x.date)}</td></tr>`;
   const pl = (x, v) => `<tr class="click" data-pl="${x.p.id}"><td>${flag(x.p.nat)}<b>${esc(x.p.n)}</b></td><td class="dim">${sn(x.s)}${x.cur ? ' (so far)' : ''}</td><td class="r yel"><b>${v}</b></td></tr>`;
   const rtab = V.tab === 'tr' ? 'tr' : 'r';
   frame({ title: 'Records', sub: esc(D.league), top: [['r', 'League'], ['tr', 'Transfers']], topOn: rtab, onTab: k => { V = { s: 'records', tab: k }; view(); },
@@ -11183,7 +11191,7 @@ function pressOpen(kind, ctx){
   const qs = pressQs(kind, ctx); if (!qs.length) return;
   S.press = { kind, ctx, qs, i: 0, ans: [], done: false, d: S.date };
   if (kind === 'intro'){ news('board', 'Your first press conference', `The press want to meet the new ${esc(club(me()).name)} manager: who you are, what you want, what you make of the squad. Open it from here or from the Press Room.`, { id: 'press', go: [{ l: 'To the press room', v: { s: 'press' } }] }); return; }
-  news('board', kind === 'pre' ? `Press conference: ${pressUs(ctx)} v ${pressOpp(ctx)}` : `Post-match press conference${ctx.nt ? ': ' + pressUs(ctx) : ''}`, kind === 'pre' ? `The press want to hear from you before ${ctx.comp ? esc(ctx.comp) + ' against ' : ''}${esc(pressOpp(ctx))}. Answer their questions, or send your assistant.` : `The press want your view on the game against ${esc(pressOpp(ctx))}.`, { id: 'press' });
+  news('board', kind === 'pre' ? `Press conference: ${pressUs(ctx)} v ${pressOpp(ctx)}` : `Post-match press conference${ctx.nt ? ': ' + pressUs(ctx) : ''}`, kind === 'pre' ? `The press want to hear from you before ${ctx.comp ? esc(String(ctx.comp).replace(/^League$/, D.league)) + ' against ' : ''}${esc(pressOpp(ctx))}. Answer their questions, or send your assistant.` : `The press want your view on the game against ${esc(pressOpp(ctx))}.`, { id: 'press' });
 }
 // after a result that makes headlines
 function pressAfter(x, kind, stage){
@@ -11257,10 +11265,10 @@ function scrHomeNT(){
   const trophies = H.filter(x => /^Won the /.test(x.t));
   const hero = `<div class="ovclub hhero" style="--k1:${k1};--k2:${k2}">${n ? `<span class="bigflag">${flagOf(n)}</span>` : ''}<div class="ovci"><div class="ovcn">${esc(S.manager)}</div><div class="small">${n ? `Coach of ${flag(n)}<span class="lk" data-ln="${esc(n)}">${esc(n)}</span>` : 'Out of work'}</div>
     <div class="ovchips"><span>${esc(S.rep || 'Unproven')} reputation</span><span>${days} day${days === 1 ? '' : 's'} in the job</span><span>${R.length} match${R.length === 1 ? '' : 'es'}: ${w} won, ${d} drawn, ${R.length - w - d} lost${R.length ? ` (${Math.round(100 * w / R.length)}%)` : ''}</span><span>${trophies.length} troph${trophies.length === 1 ? 'y' : 'ies'}</span></div></div>
-    <div class="hdate"><div class="small dim">${WD[new Date(S.date + 'T12:00:00Z').getUTCDay()]}</div><b>${fmtDate(S.date, true)}</b><div class="small dim">Season ${S.season}/${String((S.season + 1) % 100).padStart(2, '0')}</div></div></div>`;
+    <div class="hdate"><b>${fmtDate(S.date, true)}</b><div class="small dim">Season ${S.season}/${String((S.season + 1) % 100).padStart(2, '0')}</div></div></div>`;
   const alert = acts.length ? `<div class="nact" style="margin:10px 0"><span><b>${acts.length}</b> thing${acts.length > 1 ? 's need' : ' needs'} your answer: ${acts[0].txt}</span><button class="btn sm go" id="hact">${acts[0].btn}</button></div>` : '';
   const nx = n ? ntAllFx().filter(f => !f.s && (f.h === n || f.a === n)).sort((a, b) => a.d < b.d ? -1 : 1)[0] : null;
-  const nextH = !nx ? '<p class="dim">Nothing arranged yet.</p>' : (() => { const o = nx.h === n ? nx.a : nx.h, od = ntOdds(nx); return `<div class="ovnext">${shirt(k1, k2, 'kit sm')}<div><div class="small dim">${esc(ntLabel(nx))} · ${fmtDate(nx.d)} · in ${daysBetween(S.date, nx.d)} days</div><div class="ovvs">${nx.h === n ? `<b>${esc(n)}</b> v ${flag(o)}<span class="lk" data-ln="${esc(o)}">${esc(o)}</span>` : `${flag(o)}<span class="lk" data-ln="${esc(o)}">${esc(o)}</span> v <b>${esc(n)}</b>`}</div><div class="small" style="margin-top:4px"><span class="pill">1 ${od[0]}</span> <span class="pill">X ${od[1]}</span> <span class="pill">2 ${od[2]}</span></div></div></div>`; })();
+  const nextH = !nx ? '<p class="dim">Nothing arranged yet.</p>' : (() => { const o = nx.h === n ? nx.a : nx.h, od = ntOdds(nx); return `<div class="ovnext">${shirt(k1, k2, 'kit sm')}<div><div class="small dim">${esc(ntLabel(nx))} · ${fmtDate(nx.d)} · in ${daysBetween(S.date, nx.d)} day${daysBetween(S.date, nx.d) === 1 ? '' : 's'}</div><div class="ovvs">${nx.h === n ? `<b>${esc(n)}</b> v ${flag(o)}<span class="lk" data-ln="${esc(o)}">${esc(o)}</span>` : `${flag(o)}<span class="lk" data-ln="${esc(o)}">${esc(o)}</span> v <b>${esc(n)}</b>`}</div><div class="small" style="margin-top:4px"><span class="pill">1 ${od[0]}</span> <span class="pill">X ${od[1]}</span> <span class="pill">2 ${od[2]}</span></div></div></div>`; })();
   const formH = R.length ? `<table><tbody>${R.slice(-6).reverse().map(x => `<tr><td><span class="form"><span class="${x.r}">${x.r}</span></span></td><td>${x.h ? '' : '<span class="dim">at</span> '}${flag(x.o)}<span class="lk" data-ln="${esc(x.o)}">${esc(x.o)}</span></td><td class="small dim">${esc(x.c)}</td><td class="r">${x.s[0]}-${x.s[1]}</td></tr>`).join('')}</tbody></table>` : '<p class="dim">No matches yet.</p>';
   const G = n ? ntGroupNow(n) : null, grpH = G ? `<div class="small dim" style="margin-bottom:4px">${esc(G.title)}</div><table><tbody>${G.rows.map((r, j) => `<tr class="${r.n === n ? 'me' : ''}"><td class="dim">${j + 1}</td><td>${flag(r.n)}<span class="lk" data-ln="${esc(r.n)}">${esc(r.n)}</span></td><td class="c">${r.p}</td><td class="c"><b>${r.pts}</b></td></tr>`).join('')}</tbody></table>` : '<p class="dim">No group yet.</p>';
   const sq = n ? ntSquadOf(n) : [], inj = sq.filter(p => (S.pl[p.id] || {}).injD), mc = sq.slice().sort((a, b) => capMeR(b.id)[0] - capMeR(a.id)[0])[0], ts = sq.slice().sort((a, b) => capMeR(b.id)[1] - capMeR(a.id)[1])[0];
@@ -11299,9 +11307,9 @@ function scrHome(){
   const role = `Manager of <span class="lk" data-lc="${cid}">${esc(c.name)}</span>${J ? ` · ${flag(J.n)}<span class="lk" data-ln="${esc(J.n)}">${esc(J.n)}</span> coach` : ''}`;
   const hero = `<div class="ovclub hhero" style="--k1:${k1};--k2:${k2}"><div class="ovci"><div class="ovcn">${esc(S.manager)}</div><div class="small">${role}</div>
     <div class="ovchips"><span>${esc(S.rep || 'Unproven')} reputation</span>${rank ? `<span>${ordinal(rank)} in the ${esc(HL().country || 'league')} rankings</span>` : ''}${days ? `<span>${days} day${days === 1 ? '' : 's'} in charge</span>` : ''}${tot.p ? `<span>${tot.p} match${tot.p === 1 ? '' : 'es'}: ${tot.w} won, ${tot.d} drawn, ${tl} lost (${Math.round(100 * tot.w / tot.p)}%)</span>` : ''}${trophies.length ? `<span>${trophies.length} troph${trophies.length === 1 ? 'y' : 'ies'}</span>` : ''}</div></div>
-    <div class="hdate"><div class="small dim">${WD[new Date(S.date + 'T12:00:00Z').getUTCDay()]}</div><b>${fmtDate(S.date, true)}</b><div class="small dim">Season ${S.season}/${String((S.season + 1) % 100).padStart(2, '0')}</div></div></div>`;
+    <div class="hdate"><b>${fmtDate(S.date, true)}</b><div class="small dim">Season ${S.season}/${String((S.season + 1) % 100).padStart(2, '0')}</div></div></div>`;
   const alert = acts.length ? `<div class="nact" style="margin:10px 0"><span><b>${acts.length}</b> thing${acts.length > 1 ? 's need' : ' needs'} your answer: ${acts[0].txt}</span><button class="btn sm go" id="hact">${acts[0].btn}</button></div>` : '';
-  const nextH = !nx ? '<p class="dim">No match arranged.</p>' : `<div class="ovnext">${shirt(...kit0(nx.m.h), 'kit sm')}<div><div class="small dim">${esc(String(nx.comp).replace(/<[^>]+>/g, ''))} · ${fmtDate(nx.date)}${nx.date === S.date ? ' · <b class="yel">today</b>' : ` · in ${daysBetween(S.date, nx.date)} day${daysBetween(S.date, nx.date) === 1 ? '' : 's'}`}</div><div class="ovvs">${nx.m.h === cid ? `<b>${esc(c.name)}</b> v <span class="lk" data-lc="${nx.m.a}">${esc(club(nx.m.a).name)}</span>` : `<span class="lk" data-lc="${nx.m.h}">${esc(club(nx.m.h).name)}</span> v <b>${esc(c.name)}</b>`}</div><div style="margin-top:4px">${(() => { try { return oddsHTML(cid, nx.m.h, nx.m.a, !!nx.neutral, 'mini', nx.date); } catch (e) { return ''; } })()}</div></div>${shirt(...kitVs(nx.m.a, nx.m.h), 'kit sm')}</div>`;
+  const nextH = !nx ? '<p class="dim">No match arranged.</p>' : `<div class="ovnext">${shirt(...kit0(nx.m.h), 'kit sm')}<div><div class="small dim">${esc(String(nx.comp).replace(/<[^>]+>/g, '').replace(/^League$/, D.league))} · ${fmtDate(nx.date)}${nx.date === S.date ? ' · <b class="yel">today</b>' : ` · in ${daysBetween(S.date, nx.date)} day${daysBetween(S.date, nx.date) === 1 ? '' : 's'}`}</div><div class="ovvs">${nx.m.h === cid ? `<b>${esc(c.name)}</b> v <span class="lk" data-lc="${nx.m.a}">${esc(club(nx.m.a).name)}</span>` : `<span class="lk" data-lc="${nx.m.h}">${esc(club(nx.m.h).name)}</span> v <b>${esc(c.name)}</b>`}</div><div style="margin-top:4px">${(() => { try { return oddsHTML(cid, nx.m.h, nx.m.a, !!nx.neutral, 'mini', nx.date); } catch (e) { return ''; } })()}</div></div>${shirt(...kitVs(nx.m.a, nx.m.h), 'kit sm')}</div>`;
   const ntNext = J ? ntAllFx().filter(f => !f.s && (f.h === J.n || f.a === J.n)).sort((a, b) => a.d < b.d ? -1 : 1)[0] : null, ntRec = J ? (J.rec || []) : [];
   const ntH = J ? `<div class="small dim">${ntRec.length} match${ntRec.length === 1 ? '' : 'es'} in charge: ${ntRec.filter(x => x.r === 'W').length} won, ${ntRec.filter(x => x.r === 'D').length} drawn, ${ntRec.filter(x => x.r === 'L').length} lost</div>${ntNext ? `<p style="margin:6px 0">Next: ${ntNext.h === J.n ? 'v' : 'at'} ${flag(ntNext.h === J.n ? ntNext.a : ntNext.h)}<span class="lk" data-ln="${esc(ntNext.h === J.n ? ntNext.a : ntNext.h)}">${esc(ntNext.h === J.n ? ntNext.a : ntNext.h)}</span>, ${fmtDate(ntNext.d)} <span class="small dim">(${esc(ntLabel(ntNext))})</span></p>` : '<p class="dim">Nothing arranged yet.</p>'}<div class="form">${ntRec.slice(-6).map(x => `<span class="${x.r}" title="${esc(x.o)} ${x.s[0]}-${x.s[1]}">${x.r}</span>`).join('')}</div>` : '';
   const formH = last.length ? `<table><tbody>${last.slice().reverse().map(x => { const r = x.rr.w === cid ? 'W' : x.rr.w == null ? 'D' : 'L', h = x.m.h === cid; return `<tr><td><span class="form"><span class="${r}">${r}</span></span></td><td>${h ? '' : '<span class="dim">at</span> '}<span class="lk" data-lc="${opp(x)}">${esc(club(opp(x)).name)}</span></td><td class="small dim">${esc(String(x.comp).replace(/<[^>]+>/g, '').replace(/^League$/, D.league).replace(/, matchday.*$/, ''))}</td><td class="r">${x.rr.s[0]}-${x.rr.s[1]}${x.rr.p ? ` <span class="small dim">(${x.rr.p[0]}-${x.rr.p[1]} pens)</span>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '';
