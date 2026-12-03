@@ -1164,3 +1164,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Wages go with value and the league's wealth: about 1.7 times what they were in the Premier League (a 40m man about 115k a week; Arsenal paid under a third of real wages and banked 120m a season), about half that at a Serbian club. New contracts, renewals, free agents and the data's starting contracts.
 
 - "Players who want a word" also covers the team meeting: when the senior men ask for one, the assistant holds it within a few days, on the subject and in the tone that suit the squad best, and reports it.
+
+- The summer transfer budget is never far beyond the money in the bank (cash plus a little credit): a club short of cash gets a smaller budget.
