@@ -1174,3 +1174,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - UI pass: a regular back from injury, a ban or his country goes back into his place the day he is available (not only on match day); news on a morning without a match is never stamped later than the morning; the league by its name in the next-match boxes, the press invitation and the results lists; the league table's prediction column coloured as its note says; the date no longer printed twice on the manager card; staff notes point to Hire & Release Staff; clearer wording for goals conceded against xG; "in 1 day".
 
 - Live match: the side header (shape, subs, windows) wraps cleanly under the club name; the full-time page uses two columns when there are no other results to show.
+
+- Phones: the masthead wraps (club name, then the arrows and Continue across the width) and the top bar shares the width, so a game screen no longer runs off the side of a 390px phone; table headings stay on one line.
