@@ -801,6 +801,7 @@ function valCalc(p){
   const dq = S.pl[p.id], ks = typeof KEYS_OF !== 'undefined' ? KEYS_OF[ROLE[p.prim]] || [] : [], dev = dq && dq.d && ks.length ? ks.reduce((t, x) => t + (dq.d[x] || 0), 0) / ks.length : 0;
   let k = VB[0] * (p.ovr + dev - o0) + g(p.age) - g(a0);
   const q = S.pl[p.id]; if (q && q.rt && q.rt.length >= 8){ const av = q.rt.reduce((t, x) => t + (+x.r || +x || 0), 0) / q.rt.length; if (av > 3) k += Math.max(-.15, Math.min(.15, (av - 6.8) * .2)); }
+  if (k > 0 && p.club && D.lgs && typeof lgWealth === 'function'){ try { const w = lgWealth(p.club); if (w < 1) k *= .7 + .3 * Math.sqrt(w); } catch (e) {} }   // a rise in a small league is priced lower: the market waits for him to do it in a big one
   let v = v0 * Math.exp(Math.max(-3, Math.min(3, k))); { const base = Math.max(v0, 120); if (v > base) v = base * Math.pow(v / base, .45); }   // the market has a ceiling: past about 120m (or his own starting value) a rise counts far less
   return +Math.max(.03, v).toFixed(2);
 }
@@ -3106,6 +3107,14 @@ function trainWeek(wk){
 /* what waits for the manager's answer, and keeps the game from going on until he gives it: a club's bid for one of his
    players (accept or reject), a club answering his bid (pay what they ask, agree terms, or walk away), and a player who
    wants a word (a concern, a transfer request, a broken promise: talk to him) */
+/* who might bid for one of your men: clubs of your league a little below his level or better, and abroad (the leagues and
+   the foreign clubs) those a few points below him up to well above, from a league at least as rich as yours; a star in a
+   small league draws the big clubs */
+function bidders(p){ const o = ovrNow(p), w0 = lgWealth(); let L = [];
+  for (const c of C.values()){ if (!c || c.id === me() || c.fa || isRes(c.id)) continue; const q = c.q || 0;
+    if (LG.has(c.id)){ if (q >= o - 6) L.push(c); continue; }
+    if (q >= o - 7 && q <= o + 8 && (EU.has(c.id) || lgWealth(c.id) >= w0 * .9)) L.push(c); }
+  return L; }
 function pendingActs(){
   const out = [], mineP = id => { const p = P.get(id); return p && p.club === me(); };
   for (const o of S.offers || []) if (o.st === 'open' && mineP(o.id)){ const p = P.get(o.id);
@@ -7199,7 +7208,7 @@ function ddStep(){
   if (Math.random() < (D0.h >= 17 ? .35 : .22)){
     const mine = squadOf(me()).filter(p => !onLoan(p) && !(S.loans || {})[p.id] && !newSign(p) && !S.offers.some(o => o.id === p.id && o.st === 'open')).sort((a, b) => b.val - a.val).slice(0, 18);
     const wants = mine.filter(p => ps(p.id).req === S.season), p = wants.length && Math.random() < .6 ? wants[0] : mine[Math.floor(Math.pow(Math.random(), 1.4) * mine.length)];
-    const buyers = p ? D.allClubs.filter(c => c.id !== me() && (LG.has(c.id) ? c.q >= ovrNow(p) - 6 : c.q >= ovrNow(p) - 3 && c.q <= ovrNow(p) + 5)) : [];
+    const buyers = p ? bidders(p) : [];
     if (p && buyers.length){ const c = buyers[Math.floor(Math.random() * buyers.length)], fee = roundFee(p.val * 1e6 * (1 + Math.random() * .6));
       S.offers.push({ id: p.id, from: c.id, fee, d: S.date, st: 'open', dd: 1 });
       news('club', `Late bid: ${c.name} for ${p.n}`, `At ${ddHour(D0.h)}, ${esc(c.name)} have offered ${cash(fee)} for <b>${esc(p.n)}</b>. The offer stands until the deadline.`, { id: p.id }); } }
@@ -8569,7 +8578,7 @@ function aiBidDay(){
   const rum = (S.rum || []).filter(x => daysBetween(x.d, S.date) <= 45 && mine.some(p => p.id === x.id));
   const rx = rum.length && Math.random() < .45 ? rum[Math.floor(Math.random() * rum.length)] : null;
   const p = rx ? P.get(rx.id) : TL.length && Math.random() < .55 ? TL[Math.floor(Math.random() * TL.length)] : wants.length && Math.random() < .6 ? wants[Math.floor(Math.random() * wants.length)] : mine[Math.floor(Math.pow(Math.random(), 1.6) * mine.length)];
-  const buyers = !p ? [] : rx && club(rx.c) ? [club(rx.c)] : D.allClubs.filter(c => c.id !== me() && LG.has(c.id) ? c.q >= ovrNow(p) - 6 : c.id !== me() && c.q >= ovrNow(p) - 3 && c.q <= ovrNow(p) + 4);
+  const buyers = !p ? [] : rx && club(rx.c) ? [club(rx.c)] : bidders(p);
   if (!p || !buyers.length) return;
   const c = buyers[Math.floor(Math.random() * buyers.length)], t = tlOf(p);
   let fee = roundFee(p.val * 1e6 * (.85 + Math.random() * .45));
