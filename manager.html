@@ -3134,12 +3134,16 @@ function pendingActs(){
 const wantsWord = p => { (S.word = S.word || {})[p.id] = S.date; };
 // a player who asked for a word, when your assistant has that job: a day later he sees him; no promises in your name
 function wordTick(){
-  if (!S || !S.word || !respAss('word')) return; const a = assOf(); if (!a) return; const said = [];
+  if (!S || !respAss('word')) return; S.word = S.word || {}; const a = assOf(); if (!a) return; const said = [];
   for (const [id, d] of Object.entries(S.word)){ const p = P.get(+id); if (!p || p.club !== me() || onLoan(p)){ delete S.word[id]; continue; }
     if (daysBetween(d, S.date) < 1 || talkWait(p)) continue;
     const q = ps(p.id), cs = concerns(p).map(c => c.k), fr = recentRt(q), k = cs.includes('rej') ? 'rejk' : fr != null && fr >= 7 ? 'praise' : 'calm';
     let r = null; try { r = talkTo(p, k); } catch (e) { console.warn(e); } delete S.word[id];
     if (r) said.push(`<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>: ${esc(r.say)}`); }
+  // the senior men asked for a team meeting: he holds it, on the subject and in the tone that suit the squad best
+  try { if (S.meetAsk && daysBetween(S.meetAsk, S.date) >= 1 && daysBetween(S.meetAsk, S.date) <= 5 && !meetWait() && !(S.meet && S.meet.d >= S.meetAsk)){ const c = meetCtx(); let best = null;
+    for (const t of meetTopics(c)) for (const [k, n] of (MEET_T[t] || {}).tones || []){ const f = meetFit(c, t, k); if (!best || f > best[0]) best = [f, t, k, n]; }
+    if (best){ holdMeeting(best[1], best[2]); news('staff', `${a.n} held the team meeting`, `The players asked for a meeting, and your assistant held it: ${esc(MEET_T[best[1]].n.toLowerCase())}, "${esc(best[3])}". How it went is in the Dressing Room.`); } } } catch (e) { console.warn(e); }
   if (said.length) news('staff', said.length === 1 ? `${a.n} has spoken to ${said[0].replace(/<[^>]+>/g, '').split(':')[0]}` : `${a.n} has spoken to ${said.length} players`, `Your assistant saw the player${said.length > 1 ? 's' : ''} who asked for you. ${said.join('<br>')}`);
 }
 // before kick-off, from the pre-match screen (Go to Match): eleven are needed, and a short bench is pointed out once a day
@@ -9832,7 +9836,7 @@ const RESP_SEC = [
     ['resv', "The reserves' roles", "When the reserves play the first team's way, he picks each reserve's role and runs their training.", ['hoy', 'coach', 'ass'], 'co'],
     ['postr', 'Position training', 'Teaches squad players a neighbouring position where the squad is short.', ['coach', 'ass'], 'co'],
     ['ment', 'Mentoring', 'Pairs your youngsters with mentors, once a month.', ['ass'], 'mm'],
-    ['word', 'Players who want a word', 'Sees a player who has asked for you, a day later: praises his form or tells him he is part of the plans (no promises).', ['ass'], 'mm']]],
+    ['word', 'Players who want a word', 'Sees a player who has asked for you, a day later: praises his form or tells him he is part of the plans (no promises); holds the team meeting when the senior men ask for one.', ['ass'], 'mm']]],
   ['Media', [
     ['press', 'Press conferences', 'Faces the press for you: nothing gained, nothing lost.', ['ass'], 'mm']]],
   ['Transfers and scouting', [
