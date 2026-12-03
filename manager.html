@@ -2228,7 +2228,7 @@ function longInjured(){
 }
 // contracts: years left and weekly wage, from the player's value (a fixed draw per player)
 // a contract: until the year Transfermarkt gives (cy) when we have it, otherwise one to four more seasons
-function contractFor(p){ const rr = rng(`c-${p.id}`); return { y: p.cy || D.season + 1 + (p.lo ? 1 : 0) + Math.floor(rr() * (p.lo ? 3 : 4)), w: Math.round(Math.max(8, p.val * (1.3 + rr() * .6)) * 1000 / 5) * 5 }; }
+function contractFor(p){ const rr = rng(`c-${p.id}`); let m = 1; try { m = p.club ? wageMul(p.club) : 1; } catch (e) {} return { y: p.cy || D.season + 1 + (p.lo ? 1 : 0) + Math.floor(rr() * (p.lo ? 3 : 4)), w: Math.round(Math.max(8, p.val * (1.3 + rr() * .6) * m) * 1000 / 5) * 5 }; }
 const matchLine = m => m ? `${esc(club(m.h).name)} v ${esc(club(m.a).name)}` : 'a rest';
 // a: what the message asks of you ({ id: a player's id }), while it stays unanswered the game will not go on from it
 /* ---- the papers say a little more: a short item gets its context. A man of yours: his season so far, his contract and
@@ -3550,7 +3550,7 @@ function faSign(p){
 }
 // what he asks: a wage for a player of his level (an old one settles for less), never less than his value says
 const faWage = p => { const eq = 2 ** ((p.ovr - 53.0082 - .3482 * 27 - .0074 * 27 * 27) / 2.6189) / 1.17, v = Math.max(p.val, eq * (p.age >= 33 ? .45 : p.age >= 30 ? .7 : 1));
-  return Math.max(1000, Math.round(v * 1600 / 500) * 500); };
+  return Math.max(1000, Math.round(v * 1600 * wageMul(me()) / 500) * 500); };
 const faOfferHTML = p => `<div class="ptitle">Offer a Contract</div><p class="small dim">He is a free agent: he can sign at any time, transfer window or not, and there is no fee to pay. ${p.last ? `His last club was ${esc(p.last)}${p.since ? ` (until ${shortDate(p.since)})` : ''}. ` : ''}He would ask for about <b class="yel">${wage(faWage(p))}</b>.</p><div class="tools"><button class="btn sm y" id="faoffer">Talk terms with him</button></div>`;
 // other clubs pick them up now and then: most in the summer, a few through the season, none after March
 function faAiTick(){
@@ -7107,7 +7107,9 @@ function askingPrice(p){
   return roundFee(p.val * 1e6 * key * (yrs <= 1 ? .7 : yrs >= 4 ? 1.15 : 1) * ((S.affDisc || {})[p.id] === S.season && p.club === S.aff ? .75 : 1) * ((S.agOff || {})[p.id] === S.season ? .9 : 1) * ((S.trialDisc || {})[p.id] === S.season ? .9 : 1));
 }
 // his wage demand from a club: a rise on what he earns now, more the bigger his part
-const wageDemand = p => { const now = (S.con[p.id] || contractFor(p)).w; return Math.round(Math.max(now * 1.2, p.val * 1700) / 500) * 500; };
+// what a man earns goes with his value and with how rich the league is (Premier League wages, a Serbian club's wages)
+const wageMul = cid => 1.7 * clamp(.35 + .65 * Math.sqrt(lgWealth(cid)), .35, 1.1);
+const wageDemand = p => { const now = (S.con[p.id] || contractFor(p)).w; return Math.round(Math.max(now * 1.2, p.val * 1700 * wageMul(me())) / 500) * 500; };
 /* shirt numbers (the draft game's rule): a new man keeps his number when it is free at his new club; otherwise he gets the
    number players of his main position wear most often that is still free (from every player in the game, then the usual ones) */
 const NUM_USUAL = { GK: [1, 12, 13, 23, 30, 31, 99], CB: [4, 5, 3, 6, 15, 2, 14, 24], LB: [3, 22, 23, 25, 26], RB: [2, 22, 12, 20, 24], DMF: [6, 8, 4, 16, 18, 5],
@@ -9329,7 +9331,7 @@ const ROLE_LV = { key: 0, first: 1, rot: 2, young: 3, back: 3 };
 const roleName = k => (ROLES.find(r => r[0] === k) || [, '-'])[1];
 const roleExp = p => { const r = squadRank(p); return p.age <= 20 && r >= 11 ? 'young' : r < 4 ? 'key' : r < 11 ? 'first' : r < 17 ? 'rot' : 'back'; };
 const roleOf = p => (S.role || {})[p.id] || null;
-const demandW = p => { const c = S.con[p.id] || { w: 0 }; return Math.round(Math.max(c.w * 1.15, p.val * 1500) / 500) * 500; };
+const demandW = p => { const c = S.con[p.id] || { w: 0 }; return Math.round(Math.max(c.w * 1.15, p.val * 1500 * wageMul(me())) / 500) * 500; };
 const recentRt = q => { const L = (q.rt || []).slice(-5); return L.length >= 2 ? L.reduce((a, b) => a + b, 0) / L.length : null; };
 const promOf = p => (S.prom || []).filter(x => x.id === p.id);
 /* promises: what you can promise a player, how long you have, how it is measured, and what it is worth to him.
