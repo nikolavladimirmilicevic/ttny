@@ -2655,7 +2655,7 @@ const label = M => M.half === 1 && M.min > 45 ? `45+${M.min - 45}` : M.half === 
 const sideKey = (M, s) => s === M.H ? 'h' : 'a';
 function say(M, side, cls, text){ if (M.live) M.feed.push({ m: M.min && M.half !== 5 ? label(M) : '', side: side ? (side.cid === me() ? 'us' : 'them') : '', cid: side ? side.cid : null, c: cls, t: text }); }
 function rateAdd(side, x, v){ if (!x) return; side.rate[x.id] = (side.rate[x.id] || 0) + v; }
-function evAdd(side, x, k){ if (!x) return; const e = side.ev[x.id] = side.ev[x.id] || {}; e[k] = (e[k] || 0) + 1; }
+function evAdd(side, x, k, M){ if (!x) return; const e = side.ev[x.id] = side.ev[x.id] || {}; e[k] = (e[k] || 0) + 1; if (k === 'rc' && M) e.rcm = M.min; }
 function goal(M, S1, S2, x, how, assist){
   S1.goals++; evAdd(S1, x, 'g'); rateAdd(S1, x, 1.1); if (assist){ evAdd(S1, assist, 'a'); rateAdd(S1, assist, .6); }
   S2.on.filter(y => ['GK', 'CB', 'FB'].includes(ROLE[y.pos])).forEach(y => rateAdd(S2, y, -.25));
@@ -2709,17 +2709,17 @@ function foul(M, S1, S2){
   const x = who(S1, 'foul', 'ag'), v = who(S2, 'dribble', 'dr'), strict = (M.ref ? M.ref.s : 10) / 10.5 * (M.derby ? 1.12 : 1);
   S1.fouls++;
   const ag = A(x.p, 'ag'), r0 = Math.random(), hard = Math.min(2, piOf(S1.t, x.id, 'tack', S1.t.tack) + (S1.cid === me() && v && ((S.oi || {})[S2.cid] || {})[v.id] && S.oi[S2.cid][v.id].tack ? 1 : 0)), r = r0 / (S1.shout ? ({ fire: 1.4, calm: .6, focus: .9 })[S1.shout.k] || 1 : 1);   // a fired-up side picks up more cards
-  if (r < (.0015 + .001 * (ag - 60) / 20) * strict * tmF(x) * [.6, 1, 1.6][hard]){ S1.rc++; evAdd(S1, x, 'rc'); S1.ev[x.id].straight = 1; rateAdd(S1, x, -1.5); say(M, S1, 'red', T([`RED CARD! ${nm(x)} is sent off for a reckless challenge on ${nm(v)}.`, `RED CARD! ${nm(x)} goes in two-footed on ${nm(v)} and is off.`, `RED CARD! ${nm(x)} denies ${nm(v)} a clear chance and is sent off.`])); M.inc.push({ l: label(M), side: sideKey(M, S1), k: 'red', id: x.p.id, t: surname(x.p.n) }); off(S1, x); return; }
+  if (r < (.0015 + .001 * (ag - 60) / 20) * strict * tmF(x) * [.6, 1, 1.6][hard]){ S1.rc++; evAdd(S1, x, 'rc', M); S1.ev[x.id].straight = 1; rateAdd(S1, x, -1.5); say(M, S1, 'red', T([`RED CARD! ${nm(x)} is sent off for a reckless challenge on ${nm(v)}.`, `RED CARD! ${nm(x)} goes in two-footed on ${nm(v)} and is off.`, `RED CARD! ${nm(x)} denies ${nm(v)} a clear chance and is sent off.`])); M.inc.push({ l: label(M), side: sideKey(M, S1), k: 'red', id: x.p.id, t: surname(x.p.n) }); off(S1, x); return; }
   if (r < (.12 + .05 * (ag - 60) / 20) * strict * tmF(x) * [.7, 1, 1.4][hard]){
     const already = (S1.ev[x.id] || {}).yc;
     S1.yc++; evAdd(S1, x, 'yc'); rateAdd(S1, x, -.25);
-    if (already){ S1.rc++; evAdd(S1, x, 'rc'); say(M, S1, 'red', `Second yellow card for ${nm(x)}, and ${esc(club(S1.cid).name)} are down to ${S1.on.length - 1}.`); M.inc.push({ l: label(M), side: sideKey(M, S1), k: 'red', id: x.p.id, t: surname(x.p.n) + ' (2nd yellow)' }); off(S1, x); return; }
+    if (already){ S1.rc++; evAdd(S1, x, 'rc', M); say(M, S1, 'red', `Second yellow card for ${nm(x)}, and ${esc(club(S1.cid).name)} are down to ${S1.on.length - 1}.`); M.inc.push({ l: label(M), side: sideKey(M, S1), k: 'red', id: x.p.id, t: surname(x.p.n) + ' (2nd yellow)' }); off(S1, x); return; }
     { const rf = M.ref ? esc(M.ref.n.split(' ').slice(1).join(' ')) : 'The referee'; say(M, S1, 'card', T([`${rf} books ${nm(x)} for a late tackle on ${nm(v)}.`, `Yellow card for ${nm(x)}, who caught ${nm(v)} late.`, `${nm(x)} goes into the book for a cynical foul on ${nm(v)}.`, `${rf} has seen enough: ${nm(x)} is booked for pulling back ${nm(v)}.`, `${nm(x)} is cautioned after a reckless lunge at ${nm(v)}.`, `A yellow for ${nm(x)}, stopping ${nm(v)} on the break.`, `${nm(x)} complains, but ${rf} shows him the yellow card.`])); } M.inc.push({ l: label(M), side: sideKey(M, S1), k: 'yel', id: x.p.id, t: surname(x.p.n) });
   } else if (M.live && Math.random() < .2) say(M, S1, 'minor', T([`Free kick: ${nm(x)} brings down ${nm(v)}.`, `${nm(x)} trips ${nm(v)}; free kick.`, `${nm(v)} goes down under ${nm(x)}'s challenge.`, `${nm(x)} is penalised for a push on ${nm(v)}.`, `Foul by ${nm(x)}, ${nm(v)} wins the free kick.`, `${nm(x)} clatters into ${nm(v)}. Free kick.`]));
   if (hard === 2 && Math.random() < .012) injure(M, S2, v);
   if (Math.random() < .09){ const u2 = units(S2, M), u1 = units(S1, M); const k = S2.on.find(y => y.id === (S2.t.set || {}).fk) || who(S2, 'pass', 'pk'); say(M, S2, '', T([`Free kick in a dangerous position. ${nm(k)} stands over it…`, `A free kick just outside the box. ${nm(k)} lines it up…`, `${nm(k)} places the ball, the wall lines up…`, `Free kick on the edge of the area; ${nm(k)} fancies this…`])); { const fr = (S2.t.set || {}).fkr || 'shoot', tg = S2.on.find(y => y.id === (S2.t.set || {}).ctg); if (fr === 'cross') shot(M, S2, S1, u2, u1, 'head', tg && Math.random() < .55 ? tg : null); else if (fr === 'short') shot(M, S2, S1, u2, u1, Math.random() < .5 ? 'open' : 'far'); else shot(M, S2, S1, u2, u1, 'fk', k); } }
 }
-function off(side, x){ side.on = side.on.filter(y => y !== x); x.off = true; }
+function off(side, x){ side.on = side.on.filter(y => y !== x); x.off = true; (side.gone = side.gone || []).push(x.id); }   // sent off, or hurt with no change left: he still played
 function injure(M, side, who_){
   const L = side.on.filter(y => y.pos !== 'GK'); if (!L.length) return;
   const wt = y => [.6, 1, 1.6][(y.p.inj || 2) - 1] * (side.cid === me() ? injMul(y.p) : 1), tot = L.reduce((t, y) => t + wt(y), 0); let r = Math.random() * tot, x = L[L.length - 1];
@@ -2905,7 +2905,7 @@ function apply(M, kind){
   for (const s of [H, Aw]){
     // a banned player sits this one out, and it counts toward his ban
     if (kind !== 'eu') for (const p of squadOf(s.cid)){ const q = ps(p.id); if (q.sus > 0) q.sus--; }
-    const played = new Set([...s.on.map(x => x.id), ...s.subbed.flatMap(x => [x[0], x[1]])]);
+    const played = new Set([...s.on.map(x => x.id), ...s.subbed.flatMap(x => [x[0], x[1]]), ...(s.gone || [])]);
     for (const x of s.on){ const q = ps(x.id); q.cond = clamp(q.cond - (100 - x.e) * .55, 30, 100); }
     for (const [o] of s.subbed){ const q = ps(o); q.cond = clamp(q.cond - 22, 30, 100); }
     for (const id of played){ const q = ps(id), ev = s.ev[id] || {}; if (s.cid === me()) milestone(id, ev, q, M, s, kind); q.apps++; q.min = (q.min || 0) + minsOf(s, id, ev, M); if (s.subbed.some(x => x[1] === id)) q.sub++; q.g += ev.g || 0; q.a += ev.a || 0; if (ev.sh){ q.sh = (q.sh || 0) + ev.sh; q.xg = Math.round(((q.xg || 0) + (ev.xg || 0)) * 100) / 100; } if (s.cid === me()){ (q.md = q.md || []).push(S.date); if (q.md.length > 6) q.md.shift(); } if (kind === 'league'){ q.lg = (q.lg || 0) + (ev.g || 0); q.la = (q.la || 0) + (ev.a || 0); } if (s.rate[id]) q.rt.push(s.rate[id]); rtmPush(q, rtMeta(M, s, kind)); if (s.cid !== me()){ const lim = LG.has(s.cid) ? 8 : 6; if (q.rtm.length > lim) q.rtm.splice(0, q.rtm.length - lim); } if (M.mom === id) q.mom++; q.light = 0;
@@ -3857,7 +3857,7 @@ function finishFr(M, f){
   for (const s of [M.H, M.A]){ for (const y of s.on){ const q = ps(y.id); q.cond = clamp(q.cond - (100 - y.e) * .45, 35, 100); }
     for (const j of s.inj) ps(j.id).injD = Math.max(ps(j.id).injD, Math.round(j.d));
     // a friendly counts toward a man's form (his last five ratings), not toward his season's numbers
-    for (const id of new Set([...s.on.map(y => y.id), ...s.subbed.flatMap(y => [y[0], y[1]])])){ const q = ps(id); q.rt = [...(q.rt || []), M.over ? (s.rate[id] || 6.5) : clamp(6.3 + (s.rate[id] || 0), 1, 10)]; rtmPush(q, rtMeta(M, s, 'friendly')); } }
+    for (const id of new Set([...s.on.map(y => y.id), ...s.subbed.flatMap(y => [y[0], y[1]]), ...(s.gone || [])])){ const q = ps(id); q.rt = [...(q.rt || []), M.over ? (s.rate[id] || 6.5) : clamp(6.3 + (s.rate[id] || 0), 1, 10)]; rtmPush(q, rtMeta(M, s, 'friendly')); } }
   const us = f.h === me(), sc0 = x.hs.filter(g => (g.side === 'h') === us && P.get(g.id)).map(g => `<span class="lk" data-lp="${g.id}">${esc(surname(P.get(g.id).n))}</span>`);
   news('match', `Friendly: ${x.w === me() ? 'win' : x.w ? 'defeat' : 'draw'} ${us ? 'v' : 'at'} ${club(us ? f.a : f.h).name}`, `${esc(club(f.h).name)} ${x.s[0]}-${x.s[1]} ${esc(club(f.a).name)}.${sc0.length ? ` Scorers: ${[...new Set(sc0)].join(', ')}.` : ''}${f.res.g ? ` The gate: ${cash(f.res.g)}.` : ''}${M.H.inj.concat(M.A.inj).some(j => P.get(j.id) && P.get(j.id).club === me()) ? ` Injured: ${M.H.inj.concat(M.A.inj).filter(j => P.get(j.id) && P.get(j.id).club === me()).map(j => esc(P.get(j.id).n)).join(', ')}.` : ''}`);
 }
@@ -10501,7 +10501,7 @@ function identHTML(){ const now = idLabels(S.idt && S.idt.c === me() ? S.idt : n
    and now and then words with the other bench, which can send you to the stands (no more shouts) and bring a fine ---- */
 function bookFor(M, S1, x, why){
   const already = (S1.ev[x.id] || {}).yc; S1.yc++; evAdd(S1, x, 'yc'); rateAdd(S1, x, -.25);
-  if (already){ S1.rc++; evAdd(S1, x, 'rc'); say(M, S1, 'red', `Second yellow card for ${nm(x)}, ${why}, and ${esc(club(S1.cid).name)} are down to ${S1.on.length - 1}.`); M.inc.push({ l: label(M), side: sideKey(M, S1), k: 'red', id: x.p.id, t: surname(x.p.n) + ' (2nd yellow)' }); off(S1, x); return; }
+  if (already){ S1.rc++; evAdd(S1, x, 'rc', M); say(M, S1, 'red', `Second yellow card for ${nm(x)}, ${why}, and ${esc(club(S1.cid).name)} are down to ${S1.on.length - 1}.`); M.inc.push({ l: label(M), side: sideKey(M, S1), k: 'red', id: x.p.id, t: surname(x.p.n) + ' (2nd yellow)' }); off(S1, x); return; }
   say(M, S1, 'card', `Yellow card for ${nm(x)}, ${why}.`); M.inc.push({ l: label(M), side: sideKey(M, S1), k: 'yel', id: x.p.id, t: surname(x.p.n) });
 }
 function minuteMisc(M){
@@ -11712,7 +11712,7 @@ const FT_TALKS = [['praise', 'Praise them', 'That was excellent, be proud.'], ['
 function ftTalk(k){
   const L = LIVE, M = L.M; if (M.ftTalk) return; const us = M.h === me() ? M.H : M.A, { d, won } = ftExp(M);
   const base = { praise: d > .1 ? 5 : d > -.1 ? (won ? 3 : 1) : -3, crit: d < -.3 ? 3 : d < -.1 ? 1 : won ? -6 : -3, move: d < -.1 ? 2 : 1, none: 0 }[k];
-  const ids = [...new Set([...us.on.map(x => x.id), ...us.subbed.flatMap(x => [x[0], x[1]]), ...(us.bench || [])])].filter(id => P.get(id));   // the whole matchday squad: the men taken off and the unused substitutes too
+  const ids = [...new Set([...us.on.map(x => x.id), ...us.subbed.flatMap(x => [x[0], x[1]]), ...(us.gone || []), ...(us.bench || [])])].filter(id => P.get(id));   // the whole matchday squad: the men taken off and the unused substitutes too
   M.ftReact = [];
   ids.forEach(id => { const q = ps(id), r = us.rate[id] || 6.5, own = k === 'praise' && r < 6 ? -1 : k === 'crit' && r >= 7.5 ? -2 : 0, p = P.get(id), h = p ? hid(p) : { tem: 10, pro: 10 };
     const pers = k === 'crit' ? (h.tem <= 6 ? -2 : h.pro >= 15 ? 1 : 0) : k === 'praise' && h.pro + h.det <= 18 ? -1 : 0, dm = k === 'none' ? 0 : base + own + pers + Math.round((rng(`ft-${S.date}-${id}`)() - .5) * 2);   // the hot-headed bristle at criticism, the professional take it
@@ -11733,7 +11733,7 @@ function ftPanel(){
   const { exp, d } = ftExp(M);
   const board = d > .25 ? ['win', 'The board are delighted: few expected that.'] : d > 0 ? ['win', 'The board are pleased with the result.'] : d > -.25 ? ['draw', exp > .6 && !won ? 'The board expected more, but they understand.' : 'About what the board expected.'] : ['loss', 'The board are disappointed: they expected a win here.'];
   const mom = M.mom && P.get(M.mom), rt = id => M.over ? (us.rate[id] || 0) : 0;
-  const mine = [...new Set([...us.on.map(x => x.id), ...us.subbed.flatMap(x => [x[0], x[1]])])].map(id => ({ id, p: P.get(id), r: us.rate[id] || 0, ev: us.ev[id] || {}, x: us.on.find(y => y.id === id), out: us.subbed.find(z => z[0] === id), inj: us.inj.find(j => j.id === id) })).filter(o => o.p).sort((a, b) => b.r - a.r);
+  const mine = [...new Set([...us.on.map(x => x.id), ...us.subbed.flatMap(x => [x[0], x[1]]), ...(us.gone || [])])].map(id => ({ id, p: P.get(id), r: us.rate[id] || 0, ev: us.ev[id] || {}, x: us.on.find(y => y.id === id), out: us.subbed.find(z => z[0] === id), inj: us.inj.find(j => j.id === id) })).filter(o => o.p).sort((a, b) => b.r - a.r);
   const rc = rtColor;
   const pct = Math.round(100 * M.H.poss / Math.max(1, M.H.poss + M.A.poss));
   const moments = M.inc.filter(x => x.k !== 'sub' || true).map(x => `<div class="ftm ${x.side === 'h' ? 'h' : 'a'}"><span class="m">${x.l}'</span><span>${icon(x.k)}${incT(x)}</span></div>`).join('');

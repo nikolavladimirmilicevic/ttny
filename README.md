@@ -1184,3 +1184,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Handing a deal to your staff while an offer of yours is still out no longer stalls it: they carry your offer on (a counter-offer used to freeze the deal for good).
 
 - Home advantage raised in the match engine (HADV 6.4/4.8/4.0 units, was 1.6/1.2/1.0) and in the odds model (home .40, away .18 log-rate). 1,520 test matches: home 44%, draw 26%, away 30%, 2.7 goals per game. Red cards checked at about 67 per 380 games (in range), left unchanged.
+
+- Fix: a player sent off (or hurt with no change left) dropped out of the post-match bookkeeping, so red cards never brought a ban, an appearance, a rating or a red in his stats. off() now keeps him in side.gone; the minute of the red is kept (rcm) for his minutes.
