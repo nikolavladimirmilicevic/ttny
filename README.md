@@ -1166,3 +1166,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - "Players who want a word" also covers the team meeting: when the senior men ask for one, the assistant holds it within a few days, on the subject and in the tone that suit the squad best, and reports it.
 
 - The summer transfer budget is never far beyond the money in the bank (cash plus a little credit): a club short of cash gets a smaller budget.
+
+- Dressing Room: the last team meeting no longer breaks when one of the leaders named in it has left the club; the same guard for tournament scorers and a match's scorers.
