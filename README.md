@@ -1178,3 +1178,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Phones: the masthead wraps (club name, then the arrows and Continue across the width) and the top bar shares the width, so a game screen no longer runs off the side of a 390px phone; table headings stay on one line.
 
 - Grades (A to E against your side) shifted so a regular is a B or a C (Saliba was a D at Arsenal); the squad planner counts all wide men together (wide midfielders and wingers), so a 4-2-3-1 with wingers is no longer "short" of wide men; free agents shown sixty at a time; money past a billion as "bn".
+
+- A missing crest keeps its place, so club names stay in line in tables; the career page counts every competitive game of the season (as the home page does), not only the league; "Career goal reached" in the history; the season review names the league.
