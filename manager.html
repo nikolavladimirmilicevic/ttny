@@ -3589,13 +3589,15 @@ function faAiTick(){
 }
 function scrFreeAgents(){
   const g = V.fag || 'all', L = (D.fa || []).filter(p => g === 'all' || GROUP[p.prim] === g).sort((a, b) => b.val - a.val || a.age - b.age);
-  const rows = L.map(p => `<tr data-pl="${p.id}" style="cursor:pointer"><td><b>${esc(p.n)}</b></td><td>${cmPos(p.pos, p)}</td><td class="r">${p.age}</td><td>${flag(p.nat)}<span class="small">${esc(p.nat)}</span></td><td class="small dim mh">${esc(p.last || '-')}</td><td class="r yel">${valueOf(p)}</td></tr>`).join('');
+  const shown = L.slice(0, V.fan || 60);   // the most valuable sixty first; more on request
+  const rows = shown.map(p => `<tr data-pl="${p.id}" style="cursor:pointer"><td><b>${esc(p.n)}</b></td><td>${cmPos(p.pos, p)}</td><td class="r">${p.age}</td><td>${flag(p.nat)}<span class="small">${esc(p.nat)}</span></td><td class="small dim mh">${esc(p.last || '-')}</td><td class="r yel">${valueOf(p)}</td></tr>`).join('');
   frame({ title: 'Transfers', sub: `${S.season}/${String((S.season + 1) % 100).padStart(2, '0')}`, top: [['t', 'This Season'], ['fa', 'Free Agents']], topOn: 'fa', onTab: k => { V = { s: 'transfers', tab: k }; view(); },
     tools: `<span class="seg" id="fag">${[['all', 'All'], ['GK', 'Goalkeepers'], ['DEF', 'Defenders'], ['MID', 'Midfielders'], ['FWD', 'Forwards']].map(([k, n]) => `<button data-v="${k}" class="${g === k ? 'on' : ''}">${n}</button>`).join('')}</span>`,
     body: `<div class="sqsum"><span><b>${(D.fa || []).length}</b> players without a club</span><span>no fee: they sign at any time, window or not</span></div>
-      ${L.length ? `<div class="tw"><table><thead><tr><th>Name</th><th>Pos</th><th class="r">Age</th><th>Nationality</th><th class="mh">Last club</th><th class="r">Value</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="empty">${S.season !== D.season ? 'The free agents of last summer have all found clubs or retired.' : 'No free agents of this kind left.'}</p>`}` });
-  document.querySelectorAll('#fag button').forEach(b => b.addEventListener('click', () => { V = { ...V, fag: b.dataset.v }; view(); }));
-  wirePlayers(L.map(p => p.id));
+      ${L.length ? `<div class="tw"><table><thead><tr><th>Name</th><th>Pos</th><th class="r">Age</th><th>Nationality</th><th class="mh">Last club</th><th class="r">Value</th></tr></thead><tbody>${rows}</tbody></table></div>${L.length > shown.length ? `<p class="c"><button class="btn sm" id="famore">Show ${Math.min(60, L.length - shown.length)} more (${L.length - shown.length} left)</button></p>` : ''}` : `<p class="empty">${S.season !== D.season ? 'The free agents of last summer have all found clubs or retired.' : 'No free agents of this kind left.'}</p>`}` });
+  document.querySelectorAll('#fag button').forEach(b => b.addEventListener('click', () => { V = { ...V, fag: b.dataset.v, fan: 60 }; view(); }));
+  const fm = $('#famore'); if (fm) fm.addEventListener('click', () => { V = { ...V, fan: (V.fan || 60) + 60 }; view(); });
+  wirePlayers(shown.map(p => p.id));
 }
 function euCon(){ if (!D.eu) return; for (const p of D.eu.players) if (!S.con[p.id]) S.con[p.id] = contractFor(p); }
 function shuffleR(L, r){ for (let i = L.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; }
@@ -4587,7 +4589,7 @@ OPT.bg = 'normal';   // other matches always live: the same for everyone
 const saveOpt = () => { try { localStorage.setItem('ttny.manager.opts', JSON.stringify(OPT)); } catch (e) {} };
 const CUR = { GBP: ['£', 1], EUR: ['€', 1.17], USD: ['$', 1.27] };
 function cash(v){ const [s, k] = CUR[OPT.cur] || CUR.GBP, x = Math.abs(v) * k;   // rounded: £86M, £4.3M, £175K, £12K
-  return (v < 0 ? '−' : '') + s + (x >= 1e7 ? Math.round(x / 1e6) + 'M' : x >= 1e6 ? (Math.round(x / 1e5) / 10) + 'M' : x >= 1e5 ? Math.round(x / 5e3) * 5 + 'K' : x >= 1e3 ? Math.round(x / 1e3) + 'K' : Math.round(x)); }
+  return (v < 0 ? '−' : '') + s + (x >= 1e9 ? (Math.round(x / 1e7) / 100) + 'bn' : x >= 1e7 ? Math.round(x / 1e6) + 'M' : x >= 1e6 ? (Math.round(x / 1e5) / 10) + 'M' : x >= 1e5 ? Math.round(x / 5e3) * 5 + 'K' : x >= 1e3 ? Math.round(x / 1e3) + 'K' : Math.round(x)); }
 const wage = w => cash(w * (OPT.wages === 'm' ? 52 / 12 : OPT.wages === 'y' ? 52 : 1)) + (OPT.wages === 'm' ? ' p/m' : OPT.wages === 'y' ? ' p/a' : ' p/w');
 const valueOf = p => cash(p.val * 1e6);
 
@@ -8440,13 +8442,13 @@ function coachRepHTML(p){
     <div class="ovc"><div class="ovh"><span>${a ? esc(a.n) : 'Your coaches'} on him</span></div><dl class="kv"><dt>Ability now</dt><dd>${gradeH(ga)}</dd><dt>Potential</dt><dd>${gradeH(gp)}</dd><dt>In your side</dt><dd>${roleName(role)}</dd><dt>Personality</dt><dd>${persWord(p)}</dd></dl>${pw ? `<p class="small">${pw}</p>` : ''}<p class="small dim" style="margin:4px 0 0">Graded for ${esc(club(me()).name)}, against your best eleven: A better than your first-choice men, C about their level, E well below. The same man could be an E for a bigger club and an A for a smaller one.</p></div>
     <div class="ovc"><div class="ovh"><span>Best roles</span></div><ul class="hon">${roles.map(([k]) => `<li><b>${PR[k].n}</b> <span class="small dim">${esc(PR[k].t)}</span></li>`).join('')}</ul></div>
     <div class="ovc"><div class="ovh"><span>Strengths and weaknesses</span></div><p class="small dim" style="margin:2px 0">Strengths</p><ul class="hon">${est.slice(0, 3).map(([k]) => `<li style="color:var(--win)">${nm(k)}</li>`).join('')}</ul><p class="small dim" style="margin:2px 0">Weaknesses</p><ul class="hon">${est.slice(-2).map(([k]) => `<li style="color:var(--loss)">${nm(k)}</li>`).join('')}</ul></div></div>
-    <p class="small dim">The letters compare him with your side as it is now, from A (better than your best) to E. ${a ? `${esc(a.n)} judges with an ability of ${S99(a.ju)}: the better the judge, the closer he is.` : 'Without an assistant the coaches\' word is rougher.'}</p>`;
+    <p class="small dim">The letters compare him with your side as it is now, from A (among your very best) to E (a regular is a B or a C). ${a ? `${esc(a.n)} judges with an ability of ${S99(a.ju)}: the better the judge, the closer he is.` : 'Without an assistant the coaches\' word is rougher.'}</p>`;
 }
 /* ==== squad planner: your squad position by position, this season and the next two, as your assistant sees it:
    who is under contract, who is getting old, who should grow, and where the gaps are ==== */
 const SP_ROWS = [['GK', 'Goalkeepers', p => p.prim === 'GK', 2, 'GK'], ['RB', 'Right-backs', p => p.prim === 'RB', 2, 'FB'], ['CB', 'Centre-backs', p => p.prim === 'CB', 4, 'CB'], ['LB', 'Left-backs', p => p.prim === 'LB', 2, 'FB'],
-  ['DMF', 'Defensive midfield', p => p.prim === 'DMF', 2, 'DMF'], ['CMF', 'Central midfield', p => p.prim === 'CMF', 3, 'CMF'], ['LMF/RMF', 'Wide midfield', p => ['LMF', 'RMF'].includes(p.prim), 2, 'W'],
-  ['AMF', 'Attacking midfield', p => ['AMF', 'SS'].includes(p.prim), 2, 'AMF'], ['LWF/RWF', 'Wingers', p => ['LWF', 'RWF'].includes(p.prim), 2, 'W'], ['CF', 'Strikers', p => p.prim === 'CF', 3, 'CF']];
+  ['DMF', 'Defensive midfield', p => p.prim === 'DMF', 2, 'DMF'], ['CMF', 'Central midfield', p => p.prim === 'CMF', 3, 'CMF'], ['AMF', 'Attacking midfield', p => ['AMF', 'SS'].includes(p.prim), 2, 'AMF'],
+  ['Wide', 'Wide men (LMF, RMF, LWF, RWF)', p => ['LMF', 'RMF', 'LWF', 'RWF'].includes(p.prim), 4, 'W'], ['CF', 'Strikers', p => p.prim === 'CF', 3, 'CF']];
 function clubPlan(cid, o){
   const lv = myLevel(), sp = assSpread(), ln = S.loans || {};
   const est = (p, j) => { const r = rng(`sp-${p.id}-${S.season}`), base = ovrNow(p) + (r() * 2 - 1) * sp * .6; let v = base; for (let y = 0; y < j; y++){ const ag = p.age + y; v += ag < 24 ? Math.min(4, 1.7 * potOf(p)) * clamp((97 - v) / 16, .08, 1.2) * (.7 + r() * .6) : ag >= 31 ? -1.5 - r() : 0; } return v; };
@@ -8874,7 +8876,7 @@ const POS_KEYS = { GK: ['ga', 'gc', 'gl', 'gr', 'gh', 'ju'], CB: ['da', 'bw', 'a
 let ML_ = null;
 function myLevel(){ const L = squadOf(me()).map(ovrNow).sort((a, b) => b - a).slice(0, 11), key = `${S.date}:${me()}:${L.join(',')}`;
   if (ML_ && ML_[0] === key) return ML_[1]; const v = L.length ? L.reduce((t, x) => t + x, 0) / L.length : club(me()).q; ML_ = [key, v]; return v; }
-const gradeOf = d => d >= 4 ? 'A' : d >= 1 ? 'B' : d >= -2 ? 'C' : d >= -6 ? 'D' : 'E';
+const gradeOf = d => d >= 3 ? 'A' : d >= 0 ? 'B' : d >= -3 ? 'C' : d >= -6 ? 'D' : 'E';   // against the average of your best eleven: a regular is a B or a C
 const gradeH = g => `<span class="grade g${g}">${g}</span>`;
 function makeReport(p, k){
   const sp = scSpread(k), r = rng(`rp-${p.id}-${S.date}-${k}`), nz = () => (r() * 2 - 1) * sp;
@@ -8915,7 +8917,7 @@ function repHTML(p){
     <div class="ovc"><div class="ovh"><span>Verdict</span></div><p style="font-size:18px;margin:4px 0" class="yel"><b>${v.rec[0]}</b></p><p class="small">${v.rec[1]}</p><dl class="kv"><dt>Ability now</dt><dd>${gradeH(v.ga)}</dd><dt>Potential</dt><dd>${gradeH(v.gp)}</dd><dt>He would be here</dt><dd>${roleName(v.role)}</dd></dl><p class="small dim" style="margin:4px 0 0">Graded for ${esc(club(me()).name)}, against your best eleven: A better than your first-choice men, C about their level, E well below. The same man could be an E for a bigger club and an A for a smaller one.</p></div>
     <div class="ovc"><div class="ovh"><span>Strengths and weaknesses</span></div><p class="small dim" style="margin:2px 0">Strengths</p><ul class="hon">${v.pros.map(k => `<li style="color:var(--win)">${nm(k)}</li>`).join('')}</ul><p class="small dim" style="margin:2px 0">Weaknesses</p><ul class="hon">${v.cons.map(k => `<li style="color:var(--loss)">${nm(k)}</li>`).join('')}</ul></div>
     <div class="ovc"><div class="ovh"><span>The deal</span></div><dl class="kv"><dt>Likely price</dt><dd>${v.fee ? cash(v.fee) : 'No fee'}</dd><dt>Wage he would want</dt><dd>${wage(v.w)}</dd><dt>Contract</dt><dd>${S.con[p.id] ? 'until 30.6.' + String(S.con[p.id].y).slice(2) : '-'}</dd><dt>Agent</dt><dd>${esc(agentOf(p).n)}</dd><dt>Would he come?</dt><dd>${keen}</dd></dl></div></div>
-    ${relPlayerHTML(p)}${v.q ? `<p class="small">Your scout heard that he ${esc(v.q)}.</p>` : ''}<p class="small dim">Report by ${esc(sc[v.k].n)} (judging ability ${S99(sc[v.k].ju)}), ${fmtDate(v.d)}. The letters compare him with your side as it is now, from A (better than your best) to E. A scout's eye is never perfect: the better the judge, the closer he is.</p>${btn}`;
+    ${relPlayerHTML(p)}${v.q ? `<p class="small">Your scout heard that he ${esc(v.q)}.</p>` : ''}<p class="small dim">Report by ${esc(sc[v.k].n)} (judging ability ${S99(sc[v.k].ju)}), ${fmtDate(v.d)}. The letters compare him with your side as it is now, from A (among your very best) to E (a regular is a B or a C). A scout's eye is never perfect: the better the judge, the closer he is.</p>${btn}`;
 }
 function scrScoutC(){
   const sc = scStaff(), F = S.rf || [], Q = S.scQ || [], f0 = V.rfd || { pos: 'CB', amax: 0, fee: 0, reg: '' };
