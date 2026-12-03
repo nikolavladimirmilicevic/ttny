@@ -2188,7 +2188,7 @@ function newGame(cid, manager){
     date: `${D.season}-07-01`, pl: {}, tac: {}, table: Object.fromEntries(ids.map(id => [id, { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, form: [] }])),
     results: [], news: [], refs, aim, conf: 62, rep: 'Unproven', done: false, sacked: false,
     train: { sched: 'General', int: 1, last: `${D.season}-07-01` },
-    fin: { bal: Math.round((40 + (q - 70) * 6) * 1e6), wk: [], gate: 0, tv: 0, wages: 0, budget: Math.round(Math.max(12, (q - 70) * 9) * 1e6) },
+    fin: { bal: Math.round((40 + (q - 70) * 6) * 1e6 * Math.sqrt(lgWealth(cid))), wk: [], gate: 0, tv: 0, wages: 0, budget: Math.round(Math.max(12, (q - 70) * 9) * 1e6 * Math.sqrt(lgWealth(cid))) },
     con: {}, started: Date.now(), loans: Object.fromEntries((D.loans || []).filter(l => P.has(l.id)).map(l => [l.id, { from: l.from, to: l.to }])) };
   S.lg = D.clubs.map(c => c.id); S.home = HOME; S.lgs = Object.fromEntries(Object.keys(D.lgs).map(k => [k, k === HOME ? S.lg.slice() : D.lgs[k].top0.slice()]));
   for (const p of D.pool) S.con[p.id] = contractFor(p);
@@ -2909,8 +2909,8 @@ function apply(M, kind){
   if ((M.h === me() || M.a === me()) && kind !== 'friendly') try { fanMatch(M, kind); socMatch(M); identMatch(M); if (M.spat){ const fine = M.stands ? 40000 : 15000; S.fin.bal -= fine; S.conf = Math.max(0, S.conf - (M.stands ? 2 : 1)); news('match', M.stands ? 'Sent to the stands' : 'Words with the other bench', `${M.stands ? 'You were sent to the stands' : 'You had words with the other bench'} against ${esc(club(M.h === me() ? M.a : M.h).name)}. The FA have fined you ${cash(fine)}.`); } for (const p of squadOf(me())){ const q = ps(p.id); if (q.injD > 0 || q.sus > 0) q.miss = (q.miss || 0) + 1; } } catch (e) { console.warn(e); }
   // the gate: your home matches fill the stadium by how the season is going; TV money for every match
   if (M.h === me() || M.a === me()){
-    const home = M.h === me(), c = club(me()), fill = clamp(.82 + (S.conf - 50) / 400 + ((S.fans ?? 60) - 60) / 300 + Math.random() * .08, .6, 1), price = 38 + (c.q - 70) * 2.2;
-    const gate = home ? Math.round((c.cap || 30000) * (S.capMul || 1) * (S.build && S.build.k !== 'none' ? .92 : 1) * (1 + ((S.fac || {}).ground || 0) * .07) * fill * price) : 0, tv = kind === 'eu' ? 0 : 1.9e6 + (kind === 'cup' ? .5e6 : 0);
+    const home = M.h === me(), c = club(me()), fill = clamp(.82 + (S.conf - 50) / 400 + ((S.fans ?? 60) - 60) / 300 + Math.random() * .08, .6, 1), price = (38 + (c.q - 70) * 2.2) * Math.max(.25, Math.sqrt(lgWealth()));
+    const gate = home ? Math.round((c.cap || 30000) * (S.capMul || 1) * (S.build && S.build.k !== 'none' ? .92 : 1) * (1 + ((S.fac || {}).ground || 0) * .07) * fill * price) : 0, tv = kind === 'eu' ? 0 : (1.9e6 + (kind === 'cup' ? .5e6 : 0)) * lgWealth();   // a Premier League game pays far more than a Serbian one
     S.fin.gate += gate; S.fin.tv += tv; S.fin.bal += gate + tv;
     M.att = Math.round((club(M.h).cap || 30000) * (M.derby ? Math.max(fill, .985) : home ? fill : clamp(fill, .75, 1)));
     // every meeting of yours, by opponent, for the preview's head to head
@@ -3068,7 +3068,7 @@ const coachLevel = gk => { const st = (S.staff || []).filter(x => x.role === (gk
 // how far a young player can go: each player has his own rate of growth (hidden; the same all game), from slow to
 // a rare gem who shoots up; and the young grow faster when they play
 // where a young man could get to by 24: a year's growth slows as he nears the top (as in training)
-const projTo = (cur, yrs, pot) => { let v = cur; for (let y = 0; y < Math.max(0, yrs); y++) v += 1.7 * pot * clamp((97 - v) / 16, .08, 1.2); return v; };
+const projTo = (cur, yrs, pot) => { let v = cur; for (let y = 0; y < Math.max(0, yrs); y++) v += 1.7 * pot * clamp((97 - v) / 18, .06, 1); return v; };
 const potOf = p => { const rr = rng(`pot-${p.id}`); const a = rr(), b = rr(); return +(.4 + 1.2 * a + (b < .06 ? .55 : 0)).toFixed(2); };
 const minsF = (p, q) => p.age > 23 ? 1 : .8 + .45 * Math.min(1, (q.apps + (q.u21a || 0) * .5) / Math.max(1, S.round) / .6);   // U21 games count at half the weight
 // the assistant's word on a young player of yours: where he could get to, judged with his eye (a good judge is closer)
@@ -3084,7 +3084,7 @@ function trainWeek(wk){
     if (q.away && S.date <= q.away) continue;   // with his country
     const grow = age <= 19 ? .6 : age <= 21 ? .4 : age <= 24 ? .14 : age <= 27 ? .03 : age <= 29 ? 0 : age <= 31 ? -.06 : -.14;
     // the nearer the top, the slower the climb: a youngster at 81 still grows, at 90 at half the pace, past 94 hardly at all
-    const top = grow > 0 ? clamp((97 - ovrNow(p)) / 16, .08, 1.2) : 1;
+    const top = grow > 0 ? clamp((97 - ovrNow(p)) / 18, .06, 1) : 1;
     const R = gk ? reg.gk : reg.out, parts = Object.keys(R).filter(k => k !== 'gk' || gk), tot = parts.reduce((t, k) => t + R[k], 0);
     const load = mine ? tot / Math.max(1, parts.length) : 2;   // 0 to 3
     const coach = mine ? .85 + coachLevel(gk) * .015 : 1;          // a 10/20 staff: 1.0; 20/20: 1.15
@@ -3096,7 +3096,7 @@ function trainWeek(wk){
       else k = keys[Math.floor(rr() * keys.length)];
       if (gk !== GK_KEYS.includes(k) && rr() < .7) continue;
       const lvl = mine ? (Object.entries(TR_PARTS).find(([pk, [, ks]]) => ks.includes(k) && R[pk] != null) || [null])[0] : null;
-      let v = (grow + (lvl ? R[lvl] * .015 : 0)) * (grow > 0 ? potOf(p) * minsF(p, q) * hidDev(p, 1) * top : hidDev(p, -1)) * (mine ? (.6 + .3 * load) * coach * calGrow() * licMul() * [.5, 1, 1.25][it.i ?? 1] * (1 + ((S.fac || {}).train || 0) * .12 + (age <= 21 ? ((S.fac || {}).youth || 0) * .15 : 0)) : 1) * (0.5 + rr());
+      let v = (grow + (lvl ? R[lvl] * .015 : 0)) * (grow > 0 ? potOf(p) * minsF(p, q) * hidDev(p, 1) * top : hidDev(p, -1)) * (mine ? Math.min(grow > 0 ? 1.6 : 9, (.6 + .3 * load) * coach * calGrow() * licMul() * [.5, 1, 1.25][it.i ?? 1] * (1 + ((S.fac || {}).train || 0) * .12 + (age <= 21 ? ((S.fac || {}).youth || 0) * .15 : 0))) : 1) * (0.5 + rr());   // all your club's training together at most 1.6 times the growth elsewhere (it was up to four times)
       if (grow < 0 && ['sp', 'ac', 'st'].includes(k)) v *= 1.8 * (mine && R.phys >= 2 ? .8 : 1);   // physical work slows the decline
       if (!q.injD) q.d[k] = Math.round(((q.d[k] || 0) + v * .6) * 100) / 100;   // two decimals: the save stays small
     }
@@ -4232,6 +4232,14 @@ const lgKs = () => Object.keys(D.lgs || {}).sort((a, b) => String(D.lgs[a].count
 const awayKs = () => lgKs().filter(k => k !== HOME);
 const ctryClubs = k => (D.allClubs || []).filter(c => (c.ctry || 'ENG') === k);
 const topOf = k => k === HOME ? [...LG] : ((S && S.lgs && S.lgs[k]) || (D.lgs[k] || {}).top0 || []);
+/* how rich the club's league is: TV money, ticket prices, sponsors and the board's budgets scale with it. 1 for the
+   Premier League, about .6-.7 for the other big leagues, .5 in France, under .1 in Serbia, about .2 in a second tier */
+const LGW = {};
+function lgWealth(cid){ cid = cid ?? me(); const k = club(cid).ctry || 'ENG', key = `${k}-${S ? S.season : 0}-${cid}`; if (LGW[key] != null) return LGW[key];
+  let top = []; try { top = topOf(k); } catch (e) {} if (!top.length) top = ((D.lgs[k] || {}).top0) || [];
+  const ids = top.includes(cid) ? top : D.allClubs.filter(c => (c.ctry || 'ENG') === k && !top.includes(c.id)).map(c => c.id);
+  const qs = ids.map(id => club(id).q).filter(x => x > 0), avg = qs.length ? qs.reduce((t, x) => t + x, 0) / qs.length : club(cid).q;
+  return (LGW[key] = clamp(2 ** ((avg - 78.8) / 3.2), .03, 1.2)); }
 const leagueOf = id => { const c = C.get(id); if (!c || !D.lgs) return null; const k = c.ctry || 'ENG'; return D.lgs[k] && topOf(k).includes(id) ? k : null; };   // the top flight a club plays in, if any
 const awayClubs = () => new Set(awayKs().flatMap(topOf));
 function setHome(k){
@@ -4432,6 +4440,8 @@ function retireAndIntake(){
 function newSeason(){
   if (S.press) S.press.done = true;
   try { careerSnap(); } catch (e) { console.warn(e); }
+  // each club's place in the season just ended, for its page ("Last season"); the data's line only until the first season is over
+  try { const L = {}; standings().forEach((r, i) => { L[r.id] = { pos: i + 1, pts: r.pts }; }); for (const k of awayKs()){ const f = S.aw && S.aw[k] && S.aw[k].fin; if (f && f.table) f.table.forEach(([id, pts], i) => { L[id] = { pos: i + 1, pts }; }); } S.clLast = L; } catch (e) { console.warn(e); }
   try { const pos0 = standings().findIndex(r => r.id === me()) + 1; spSeason(pos0); identSeason(pos0); if (pos0 === 1 && S.mode !== 'owner') S.mcash = (S.mcash || 0) + mWage() * 20; S.ded = {}; } catch (e) { console.warn(e); }
   clRises(); S.prom = (S.prom || []).filter(x => x.k === 'pay' || x.k === 'go');   // promises of football are for the season they were made in
   // up and down: the league's bottom three swap places with the Championship's top two and its play-off winner
@@ -4478,7 +4488,7 @@ function newSeason(){
   S.aim = aimFor(expRank(me())); S.conf = Math.max(45, Math.min(75, S.conf));
   if (S.visAdj){ S.conf = clamp(S.conf + S.visAdj * .5, 0, 100); S.visAdj = 0; }   // last summer's review of the club vision carries into the new season
   if (S.vis && S.season > S.vis.to) S.vis = null; try { visEnsure(); } catch (e) { console.warn(e); }
-  const q = club(me()).q; S.fin.budget = Math.round(S.fin.budget * .5 + Math.max(12, (q - 70) * 9) * 1e6 + Math.max(0, (S.fin.bal || 0) - Math.max(5e7, (q - 60) * 6e6)) * .2);   // money in the bank beyond a safe reserve: a fifth of it goes to the transfer budget, so a rich club does not sit on its cash
+  const q = club(me()).q; S.fin.budget = Math.round(S.fin.budget * .5 + Math.max(12, (q - 70) * 9) * 1e6 * Math.sqrt(lgWealth()) + Math.max(0, (S.fin.bal || 0) - Math.max(5e7, (q - 60) * 6e6)) * .2);   // money in the bank beyond a safe reserve: a fifth of it goes to the transfer budget, so a rich club does not sit on its cash
   S.fin.wageB = Math.round(Math.max(wageBill() * 1.04, (S.fin.wageB || 0) * (S.fin.bal > 0 ? 1.03 : .97)) / 1000) * 1000;   // the board's wage budget for the new season
   for (const id of ids) S.tac[id] = id === me() ? Object.assign(S.tac[id], bestXI(id, S.tac[id].form, false, judge(), S.tac[id].shape && S.tac[id].shape.length === 11 ? S.tac[id].shape : undefined)) : autoTactic(id);
   const pv = S.past[S.past.length - 1], a = AIMS[S.aim];
@@ -5913,7 +5923,7 @@ function clubInfo(cid, o){
       ${f.wk.length ? (() => { const vals = f.wk.map(x => x.bal), lo = Math.min(...vals), hi = Math.max(...vals), span = Math.max(1, hi - lo), base = lo - span * .6;   // bars from a floor below the lowest month, so the changes show
         return `<div class="small dim" style="margin-top:12px">Balance at the start of each month</div><div class="finch">${f.wk.map((x, k) => { const prev = k ? f.wk[k - 1].bal : null, dlt = prev == null ? '' : x.bal - prev;
           return `<div title="${cash(x.bal)}"><span class="fv">${cash(x.bal)}</span>${dlt !== '' ? `<span class="fd ${dlt >= 0 ? 'up' : 'dn'}">${dlt >= 0 ? '+' : '−'}${cash(Math.abs(dlt))}</span>` : '<span class="fd"></span>'}<i style="height:${Math.round(18 + 62 * (x.bal - base) / (hi - base || 1))}px;background:${x.bal >= 0 ? 'var(--ok)' : 'var(--hot)'}"></i><span class="small dim">${new Date(x.m + '-01T12:00:00Z').toLocaleDateString('en-GB', { month: 'short' })}</span></div>`; }).join('')}</div>`; })() : ''}</div>`; }
-  o.body = `<div class="cols2"><div><div class="ptitle">General Info</div><dl class="kv"><dt>Stadium</dt><dd>${esc(mine && S.stadName ? S.stadName : c.venue || '')}${mine && S.build ? ` <span class="small dim">(works until ${shortDate(S.build.done)})</span>` : ''}</dd><dt>Capacity</dt><dd>${Math.round((c.cap || 0) * (mine ? S.capMul || 1 : 1)).toLocaleString('en-GB')}${c.att ? ` <span class="small dim">(${c.att[1]}% full last season)</span>` : ''}</dd>${!mine && c.coach ? `<dt>Manager</dt><dd>${esc(c.coach)}</dd>` : ''}${c.last === 'promoted' || (c.last && c.last.pos) ? `<dt>Last season</dt><dd>${c.last === 'promoted' ? 'Promoted' : `${ordinal(c.last.pos)}, ${c.last.pts} pts`}</dd>` : ''}${c.kitm ? `<dt>Kit</dt><dd>${esc(c.kitm)}${c.sponsor ? ', ' + esc(c.sponsor) : ''}</dd>` : ''}${c.city ? `<dt>City</dt><dd>${esc(c.city)}</dd>` : ''}${EU.has(cid) ? `<dt>Country</dt><dd>${esc(c.ctry || '-')}</dd>` : ''}${euOn() ? (k => k ? `<dt>Europe</dt><dd>${EU_NAME[k]}</dd>` : '')(EU_KEYS.find(k => S.eu.c[k] && S.eu.c[k].teams.includes(cid))) : ''}${LG.has(cid) ? `<dt>League</dt><dd>${esc(D.league)}${S.round ? ', ' + ordinal(pos) : ''}</dd>` : ''}<dt>Squad</dt><dd>${sq.length} players, average age ${(sq.reduce((t, p) => t + p.age, 0) / Math.max(1, sq.length)).toFixed(1)}</dd><dt>Squad value</dt><dd>${cash(sq.reduce((t, p) => t + p.val, 0) * 1e6)}</dd>${mine ? `<dt>Board expect</dt><dd>${AIMS[S.aim].name}</dd>` : `<dt>Usual shape</dt><dd>${esc((S.tac[cid] || autoTactic(cid)).form)}</dd>`}</dl>${mine ? identHTML() : ''}</div>${fin}</div>${mine ? spHTML() : ''}`;
+  o.body = `<div class="cols2"><div><div class="ptitle">General Info</div><dl class="kv"><dt>Stadium</dt><dd>${esc(mine && S.stadName ? S.stadName : c.venue || '')}${mine && S.build ? ` <span class="small dim">(works until ${shortDate(S.build.done)})</span>` : ''}</dd><dt>Capacity</dt><dd>${Math.round((c.cap || 0) * (mine ? S.capMul || 1 : 1)).toLocaleString('en-GB')}${c.att ? ` <span class="small dim">(${c.att[1]}% full last season)</span>` : ''}</dd>${!mine && c.coach ? `<dt>Manager</dt><dd>${esc(c.coach)}</dd>` : ''}${(() => { const l = (S.clLast || {})[c.id] || (S.season === D.season ? c.last : null); return l === 'promoted' || (l && l.pos) ? `<dt>Last season</dt><dd>${l === 'promoted' ? 'Promoted' : `${ordinal(l.pos)}${l.pts != null ? `, ${l.pts} pts` : ''}`}</dd>` : ''; })()}${c.kitm ? `<dt>Kit</dt><dd>${esc(c.kitm)}${c.sponsor ? ', ' + esc(c.sponsor) : ''}</dd>` : ''}${c.city ? `<dt>City</dt><dd>${esc(c.city)}</dd>` : ''}${EU.has(cid) ? `<dt>Country</dt><dd>${esc(c.ctry || '-')}</dd>` : ''}${euOn() ? (k => k ? `<dt>Europe</dt><dd>${EU_NAME[k]}</dd>` : '')(EU_KEYS.find(k => S.eu.c[k] && S.eu.c[k].teams.includes(cid))) : ''}${LG.has(cid) ? `<dt>League</dt><dd>${esc(D.league)}${S.round ? ', ' + ordinal(pos) : ''}</dd>` : ''}<dt>Squad</dt><dd>${sq.length} players, average age ${(sq.reduce((t, p) => t + p.age, 0) / Math.max(1, sq.length)).toFixed(1)}</dd><dt>Squad value</dt><dd>${cash(sq.reduce((t, p) => t + p.val, 0) * 1e6)}</dd>${mine ? `<dt>Board expect</dt><dd>${AIMS[S.aim].name}</dd>` : `<dt>Usual shape</dt><dd>${esc((S.tac[cid] || autoTactic(cid)).form)}</dd>`}</dl>${mine ? identHTML() : ''}</div>${fin}</div>${mine ? spHTML() : ''}`;
   frame(o); if (mine){ spWire(); budgetWire(); }
 }
 function lastResult(cid){ const L = allResults().filter(r => r.h === cid || r.a === cid).sort((a, b) => a.date < b.date ? -1 : 1); return L[L.length - 1]; }
@@ -10208,7 +10218,7 @@ const SP_A = ['Nova', 'Apex', 'Blue Harbour', 'Kestrel', 'Meridian', 'Orbitel', 
 const SP_B = ['Air', 'Energy', 'Bank', 'Motors', 'Telecom', 'Tyres', 'Logistics', 'Insurance', 'Mobile', 'Foods', 'Travel', 'Cloud', 'Pay', 'Homes'];
 const SP_SLOT = { shirt: ['Shirt', 1], sleeve: ['Sleeve', .3], stadium: ['Stadium name', .25] };
 const SP_BON = [['eu', 'qualifying for Europe'], ['top', 'a top-half finish'], ['title', 'winning the league'], ['cup', 'winning a cup']];
-const spBase = () => Math.max(1.5e6, Math.max(0, (club(me()).q - 62) / 24) ** 2.2 * 6e7) * (1 + ((S.fans ?? 60) - 60) / 250);   // a top club's shirt is worth about £60M a season, a small one's a few million
+const spBase = () => Math.max(1e6, Math.max(0, (club(me()).q - 62) / 24) ** 2.2 * 6e7 * Math.max(.15, lgWealth() ** .6)) * (1 + ((S.fans ?? 60) - 60) / 250);   // a top club's shirt is worth about £60M a season, a small one's a few million
 function spOffers(k){
   const r = rng(`spo-${k}-${S.season}-${me()}-${(S.spOffN || 0)}`), base = spBase() * SP_SLOT[k][1];
   return [0, 1, 2].map(i => { const amt = Math.round(base * (.85 + r() * .3) / 5e4) * 5e4, y = 1 + Math.floor(r() * 4), b = SP_BON[Math.floor(r() * SP_BON.length)];
@@ -10717,7 +10727,7 @@ function takeJob(cid){
   if (S.vac) delete S.vac[cid];
   S.club = cid; S.sacked = false; S.ultimatum = null; S.conf = 60; S.aim = aimFor(expRank(cid)); S.vis = null;
   if (!S.tac[cid]) S.tac[cid] = autoTactic(cid);
-  S.fin = { ...S.fin, bal: Math.round((40 + (q - 70) * 6) * 1e6), budget: Math.round(Math.max(12, (q - 70) * 9) * 1e6) };
+  S.fin = { ...S.fin, bal: Math.round((40 + (q - 70) * 6) * 1e6 * Math.sqrt(lgWealth())), budget: Math.round(Math.max(12, (q - 70) * 9) * 1e6 * Math.sqrt(lgWealth())) };
   const over = S.round >= S.rounds.length && S.cup.stage >= CN();
   S.done = over; S.next = over;
   // a summer appointment: the club has already renewed the deals that were running out, so the squad is there for you
