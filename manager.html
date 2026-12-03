@@ -7224,6 +7224,7 @@ function ddStep(){
 function ddClose(){
   const D0 = S.dd; if (!D0 || D0.over) return; D0.over = true; D0.h = 23;
   for (const b of S.bids || []) if (['wait', 'counter', 'yes'].includes(b.st)){ b.st = 'off'; const p = P.get(b.id); if (p) news('club', `Too late for ${p.n}`, `The deal for <b>${esc(p.n)}</b> was not done by the deadline.`); }
+  try { boardOffers(true); } catch (e) { console.warn(e); }
   for (const o of S.offers || []) if (o.st === 'open'){ o.st = 'gone'; try { bidRefused(o, true); } catch (e) {} }
   const T = (S.transfers || []).filter(t => t.d === S.date), name = club(me()).name, ours = T.filter(t => t.to === name || t.from === name);
   news('club', 'Deadline day is over', `The transfer window is closed. ${T.length} deal${T.length === 1 ? '' : 's'} on deadline day${ours.length ? `, ${ours.length} of them yours` : ''}. The next window opens on ${(windowNext() || [])[0] ? fmtDate(windowNext()[0]) : 'next season'}.`);
@@ -7233,7 +7234,7 @@ function scrDeadline(){
   const T = (S.transfers || []).filter(t => t.d === D0.d).slice().reverse();
   const tick = T.length ? `<table class="ddt"><tbody>${T.map(t => { const ours = t.to === name || t.from === name; return `<tr class="${ours ? 'me' : ''}"><td><span class="pill">${t.h != null ? ddHour(t.h) : 'Early'}</span></td><td><b class="lk" data-lp="${t.id}">${esc(t.n)}</b></td><td class="small">${esc(t.from)} <span class="dim">to</span> <b>${esc(t.to)}</b></td><td class="r yel">${esc(t.fee)}</td></tr>`; }).join('')}</tbody></table>` : '<p class="dim">No deals yet today.</p>';
   const bids = (S.bids || []).filter(b => ['wait', 'counter', 'yes'].includes(b.st)).map(b => { const p = P.get(b.id); return p ? `<tr class="click" data-ddp="${p.id}"><td><b>${esc(p.n)}</b><br><span class="small dim">${esc(club(p.club).name)}</span></td><td class="small">${b.st === 'wait' ? `Your ${b.loan ? 'loan offer' : `bid of ${cash(b.fee)}`}: they answer within the hour` : b.st === 'counter' ? `They want <b class="yel">${cash(b.ask)}</b>` : '<b style="color:var(--win)">Accepted</b>: agree his terms'}</td></tr>` : ''; }).join('');
-  const offs = (S.offers || []).filter(o => o.st === 'open' && P.get(o.id) && P.get(o.id).club === me()).map(o => { const p = P.get(o.id); return `<tr><td><b class="lk" data-lp="${p.id}">${esc(p.n)}</b><br><span class="small dim">${esc(club(o.from).name)}${o.dd ? ', a late bid' : ''}</span></td><td class="r yel">${cash(o.fee)}</td><td class="r"><button class="btn sm" data-ddp="${p.id}">Answer</button> <button class="btn sm" data-ohand="${S.offers.indexOf(o)}">Let ${esc((sellerOf() || { n: 'your assistant' }).n.split(' ').pop())} handle it</button></td></tr>`; }).join('');
+  const offs = (S.offers || []).filter(o => o.st === 'open' && P.get(o.id) && P.get(o.id).club === me()).map(o => { const p = P.get(o.id); return `<tr><td><b class="lk" data-lp="${p.id}">${esc(p.n)}</b><br><span class="small dim">${esc(club(o.from).name)}${o.dd ? ', a late bid' : ''}${(b => b.sell === 'force' ? '<br><span style="color:var(--loss)">The board will accept it if you do not</span>' : b.sell === 'want' ? '<br><span class="yel">The board want it accepted</span>' : '')(boardView(o, p))}</span></td><td class="r yel">${cash(o.fee)}</td><td class="r"><button class="btn sm" data-ddp="${p.id}">Answer</button> <button class="btn sm" data-ohand="${S.offers.indexOf(o)}">Let ${esc((sellerOf() || { n: 'your assistant' }).n.split(' ').pop())} handle it</button></td></tr>`; }).join('');
   const sl = (S.short || []).map(x => P.get(x.id)).filter(p => p && p.club !== me()).slice(0, 8);
   const body = `<div class="ddclock"><div><span class="small dim">${D0.over ? 'The window has shut' : 'Deadline day'}</span><b>${ddHour(h)}</b></div><div class="meter" style="flex:1"><i style="width:${Math.round((h - 9) / 14 * 100)}%;background:${left <= 4 ? 'var(--loss)' : 'var(--warn)'}"></i></div><div class="r"><span class="small dim">Deadline</span><b>23:00</b></div></div>
     <p class="c">${D0.over ? `The window is closed. ${T.length} deals today.` : `${left} hour${left === 1 ? '' : 's'} to go. Funds: <b>${cash(S.fin.budget)}</b>.`}</p>
@@ -7397,6 +7398,7 @@ function transferTick(){
   try { dealTick(); } catch (e) { console.warn(e); }
   try { cdealTick(); } catch (e) { console.warn(e); }
   // other clubs' bids for your players, open a week
+  try { boardOffers(!open); } catch (e) { console.warn(e); }
   for (const o of S.offers) if (o.st === 'open' && (daysBetween(o.d, S.date) > 7 || !open)){ o.st = 'gone'; try { bidRefused(o, true); } catch (e) { console.warn(e); } }
   rumours(open);
   try { faAiTick(); } catch (e) { console.warn(e); }
@@ -8551,6 +8553,28 @@ function sellCounter(o, t){
   if (o.rd >= 3 || cost > mx * 1.45){ o.st = 'gone'; news('club', `${c.name} pull out`, `${esc(c.name)} have pulled out of the talks for <b>${esc(p ? p.n : '?')}</b>.`); return `${c.name} have pulled out of the talks.`; }
   const nf = roundFee(Math.min(mx, (o.fee + t.fee) / 2)), up = nf > o.fee; o.fee = Math.max(o.fee, nf);
   return up ? `${c.name} come up to ${cash(o.fee)}${dealCl(o)}, but no further for now.` : `${c.name} will not go higher than ${cash(o.fee)}.`; }
+/* the board's view of a bid for one of your men, with their flexibility set by the club's situation: a rich Premier
+   League club only cares about a bid near twice his value, a club in a small league or short of money much sooner;
+   a man who wants to move, or a fee that would change the club, lowers the bar. Below a floor they will not sell him
+   at all (lower when the club needs money, his contract is running out, he is past 30 or he wants to go).
+   sell: 'want' (they ask you to accept), 'force' (they will accept it themselves if you do not) */
+function boardView(o, p){
+  const v = Math.max(.3, p.val) * 1e6, r = o.fee / v, w = lgWealth(), poor = (S.fin.bal || 0) < 0, q = club(me()).q;
+  const amb = concerns(p).some(c => c.k === 'amb' || c.k === 'rej'), life = o.fee >= 4 * Math.max(12, (q - 70) * 9) * 1e6 * Math.sqrt(w);
+  const c = S.con[p.id] || contractFor(p), ending = c.y <= S.season;
+  let T = w >= .9 ? 1.8 : w >= .4 ? 1.5 : 1.25; if (poor) T -= .2; if (amb) T -= .1; if (life) T -= .15; if (ending) T -= .15; T = Math.max(1.05, T);
+  let floor = w < .3 ? .5 : .6; if (poor) floor = .35; if (ending) floor = Math.min(floor, .3); if (p.age >= 31) floor = Math.min(floor, .4); if (amb) floor = Math.min(floor, .45);
+  const sell = o.loan || !o.fee ? null : r >= T + .35 || (life && r >= T) ? 'force' : r >= T ? 'want' : null;
+  return { sell, r, T, floor, min: roundFee(floor * v) };
+}
+// the board step in on the bids you leave open: first they ask, two days later (or when the bid would lapse) they act
+function boardOffers(final){
+  for (const o of S.offers || []){ if (o.st !== 'open' || o.loan || o.agD || o.mine === 2) continue; const p = P.get(o.id); if (!p || p.club !== me()) continue;
+    const b = boardView(o, p); if (!b.sell) continue; const c = club(o.from);
+    if (!o.bw){ o.bw = S.date; news('board', `The board want ${p.n} sold`, `${esc(c.name)} have offered ${cash(o.fee)} for <b>${esc(p.n)}</b>, ${b.r.toFixed(1)} times what he is worth. The board think the club cannot turn that down${b.sell === 'force' ? ': if you do not accept it in the next two days, they will' : ', and would take it badly if you did'}.`, { id: p.id }); if (!final) continue; }
+    if (b.sell === 'force' && (final || daysBetween(o.bw, S.date) >= 2 || daysBetween(o.d, S.date) >= 7)){
+      sellDone(o, p, 1); S.conf = clamp((S.conf ?? 60) - 2, 0, 100); news('board', `The board have sold ${p.n}`, `You left ${esc(c.name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b> unanswered, and the board have accepted it themselves. The money is in the transfer budget.`, { id: p.id }); } }
+}
 function sellDone(o, p, quiet){
   o.st = 'acc'; S.con[p.id] = { y: S.season + 3, w: wageDemand(p) }; moveP(p, o.from, o.fee);
   const def = o.up != null && o.up < 1 && o.inst ? roundFee(o.fee * (1 - o.up)) : 0;
@@ -8618,7 +8642,7 @@ function sellHTML(p){
   const canOut = open && !ln && p.age <= 23 && squadRank(p) >= 14;
   const lnIn = ln && ln.to === me() && ln.opt ? `<div class="ptitle">Option to Buy</div><p>You can make his move permanent for <b class="yel">${cash(ln.opt)}</b>${ln.obl ? ': an obligation, it happens at the end of the season' : ''}.</p>${ln.obl ? '' : `<div class="tools"><button class="btn sm y" id="lnbuy" ${ln.opt > S.fin.budget ? 'disabled title="Over your budget"' : ''}>Take up the option</button></div>`}` : '';
   const st = ln ? '' : `<div class="ptitle">Transfer Status</div><div class="tools"><span class="seg" id="tlst">${TL_ST.map(([k, n]) => `<button data-v="${k}" class="${(t.st || '') === k ? 'on' : ''}">${n}</button>`).join('')}</span></div>${t.st === 'tl' ? `<div class="tools"><span class="small dim">Asking price</span><button class="btn sm" data-tla="-1">−</button><b class="yel" style="min-width:90px;text-align:center">${cash(t.ask)}</b><button class="btn sm" data-tla="1">+</button><span class="small dim">His value: ${valueOf(p)}</span></div>` : ''}<p class="small dim">${TL_TXT[t.st || '']}</p>`;
-  const rows = L.map(o => { const i = S.offers.indexOf(o), c = club(o.from); return `<tr><td>${crest(o.from)}<b>${esc(c.name)}</b>${o.ag ? ' <span class="tag" style="background:#1E6B43;color:#fff">Agreed</span>' : ''}</td><td>${o.loan ? '<span class="yel">A loan to the end of the season</span>' : `<b class="yel">${cash(o.fee)}</b><span class="small">${dealCl(o)}</span>`}</td><td class="small">${shortDate(o.d)}</td><td class="r"><button class="btn sm y" data-oacc="${i}">Accept</button>${o.loan || o.ag ? '' : ` <button class="btn sm" data-oneg="${i}">Negotiate</button>`} <button class="btn sm" data-orej="${i}">Reject</button>${o.ag ? '' : ` <button class="btn sm" data-ohand="${i}" title="He asks a fair price, haggles a little and sells only if it is reached">Let ${esc((sellerOf() || { n: 'your assistant' }).n.split(' ').pop())} handle it</button>`}</td></tr>${V.sneg === i && !o.loan && !o.ag ? `<tr><td colspan="4">${sellNegHTML(o)}</td></tr>` : ''}`; }).join('');
+  const rows = L.map(o => { const i = S.offers.indexOf(o), c = club(o.from); return `<tr><td>${crest(o.from)}<b>${esc(c.name)}</b>${o.ag ? ' <span class="tag" style="background:#1E6B43;color:#fff">Agreed</span>' : ''}</td><td>${o.loan ? '<span class="yel">A loan to the end of the season</span>' : `<b class="yel">${cash(o.fee)}</b><span class="small">${dealCl(o)}</span>${(b => b.sell === 'force' ? '<div class="small" style="color:var(--loss)">The board will accept it if you do not</div>' : b.sell === 'want' ? '<div class="small yel">The board want it accepted</div>' : o.fee < b.min ? `<div class="small dim">The board will not sell below ${cash(b.min)}</div>` : '')(boardView(o, p))}`}</td><td class="small">${shortDate(o.d)}</td><td class="r"><button class="btn sm y" data-oacc="${i}">Accept</button>${o.loan || o.ag ? '' : ` <button class="btn sm" data-oneg="${i}">Negotiate</button>`} <button class="btn sm" data-orej="${i}">Reject</button>${o.ag ? '' : ` <button class="btn sm" data-ohand="${i}" title="He asks a fair price, haggles a little and sells only if it is reached">Let ${esc((sellerOf() || { n: 'your assistant' }).n.split(' ').pop())} handle it</button>`}</td></tr>${V.sneg === i && !o.loan && !o.ag ? `<tr><td colspan="4">${sellNegHTML(o)}</td></tr>` : ''}`; }).join('');
   const when = open ? `<b class="yel">The transfer window is open</b> until ${fmtDate(WINDOWS().find(([a, b]) => S.date >= a && S.date <= b)[1])}.` : windowNext() ? `The transfer window is closed. It opens on ${fmtDate(windowNext()[0])}.` : 'The transfer window is closed for this season.';
   return `<div class="ptitle">Transfer</div><p>${when}</p><dl class="kv" style="max-width:520px"><dt>Value</dt><dd>${valueOf(p)}</dd><dt>Wage</dt><dd>${wage((S.con[p.id] || contractFor(p)).w)}</dd><dt>Contract</dt><dd>${S.con[p.id] ? 'until 30.6.' + String(S.con[p.id].y).slice(2) : '-'}</dd>${ln ? `<dt>On loan</dt><dd>${ln.to === me() ? `from ${esc(club(ln.from).name)}` : `at ${esc(club(ln.to).name)}`} until the end of the season</dd>` : ''}</dl>
     ${lnIn}${st}${canOut ? `<div class="ptitle">Loan</div><p class="small dim">A young player who will not get games here can go out on loan to a smaller club for the rest of the season, and come back for the next.</p><div class="tools"><button class="btn sm" id="loanout">Find him a club on loan</button></div>` : ''}
@@ -8647,10 +8671,15 @@ function wireSell(p){
   const up = $('#sdup'); if (up) up.addEventListener('change', () => { V.sd.allUp = up.checked ? 1 : 0; });
   on('#sdgo', () => { const o = S.offers[V.sd.i]; if (!o || o.st !== 'open') return; V = { ...V, ssay: sellCounter(o, V.sd) }; if (o.st !== 'open' || o.ag) V.sneg = null; if (o.ag) toast(V.ssay); });
   on('[data-oacc]', el => { const o = S.offers[+el.dataset.oacc]; if (!o || o.st !== 'open') return;
+    if (!o.loan){ const b = boardView(o, p); if (o.fee < b.min) return toast(`The board will not let ${p.n} go for that: they want at least ${cash(b.min)}.`); }
     if (o.loan){ o.st = 'acc'; (S.loans = S.loans || {})[p.id] = { from: me(), to: o.from }; moveP(p, o.from, 0, 'Loan'); if (S.tl) delete S.tl[p.id]; news('club', `${p.n} goes on loan`, `<b>${esc(p.n)}</b> joins ${esc(club(o.from).name)} on loan until the end of the season.`); }
     else sellDone(o, p);
     V = { s: 'club', cid: me(), tab: 'squad' }; });
-  on('[data-orej]', el => { const o = S.offers[+el.dataset.orej]; if (o && o.st === 'open'){ o.st = 'rej'; if (!o.loan) bidRefused(o); } });
+  on('[data-orej]', el => { const o = S.offers[+el.dataset.orej]; if (!o || o.st !== 'open') return;
+    const b = o.loan ? {} : boardView(o, p);
+    if (b.sell === 'force'){ sellDone(o, p, 1); S.conf = clamp((S.conf ?? 60) - 3, 0, 100); news('board', `The board have overruled you`, `You wanted to turn down ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b>; the board have accepted it. ${b.r.toFixed(1)} times his value is more than the club can refuse.`, { id: p.id }); toast(`The board overruled you: ${p.n} is sold.`); V = { s: 'club', cid: me(), tab: 'squad' }; return; }
+    o.st = 'rej'; if (!o.loan) bidRefused(o);
+    if (b.sell === 'want'){ S.conf = clamp((S.conf ?? 60) - 2, 0, 100); news('board', `The board are unhappy`, `The board wanted ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b> accepted. It is your call, but they will remember it.`, { id: p.id }); } });
 }
 // the offer you build for another club's man
 function obHTML(p, prevNo){

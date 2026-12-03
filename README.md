@@ -1168,3 +1168,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The summer transfer budget is never far beyond the money in the bank (cash plus a little credit): a club short of cash gets a smaller budget.
 
 - Dressing Room: the last team meeting no longer breaks when one of the leaders named in it has left the club; the same guard for tournament scorers and a match's scorers.
+
+- The board on bids for your men, with a flexibility set by the club's situation: they want a bid accepted from about 1.8 times his value at a rich Premier League club, 1.5 in the other big leagues, 1.25 in a small league (sooner when the club is short of money, the man wants to go, his contract is running out or the fee would change the club). Well past that bar (or a fee that changes the club) they ask first and, two days later or when the bid would lapse, accept it themselves; turning it down gets you overruled. Below a floor (60% of his value, 50% in a small league, lower when money is short, the contract is ending, he is past 30 or wants to go) they will not let him go. The bid rows say what the board think.
