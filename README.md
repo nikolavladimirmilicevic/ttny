@@ -1195,3 +1195,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Layout: two-column pages no longer let a wide right column run off the screen (the Budgets slider on Finances & Info was cut off); the month chart labels stay on one line.
 
 - Phone: sponsor offers stack (name, money, terms, buttons); the club identity history wraps; the month chart shows the last six months.
+
+- A ban not yet served at the end of the season carries into the next one (it was wiped in the summer).
