@@ -1191,3 +1191,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 
 - Sponsors can be left to staff (Responsibilities, Commercial: director of football or assistant): when a shirt or sleeve deal runs out he signs the best offer (never a stadium name). The offers list shows which one he would take. In the 8-year test a champion Arsenal lost every sponsor after the first deals and went broke; this was the gap.
 - Finances: gate, TV, sponsors and wages now count the season (reset each summer, last season kept on a line); the monthly balance chart shows the last 12 months (24 kept).
+
+- Layout: two-column pages no longer let a wide right column run off the screen (the Budgets slider on Finances & Info was cut off); the month chart labels stay on one line.
