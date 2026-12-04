@@ -1239,3 +1239,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Loans: a man on loan at a club whose games the game does not play man by man (a second tier abroad, a foreign club) now gets a game a week, playing or not by how he compares with that club (he was stuck at 0 games). Clubs whose games are played in full still give him his games the normal way. The director of football loans a youngster to a club about his level, where he will play.
 
 - International duty: after each day of international games a news item lists every man of yours who played (the match and competition, the result, started or off the bench, goals, rating, best first). The summary after the window is a table (player, country, games, goals, results as W D L boxes).
+
+- Live match: the last tab says Table for a league phase, a group or a qualifying round shown as a table, and Bracket only for a knockout round.
