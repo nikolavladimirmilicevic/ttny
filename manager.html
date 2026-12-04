@@ -2204,7 +2204,7 @@ function newGame(cid, manager){
   // a club with nobody in charge today (cm.json 'vacant') starts the game looking for a manager
   for (const c of everyClub()) if (c.vacant && c.id !== cid){ S.vac = S.vac || {}; S.vac[c.id] = { d: S.date }; }
   awInitAll();
-  S.euOut = []; euApply(); chInit(); shieldSetup(); euSetup(); ficSetup(); lcSetup();
+  S.euOut = []; euApply(); try { fillNos(D.pool || D.players); } catch (e) { console.warn(e); } chInit(); shieldSetup(); euSetup(); ficSetup(); lcSetup();
   ensureStaff();
   try { frPreseason(); } catch (e) { console.warn(e); }
   // every game a little different: each attribute of each player moves -2, -1, 0, +1 or +2, one chance in five each,
@@ -2223,7 +2223,7 @@ function newGame(cid, manager){
   news('club', 'Your first match', `The league starts on ${fmtDate(rounds[0].date, true)} with ${matchLine(rounds[0].m.find(m => m.h === cid || m.a === cid))}. The ${esc(CUP)} starts with the ${cupName(0).toLowerCase()} on ${fmtDate(cupDates[0])}.`);
   const lc = club(cid), ch = D.last_season && club(D.last_season.champion);
   if (ch) news('club', 'Last season', `${esc(ch.name)} are the champions of ${D.season - 1}/${String(D.season % 100).padStart(2, '0')}${ch.last && ch.last.pts ? ` with ${ch.last.pts} points` : ''}. ${lc === ch ? `You take over the champions${lc.last && lc.last.w != null ? ` (${lc.last.w} won, ${lc.last.d} drawn, ${lc.last.l} lost)` : ''}, and the board expect them to defend the title.` : lc.last === 'promoted' ? `${esc(lc.name)} are newly promoted, and staying up is the first job.` : lc.last && lc.last.pos ? `${esc(lc.name)} finished ${ordinal(lc.last.pos)}${lc.last.pts != null ? ` with ${lc.last.pts} points (${lc.last.w} won, ${lc.last.d} drawn, ${lc.last.l} lost)` : ''}.` : ''}`);
-  mediaPred(); nlInit(); try { loansLive(); } catch (e) { console.warn('loans', e); }
+  mediaPred(); nlInit(); try { loansLive(); fillNos(D.pool || D.players); } catch (e) { console.warn('loans', e); }
   news('club', 'The backroom staff', 'Your assistant has picked a side and a formation to suit the squad. Look them over under Tactics, and set the training schedule under Training. Press Continue to move the calendar on.');
   save();
 }
@@ -3528,7 +3528,7 @@ function euApply(){
   D.eu.players = act; EUP = new Set(act.map(p => p.id));
   const keepS = new Set(act); for (const p of D.euAll) if (!keepS.has(p) && P.get(p.id) === p) P.delete(p.id);   // retired from the foreign list: gone from the game at once, not left behind in a squad until the next load
   for (const p of act) P.set(p.id, p);
-  euCon();
+  euCon(); try { fillNos(act); } catch (e) { console.warn(e); }
 }
 // a player signed from abroad: he joins the game's own players (kept in the save, like the academy's youngsters)
 function euSign(p){
@@ -5179,7 +5179,8 @@ function applyMoves(){ const yrs = S ? (S.season || D.season) - D.season : 0;
   for (const [id, cid] of Object.entries((S && S.moves) || {})){ const p = P.get(+id); if (p && (C.has(cid) || cid === 0)) p.club = cid; }   // 0: released, a free agent
   for (const id of Object.keys((S && S.loLive) || {})){ const p = P.get(+id); if (p && S.season === D.season) delete p.lo; }   // out on loan at a club of the game: he plays there
   for (const [id, n] of Object.entries((S && S.nos) || {})){ const p = P.get(+id); if (p) p.no = n; }
-  if (D.pool && D.pl0) setLeagues(S && S.lg); }
+  if (D.pool && D.pl0) setLeagues(S && S.lg);
+  try { if (S) fillNos(D.pool || D.players); } catch (e) { console.warn(e); } }
 /* a player out on loan at a club that is in the game (an Arsenal youngster at Dortmund, a Chelsea defender at Napoli)
    plays there for the season and comes back in the summer, like every loan of the game; one at a club outside it stays away */
 function loansLive(){ if (S.loLive) return; S.loLive = {}; const f = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\b(fc|afc|cf|sc|ac|ssc|acf|rc|rcd|cd|ud|sv|vfb|vfl|tsg|bsc|fk|1\.)\b/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -7159,6 +7160,16 @@ const wageDemand = p => { const now = (S.con[p.id] || contractFor(p)).w; return 
 const NUM_USUAL = { GK: [1, 12, 13, 23, 30, 31, 99], CB: [4, 5, 3, 6, 15, 2, 14, 24], LB: [3, 22, 23, 25, 26], RB: [2, 22, 12, 20, 24], DMF: [6, 8, 4, 16, 18, 5],
   CMF: [8, 6, 10, 14, 18, 20], LMF: [11, 7, 17, 23], RMF: [7, 11, 17, 20], AMF: [10, 8, 7, 11, 20], LWF: [11, 7, 17, 19, 21], RWF: [7, 11, 17, 19, 20], CF: [9, 19, 18, 20, 21, 14], SS: [10, 9, 11, 19, 20] };
 let NUM_FREQ = null;
+// every man in a squad has a shirt number: one the data lacks (a youngster, a late signing, a man from the academy) gets
+// the likeliest free number for his position at his club. Kept in the save for the game's own clubs; for foreign clubs
+// worked out the same way at every load
+function fillNos(L){
+  const by = new Map(); for (const p of L) if (p && p.club) (by.get(p.club) || by.set(p.club, []).get(p.club)).push(p);
+  for (const [cid, sq] of by){ const all = squadOf(cid), used = new Set(), miss = [];
+    // two men with one number (a loan back, a youngster given a senior's number in the data): the senior keeps it
+    for (const p of all.slice().sort((a, b) => (inRes(a) - inRes(b)) || ovrNow(b) - ovrNow(a) || a.id - b.id)){ if (p.no && !used.has(p.no)) used.add(p.no); else miss.push(p); }
+    if (!miss.length) continue; miss.sort((a, b) => a.id - b.id);
+    for (const p of miss){ const n = numsFor(p.prim).find(k => !used.has(k) && !(k === 1 && p.prim !== 'GK')); if (!n) continue; used.add(n); p.no = n; if (!EUP.has(p.id)) (S.nos = S.nos || {})[p.id] = n; } } }
 function numsFor(prim){
   if (!NUM_FREQ){ const f = {}; for (const p of D.pool || D.players) if (p.no >= 1 && p.no <= 99){ const m = f[p.prim] = f[p.prim] || {}; m[p.no] = (m[p.no] || 0) + 1; }
     NUM_FREQ = {}; for (const k in f) NUM_FREQ[k] = Object.entries(f[k]).sort((a, b) => b[1] - a[1]).map(x => +x[0]); }

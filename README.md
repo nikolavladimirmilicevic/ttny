@@ -1221,3 +1221,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
   - Live match: a goal holds the screen for at least 3.6 seconds at any speed.
   - "Wants a word" news (concern, transfer request, broken promise, bid turned down): a Talk to him button.
   - Talk: "Tell him straight: he is not in the plans now, keep working". A professional accepts it, a young man asks for a loan, a proud one takes it badly. He stops asking about games for about two months.
+
+- Shirt numbers: every man in a squad has one. A player the data gives no number (169 at the start, among them Henderson, Lacroix and Martinez at Chelsea) gets the likeliest free number for his position, and when two men share a number the senior keeps it (about 600 such pairs, mostly second-tier clubs and loans). Checked at the start, after the loans and at every load and summer.
