@@ -1205,13 +1205,13 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Phone: the odds in the day strip are hidden (they ran past the screen edge on every page with a match day showing). A 390px overflow check over 117 screens finds nothing else.
 
 - Nikola's notes (4 Dec):
-  - About You form: narrower fields; the nationality list sits in the row like the other fields; the date picker icon closer.
-  - Responsibilities: "Booking friendlies" (he only books them; you pick the side and play them).
+  - About You form: narrower fields, the nationality list sits in the row like the other fields, the date picker icon closer.
+  - Responsibilities: "Booking friendlies" (he only books them, you pick the side and play them).
   - Reserves: sending a man down no longer brings the next man up into the first team (the 25 best are counted before your own moves).
-  - Coach and scout reports: potential is never below ability; a man past 30 shows "past his peak" instead of a lower grade.
+  - Coach and scout reports: potential is never below ability, and a man past 30 shows "past his peak" instead of a lower grade.
   - No semicolons in the game's text: about 130 places rewritten (sentences, commas, lists).
   - Club screen: the country's flag next to the crest.
-  - Squad lists: men here on loan shaded blue (with the club they came from), the club's own men out on loan listed under the squad, shaded amber (with the club they are at); a key below.
+  - Squad lists: men here on loan shaded blue (with the club they came from), and the club's own men out on loan listed under the squad, shaded amber (with the club they are at), with a key below.
   - Press conference news: "Send your assistant this time". Pre-match screen: "Send your assistant" plays the match with your assistant in charge (once), with the result in the news.
   - Foreign bids: a club can bid only what its league and size allow (no £28M from Coleraine).
   - Second leg: the first leg's score at the top of the opposition panel.
