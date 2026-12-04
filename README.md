@@ -1225,3 +1225,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Shirt numbers: every man in a squad has one. A player the data gives no number (169 at the start, among them Henderson, Lacroix and Martinez at Chelsea) gets the likeliest free number for his position, and when two men share a number the senior keeps it (about 600 such pairs, mostly second-tier clubs and loans). Checked at the start, after the loans and at every load and summer.
 
 - News graphics: the club crests in the league table, score and transfer cards had no size outside the day strip, so they showed at full size with the names pushed below. Now 20-22px in the table (36px on a transfer card), the name beside the crest in larger type.
+
+- Fix: a sale the director of football agreed (it goes through two days later unless you stop it) was dropped when the window shut first, so the player stayed while the news said the deal was done. The agreed date is now never past the window's last day, and any agreed sale still waiting is completed when the window shuts (on deadline day too).

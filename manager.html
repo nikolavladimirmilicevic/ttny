@@ -7276,7 +7276,7 @@ function ddClose(){
   const D0 = S.dd; if (!D0 || D0.over) return; D0.over = true; D0.h = 23;
   for (const b of S.bids || []) if (['wait', 'counter', 'yes'].includes(b.st)){ b.st = 'off'; const p = P.get(b.id); if (p) news('club', `Too late for ${p.n}`, `The deal for <b>${esc(p.n)}</b> was not done by the deadline.`); }
   try { boardOffers(true); } catch (e) { console.warn(e); }
-  for (const o of S.offers || []) if (o.st === 'open'){ o.st = 'gone'; try { bidRefused(o, true); } catch (e) {} }
+  sellAgreed(true); for (const o of S.offers || []) if (o.st === 'open'){ o.st = 'gone'; try { bidRefused(o, true); } catch (e) {} }
   const T = (S.transfers || []).filter(t => t.d === S.date), name = club(me()).name, ours = T.filter(t => t.to === name || t.from === name);
   news('club', 'Deadline day is over', `The transfer window is closed. ${T.length} deal${T.length === 1 ? '' : 's'} on deadline day${ours.length ? `, ${ours.length} of them yours` : ''}. The next window opens on ${(windowNext() || [])[0] ? fmtDate(windowNext()[0]) : 'next season'}.`);
 }
@@ -7452,7 +7452,8 @@ function transferTick(){
   try { cdealTick(); } catch (e) { console.warn(e); }
   // other clubs' bids for your players, open a week
   try { boardOffers(!open); } catch (e) { console.warn(e); }
-  for (const o of S.offers) if (o.st === 'open' && (daysBetween(o.d, S.date) > 7 || !open)){ o.st = 'gone'; try { bidRefused(o, true); } catch (e) { console.warn(e); } }
+  if (!open) sellAgreed(true);
+  for (const o of S.offers) if (o.st === 'open' && !o.agD && (daysBetween(o.d, S.date) > 7 || !open)){ o.st = 'gone'; try { bidRefused(o, true); } catch (e) { console.warn(e); } }
   rumours(open);
   try { faAiTick(); } catch (e) { console.warn(e); }
   if (!open) return;
@@ -8686,7 +8687,7 @@ function offerHand(i){
   if (o.fee < want * .92 && top < want * .92){ o.st = 'rej'; try { bidRefused(o); } catch (e) {} news(SR, `${p.n} stays`, `${esc(nm)} went back to ${esc(club(o.from).name)} for more than ${cash(o.fee)} for <b>${esc(p.n)}</b>, but they would not go near a fair price, so he turned the bid down.`); save(); return `${nm} turned the bid down: not enough.`; }
   const was = o.fee; if (o.fee < want) o.fee = roundFee(Math.min(top, want)); o.mine = 1;
   const more = o.fee > was ? ` after getting them up from ${cash(was)}` : '';
-  if (dof){ o.agD = day(S.date, 2); news(SR, `${p.n}: a sale agreed`, `${esc(nm)} has agreed to sell <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}${more}. The deal goes through on ${fmtDate(o.agD)} unless you stop it.`, { do: [['Stop the sale', 'sellStop', i]] }); save(); return `${nm} has agreed a sale for ${cash(o.fee)}.`; }
+  if (dof){ o.agD = windowOpen() ? [day(S.date, 2), winEnd()].sort()[0] : S.date; news(SR, `${p.n}: a sale agreed`, `${esc(nm)} has agreed to sell <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}${more}. The deal goes through on ${fmtDate(o.agD)} unless you stop it.`, { do: [['Stop the sale', 'sellStop', i]] }); save(); return `${nm} has agreed a sale for ${cash(o.fee)}.`; }
   sellDone(o, p, 1); news(SR, `${p.n} sold`, `${esc(nm)} has sold <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}${more}.`); save(); return `${nm} has sold him for ${cash(o.fee)}.`;
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ohand]'); if (!b || !S) return; toast(offerHand(+b.dataset.ohand)); view(); });
@@ -10303,13 +10304,16 @@ function scrSocial(){
    recruitment (each month three targets for your weakest position, on your short list). His judgement has its error ---- */
 const dofOf = () => (S.staff || []).find(x => x.role === 'dof') || null;
 const dofSpread = () => { const d = dofOf(); return 3 + (20 - (d ? d.ju : 8)) * .4; };
+// a sale your director agreed goes through on its day, and in any case before the window shuts (never left hanging)
+function sellAgreed(all){ const d = dofOf() || assOf();
+  for (const o of S.offers || []) if (o.agD && o.st === 'open' && (all || S.date >= o.agD)){ const p = P.get(o.id); if (p && p.club === me()){ sellDone(o, p, 1); news(SR, `${p.n} sold`, `${esc(d ? d.n : 'Your director of football')} has completed the sale of <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}.`); } else o.st = 'gone'; } }
 function dofTick(){
   const d = dofOf(); if (!d) return; const ft = firstTeam(me());
   // bids for the men outside the first team: a fair price agreed, the sale goes through two days later unless you stop it
-  for (const o of S.offers || []) if (o.agD && o.st === 'open' && S.date >= o.agD){ const p = P.get(o.id); if (p && p.club === me()){ sellDone(o, p, 1); news(SR, `${p.n} sold`, `${esc(d.n)} has completed the sale of <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}.`); } }
+  sellAgreed(false);
   if (whoDoes('sell') === 'dof') for (const o of S.offers || []){ const p = P.get(o.id); if (o.st !== 'open' || o.loan || o.agD || o.mine || !p || p.club !== me() || ft.has(p.id)) continue;
     const want = askingPrice(p) * (1 - (d.mm - 10) * .012), i = S.offers.indexOf(o);
-    if (o.fee >= want * .92){ o.agD = day(S.date, 2); news(SR, `${p.n}: a sale agreed`, `${esc(d.n)} has agreed to sell <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}: a fair price for a man outside your first team. The deal goes through on ${fmtDate(o.agD)} unless you stop it.`, { do: [['Stop the sale', 'sellStop', i]], go: [{ l: 'His Transfer screen', v: { s: 'player', id: p.id, tab: 'tr' } }] }); }
+    if (o.fee >= want * .92){ o.agD = windowOpen() ? [day(S.date, 2), winEnd()].sort()[0] : S.date; news(SR, `${p.n}: a sale agreed`, `${esc(d.n)} has agreed to sell <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}: a fair price for a man outside your first team. The deal goes through on ${fmtDate(o.agD)} unless you stop it.`, { do: [['Stop the sale', 'sellStop', i]], go: [{ l: 'His Transfer screen', v: { s: 'player', id: p.id, tab: 'tr' } }] }); }
     else { o.st = 'rej'; try { bidRefused(o); } catch (e) {} news(SR, 'Bid turned down', `${esc(d.n)} has turned down ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b>: not enough.`); } }
   const m = S.date.slice(0, 7); if (S.dofM === m) return; S.dofM = m;
   if (whoDoes('loan') === 'dof' && windowOpen()){ const L = squadOf(me()).filter(p => p.age <= 21 && !onLoan(p) && !(S.loans || {})[p.id] && !ft.has(p.id) && (ps(p.id).apps || 0) < 3 && (ps(p.id).u21a || 0) < 3).slice(0, 2);
