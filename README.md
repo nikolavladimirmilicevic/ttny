@@ -1249,3 +1249,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Team of the Week and of the Season: the pitch with a panel beside it (the shape, the star man in a card with his crest, club, goals and rating, then the side line by line with crest, name, club, goals and a rating badge, your own men shaded). On a phone the panel goes under the pitch.
 
 - Best-eleven pitches: the crests stand on their own beside the rating circle (no white disc), with a thin outline so dark crests show on the grass.
+
+- Press: "has been outstanding" and "has struggled for form" are asked only about a man who is fit and has played in the last five weeks (not an injured one).
