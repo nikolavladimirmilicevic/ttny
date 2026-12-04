@@ -11261,9 +11261,33 @@ function pressQs(kind, ctx){
     if (!ctx.nt && S.conf < 35 && !w) add('Is your job under threat?', [A("I have the board's support and I'll keep working.", 'Confident', { b: -1 }), A("That's for the board to say. I'll fight on.", 'Calm', { b: .5 }), A('No comment.', 'Evasive', { b: -1.5, m: -1 })]);
     if (ctx.bold) add(`You said before the game ${ctx.bold}. Do you regret it?`, ctx.won ? [A("I said it, we did it.", 'Bold', { t: 2 }), A("The players made me look good.", 'Praise', { t: 3 })] : [A("I stand by it. It didn't happen today.", 'Defiant', { t: 1, b: -1 }), A("Perhaps I spoke too soon.", 'Humble', { t: .5, b: .5 })]);
   }
-  // three or four questions; the media ask about the season when they have nothing else
+  // more subjects, a few each time (picked at random among those that fit): injuries, the fixture list, a youngster, the
+  // window, their danger man, the captain, the supporters, the dressing room, the referee, what comes next
+  if (!ctx.nt && (kind === 'pre' || kind === 'post')){ const EX = [], ex = (q2, a) => EX.push({ q: q2, a });
+    const inj = sq.filter(p => q(p).injD > 7).sort((a, b) => ovrNow(b) - ovrNow(a))[0];
+    if (inj) ex(`${inj.n} is out injured. How big a loss is he?`, [A("A big one, but the others will step up.", 'Calm', { t: 1, p: [inj.id, 2] }), A("Nobody is irreplaceable here.", 'Demanding', { t: .5, p: [inj.id, -3] }), A("We miss him. We'll have him back stronger.", 'Backing', { p: [inj.id, 4] })]);
+    let busy = 0; try { busy = fixtureRows(me()).filter(x => x.m && !x.rr && x.date >= S.date && daysBetween(S.date, x.date) <= 9).length; } catch (e) {}
+    if (busy >= 3) ex(`${busy} games in the next ten days. Will you rotate?`, [A("Yes. Everyone in this squad will play his part.", 'Calm', { t: 1.5 }), A("The best side plays. Rest is for the summer.", 'Bold', { t: -.5, b: .5 }), A("We'll see how they recover, game by game.", 'Cautious', { t: .5 })]);
+    const kid = sq.filter(p => p.age <= 20 && (q(p).apps || 0) >= 2).sort((a, b) => (q(b).apps || 0) - (q(a).apps || 0))[0];
+    if (kid) ex(`${kid.n} has broken into the side at ${kid.age}. How far can he go?`, [A("As far as his hard work takes him. The talent is there.", 'Praise', { p: [kid.id, 5], f: 1 }), A("Let's not put pressure on the boy.", 'Protective', { p: [kid.id, 2] }), A("He has a lot to learn yet.", 'Grounded', { p: [kid.id, -2], t: .5 })]);
+    if (windowOpen()) ex('The window is open. Are you looking to strengthen?', [A("If the right player is there, yes.", 'Calm', { b: .5 }), A("I'm happy with what I have.", 'Backing', { t: 1.5, f: -.5 }), A("We need two or three more. The board know it.", 'Honest', { t: -1, b: -1, f: 1 })]);
+    if (kind === 'pre' && ctx.opp){ const star = squadOf(ctx.opp).filter(p => p.prim !== 'GK' && !onLoan(p)).sort((a, b) => ovrNow(b) - ovrNow(a))[0];
+      if (star) ex(`${star.n} is their danger man. How do you stop him?`, [A("We have a plan for him. You'll see on the day.", 'Confident', { t: 1, n: .004 }), A("We worry about ourselves, not about one player.", 'Calm', { t: 1 }), A("He's a great player, but so are mine.", 'Bold', { t: 2, n: .006, bold: 1 })]); }
+    const cap = (S.tac[me()] && S.tac[me()].set && S.tac[me()].set.cap) ? P.get(S.tac[me()].set.cap) : null;
+    if (cap && cap.club === me()) ex(`What does ${cap.n} mean to this side as captain?`, [A("Everything. He leads by example.", 'Praise', { p: [cap.id, 4], t: .5 }), A("He's one voice among many leaders here.", 'Calm', { t: 1 }), A("He knows what I expect from him.", 'Demanding', { p: [cap.id, -1] })]);
+    const fans = S.fans ?? 60;
+    if (fans < 45) ex('The supporters have been critical lately. What do you say to them?', [A("They have every right. We'll give them something to cheer.", 'Humble', { f: 3, t: .5 }), A("We need them behind us, not against us.", 'Defiant', { f: -2, t: 1 }), A("I understand them. Judge us in May.", 'Calm', { f: 1 })]);
+    else if (fans >= 75) ex('The atmosphere has been special this season. How much does it help?', [A("It's worth a goal a game. Thank you to every one of them.", 'Passionate', { f: 3, t: .5 }), A("It's great, but it's the players who win games.", 'Grounded', { t: 1 }), A("Let's keep it going. We need them all season.", 'Calm', { f: 1.5 })]);
+    ex("What's the mood in the dressing room?", [A("Very good. They're a joy to work with.", 'Positive', { t: 1.5 }), A("Focused. Nobody is getting carried away.", 'Calm', { t: .5, b: .5 }), A("That stays in the dressing room.", 'Evasive', { m: 1 })]);
+    if (kind === 'post') ex('Were you happy with the referee today?', [A("He had a good game. No complaints.", 'Calm', { b: .3 }), A("Some of his decisions were baffling.", 'Critical', { t: 1, b: -.7, m: 1 }), A("I don't talk about referees.", 'Evasive', {})]);
+    if (kind === 'post'){ let nx = null; try { nx = fixtureRows(me()).find(x => x.m && !x.rr && x.date > S.date && x.comp !== 'Friendly'); } catch (e) {}
+      if (nx){ const o2 = nx.m.h === me() ? nx.m.a : nx.m.h; ex(`Next up: ${club(o2).name}. What do you expect?`, [A("Another hard game. We'll be ready.", 'Calm', { t: .5 }), A("We go there to win. Simple.", 'Bold', { t: 1.5, bold: 0 }), A("Today first. Tomorrow we think about them.", 'Grounded', { t: .5 })]); } }
+    for (let k = EX.length - 1; k > 0; k--){ const j = Math.floor(r() * (k + 1)); [EX[k], EX[j]] = [EX[j], EX[k]]; }
+    const want = 3 + (r() < .5 ? 1 : 0) + (r() < .25 ? 1 : 0);
+    for (const e of EX){ if (Q.length >= want) break; Q.push(e); } }
+  // three to five questions; the media ask about the season when they have nothing else
   if (Q.length < 2) add(kind === 'pre' ? `What do you expect from ${oc}?` : 'Where does this leave your season?', [A("A hard game. We're prepared.", 'Calm', { t: 1, n: .004 }), A("We'll take the game to them.", 'Confident', { t: 1, n: .006 }), A('We go again.', 'Grounded', { t: .5 })]);
-  return Q.slice(0, 4);
+  return Q.slice(0, 5);
 }
 // is there a conference before this match? (always for the big ones, now and then otherwise)
 // a conference left waiting: the next day (or once the game it was about has been played) your assistant goes instead
@@ -11312,12 +11336,14 @@ function pressAnswer(i){
   if (fx.t) for (const p of sq){ const q = ps(p.id); q.mor = clamp(q.mor + fx.t, 15, 100); }
   if (fx.p){ const q = ps(fx.p[0]); q.mor = clamp(q.mor + fx.p[1], 15, 100); }
   if (fx.b && !Pz.ctx.nt) S.conf = clamp(S.conf + fx.b, 0, 100);
+  if (fx.f && !Pz.ctx.nt) try { fanAdd(fx.f, 'What you said to the press'); } catch (e) {}
   const nx = (fx.n || 0) + (fx.n2 || 0); if (nx) S.pressMod = { d: Pz.kind === 'pre' ? Pz.ctx.d : Pz.ctx.nt ? ((ntEvents()[0] || {}).date) : (fixtureRows(me()).find(x => x.m && !x.rr && x.date > S.date) || {}).date, v: ((S.pressMod && S.pressMod.d === Pz.ctx.d) ? S.pressMod.v : 0) + nx };
   if ((fx.rel || fx.mg) && !Pz.ctx.nt){ const t = relAnswer(Pz, fx); if (t) lines.push(t); }
   if (fx.bold && Pz.kind === 'pre') S.pressBold = { d: Pz.ctx.d, t: `"${a.t.replace(/\.$/, '')}"`, nt: !!Pz.ctx.nt };
   if (fx.t >= 2) lines.push('The squad liked that.'); else if (fx.t <= -2) lines.push('Some in the squad did not take it well.');
   if (fx.p) lines.push(fx.p[1] > 0 ? `${P.get(fx.p[0]).n} will be pleased.` : `${P.get(fx.p[0]).n} won't like that.`);
   if (fx.b >= 1) lines.push(Pz.ctx.nt ? 'The federation approve.' : 'The board approve.'); else if (fx.b <= -1) lines.push(Pz.ctx.nt ? 'The federation raised an eyebrow.' : 'The board raised an eyebrow.');
+  if (fx.f >= 2) lines.push('The supporters liked that.'); else if (fx.f <= -2) lines.push('The supporters did not like that.');
   if (fx.bold) lines.push('Bold words. They had better be backed up.');
   if (fx.m) lines.push('The journalists were not impressed.');
   Pz.ans.push({ q: Q.q, a: a.t, tone: a.tone, r: lines.join(' ') || 'Noted.' }); Pz.i++;

@@ -1243,3 +1243,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Live match: the last tab says Table for a league phase, a group or a qualifying round shown as a table, and Bracket only for a knockout round.
 
 - Team of the Week and of the Season (and the other best-eleven pitches): each player's club crest sits beside his rating circle, so two clubs in the same colours can be told apart.
+
+- Press conferences: more subjects, a few picked at random each time among those that fit (an injured key man, a busy run of games, a youngster breaking through, the open window, their danger man, the captain, the supporters, the dressing room, the referee after a game, the next opponent). Three to five questions a conference. Some answers move the supporters' mood.
