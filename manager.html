@@ -1134,7 +1134,17 @@ const me = () => S && (CTX || S.club);
 const ps = id => S.pl[id] || (S.pl[id] = { cond: 100, mor: 65, injD: 0, light: 0, sus: 0, yc: 0, apps: 0, sub: 0, g: 0, a: 0, rt: [], mom: 0, d: {} });
 // out on loan at a club outside the league (Transfermarkt) for the game's first season: his club's, but not here
 const onLoan = p => !!(p && p.lo && S && S.season === D.season);
-const avail = id => { const x = ps(id); if (CTX) return !x.injD; return !x.injD && !x.sus && !onLoan(P.get(id)) && !(x.away && S && S.date <= x.away); };
+/* bans by competition: league and cup bans (q.sus) do not count in Europe, and European bans (q.esus: three bookings,
+   then every second one, or a red card) do not count at home. Which applies: the match being set up, or your next game */
+let BANK = null;
+const isEuComp = c => /Champions League|Europa|Conference|UEFA|Super Cup|Club World Cup|Intercontinental/.test(String(c || '').replace(/<[^>]+>/g, ''));
+let NBK = null;
+function nextBanKind(){ if (LIVE && LIVE.M) return isEuComp(LIVE.M.cup) ? 'eu' : 'dom'; if (!S || !me()) return 'dom';
+  const key = S.date + '|' + S.round + '|' + ((S.eu && Object.values(S.eu.c || {}).map(c => c.cur).join()) || ''); if (NBK && NBK.k === key) return NBK.v;
+  let v = 'dom'; try { const nx = fixtureRows(me()).find(x => x.m && !x.rr && x.date >= S.date && x.comp !== 'Friendly'); if (nx && isEuComp(nx.comp)) v = 'eu'; } catch (e) {}
+  NBK = { k: key, v }; return v; }
+const banOf = (x, k) => (k || BANK || nextBanKind()) === 'eu' ? (x.esus || 0) : (x.sus || 0);
+const avail = id => { const x = ps(id); if (CTX) return !x.injD; return !x.injD && !banOf(x) && !onLoan(P.get(id)) && !(x.away && S && S.date <= x.away); };
 // a player's attribute: the data's value, this game's small shake at the start (r), and how he has grown since (d)
 const A = (p, k) => { if (p.a && p.a.an == null) fillMore(p); const q = S && S.pl[p.id]; return clamp(Math.round(((p.a && p.a[k]) || 50) + ((q && q.r && q.r[k]) || 0) + ((q && q.d[k]) || 0)), 1, 99); };
 // how an attribute moved lately: its shown value now against the one a month or two ago (snapshots taken on the 1st)
@@ -2648,7 +2658,7 @@ const rtColor = v => v >= 7 ? '#3FBF7F' : v >= 6.3 ? '#E8B930' : '#E8604C';
 function newMatch(h, a, opts = {}){
   const cond = opts.cond || matchConditions(h, a, opts.date || S.date);
   const M = { h, a, min: 0, add1: 1 + Math.floor(Math.random() * 3), add2: 2 + Math.floor(Math.random() * 4), half: 1, feed: [], over: false, live: !!opts.live, cup: opts.cup || null, noPens: !!opts.noPens, agg: opts.agg || null, neutral: !!opts.neutral, mom: null, hs: [], zones: [], inc: [], ...cond };
-  M.H = sideOf(h, true); M.A = sideOf(a, false);
+  { const b0 = BANK; BANK = isEuComp(opts.cup) ? 'eu' : 'dom'; try { M.H = sideOf(h, true); M.A = sideOf(a, false); } finally { BANK = b0; } }
   // a club friendly: everyone fit who is not in the eleven can come on (a bench of up to 12), so all eleven changes are possible
   if (subMax(M) > 6) for (const sd of [M.H, M.A]){ const used = new Set([...sd.on.map(x => x.id != null ? x.id : x), ...sd.bench]); const more = squadOf(sd.cid).filter(p => !used.has(p.id) && avail(p.id) && !onLoan(p)).map(p => p.id); sd.bench = [...sd.bench, ...more].slice(0, 12); }
   M.derby = derbyOf(h, a);
@@ -2910,14 +2920,14 @@ function apply(M, kind){
   if (kind === 'league') for (const [s, gf, ga] of [[H, hg, ag], [Aw, ag, hg]]){ const t = S.table[s.cid]; t.p++; t.gf += gf; t.ga += ga; const r = gf > ga ? 'W' : gf === ga ? 'D' : 'L'; t[r === 'W' ? 'w' : r === 'D' ? 'd' : 'l']++; t.form = [...t.form, r].slice(-5); }
   for (const s of [H, Aw]){
     // a banned player sits this one out, and it counts toward his ban
-    if (kind !== 'eu') for (const p of squadOf(s.cid)){ const q = ps(p.id); if (q.sus > 0) q.sus--; }
+    for (const p of squadOf(s.cid)){ const q = ps(p.id); if (kind === 'eu'){ if (q.esus > 0) q.esus--; } else if (q.sus > 0) q.sus--; }   // a ban is served in its own competitions
     const played = new Set([...s.on.map(x => x.id), ...s.subbed.flatMap(x => [x[0], x[1]]), ...(s.gone || [])]);
     for (const x of s.on){ const q = ps(x.id); q.cond = clamp(q.cond - (100 - x.e) * .55, 30, 100); }
     for (const [o] of s.subbed){ const q = ps(o); q.cond = clamp(q.cond - 22, 30, 100); }
     for (const id of played){ const q = ps(id), ev = s.ev[id] || {}; if (s.cid === me()) milestone(id, ev, q, M, s, kind); q.apps++; q.min = (q.min || 0) + minsOf(s, id, ev, M); if (s.subbed.some(x => x[1] === id)) q.sub++; q.g += ev.g || 0; q.a += ev.a || 0; if (ev.sh){ q.sh = (q.sh || 0) + ev.sh; q.xg = Math.round(((q.xg || 0) + (ev.xg || 0)) * 100) / 100; } if (s.cid === me()){ (q.md = q.md || []).push(S.date); if (q.md.length > 6) q.md.shift(); } if (kind === 'league'){ q.lg = (q.lg || 0) + (ev.g || 0); q.la = (q.la || 0) + (ev.a || 0); } if (s.rate[id]) q.rt.push(s.rate[id]); rtmPush(q, rtMeta(M, s, kind)); if (s.cid !== me()){ const lim = LG.has(s.cid) ? 8 : 6; if (q.rtm.length > lim) q.rtm.splice(0, q.rtm.length - lim); } if (M.mom === id) q.mom++; q.light = 0;
       if (P.get(id).prim === 'GK' && !(s === H ? ag : hg) && !s.subbed.some(x => x[0] === id || x[1] === id)) q.cs = (q.cs || 0) + 1; if (ev.rc) q.rc = (q.rc || 0) + 1;
       if (s.cid === me()) clMatch(id, ev, !(s === H ? ag : hg));
-      if (kind === 'eu'){ if (ev.yc) q.eyc = (q.eyc || 0) + ev.yc; }   // European bookings: no bans at home
+      if (kind === 'eu'){ if (ev.rc) q.esus = Math.max(q.esus || 0, ev.straight ? 2 : 1); else if (ev.yc){ const b = q.eyc || 0; q.eyc = b + ev.yc; if (q.eyc >= 3 && (q.eyc % 2 === 1) && b < q.eyc) q.esus = Math.max(q.esus || 0, 1); } }   // European bookings: a ban in Europe after the third, then every second one, none at home
       else if (ev.rc) q.sus = Math.max(q.sus, ev.straight ? 3 : 1);
       else if (ev.yc){ const before = q.yc; q.yc += ev.yc; if (before < 5 && q.yc >= 5) q.sus = Math.max(q.sus, 1); else if (before < 10 && q.yc >= 10) q.sus = Math.max(q.sus, 2); } }
     for (const j of s.inj) ps(j.id).injD = Math.max(ps(j.id).injD, Math.round(j.d));
@@ -3175,7 +3185,7 @@ function sideCheck(ok){
     shortB = Math.min(BENCH, canB) - b0;
   // too few fit men for eleven: the least hurt play through it rather than the game sticking here
   const patch = () => { fillRest(); const t = S.tac[me()];
-    for (let i = 0; i < 11; i++) if (!t.xi[i]){ const p = squadOf(me()).filter(x => !t.xi.includes(x.id) && !onLoan(x) && !ps(x.id).sus && (FORMS[t.form] || [])[i] && (slotsOf(t)[i][0] === 'GK') === (x.prim === 'GK')).sort((a, b) => (ps(a.id).injD || 0) - (ps(b.id).injD || 0))[0];
+    for (let i = 0; i < 11; i++) if (!t.xi[i]){ const p = squadOf(me()).filter(x => !t.xi.includes(x.id) && !onLoan(x) && !banOf(ps(x.id)) && (FORMS[t.form] || [])[i] && (slotsOf(t)[i][0] === 'GK') === (x.prim === 'GK')).sort((a, b) => (ps(a.id).injD || 0) - (ps(b.id).injD || 0))[0];
       if (p){ t.xi[i] = p.id; t.bench = t.bench.filter(x => x !== p.id); if (t.out && t.out[i]){ t.stand = t.stand || {}; t.stand[i] = p.id; } toast(`${cmName(p.n)} plays through it: there is no one else.`, 4000); } }
     save(); ok(); };
   if (missing){ choice('Not enough players', `Your side has ${missing} empty place${missing > 1 ? 's' : ''}. You cannot start a match without eleven.`, [['Assistant fills the rest', patch, 'go'], ['Go to tactics', toTac]]); return; }
@@ -4171,8 +4181,10 @@ function afterMatchday(res, kind, stage){
   for (const p of squadOf(me())){ const q = ps(p.id);
     if (q.injD && !q.told){ news('injury', `${p.n} injured`, `${esc(p.n)} is injured and will be out for about ${Math.max(1, Math.round(q.injD / 7))} week${q.injD > 10 ? 's' : ''}.`); q.told = 1; }
     if (!q.injD) delete q.told;
-    if (q.sus && !q.toldS){ news('discipline', `${p.n} suspended`, `${esc(p.n)} is banned for the next ${q.sus > 1 ? q.sus + ' matches' : 'match'}.`); q.toldS = 1; }
+    if (q.sus && !q.toldS){ news('discipline', `${p.n} suspended`, `${esc(p.n)} is banned for the next ${q.sus > 1 ? q.sus + ' league and cup matches' : 'league or cup match'}. He can still play in Europe.`, { go: [{ l: 'Injuries and bans', v: { s: 'player', id: p.id, tab: 'inj' } }] }); q.toldS = 1; }
     if (!q.sus) delete q.toldS;
+    if (q.esus && !q.toldE){ news('discipline', `${p.n} suspended in Europe`, `${esc(p.n)} is banned for the next ${q.esus > 1 ? q.esus + ' European matches' : 'European match'}. He can still play in the league and the cups.`, { go: [{ l: 'Injuries and bans', v: { s: 'player', id: p.id, tab: 'inj' } }] }); q.toldE = 1; }
+    if (!q.esus) delete q.toldE;
   }
 }
 function boardComment(){
@@ -4507,7 +4519,7 @@ function newSeason(){
   const ids = D.clubs.map(c => c.id), was = S.season;
   for (const id in S.pl){ const q = S.pl[id], p = P.get(+id);
     if (q.apps) (q.hs = q.hs || []).push({ s: was, c: p ? p.club : null, apps: q.apps, g: q.g, a: q.a, lg: q.lg || 0, la: q.la || 0, rt: q.rt.length ? +(q.rt.reduce((x, y) => x + y, 0) / q.rt.length).toFixed(2) : null });
-    Object.assign(q, { apps: 0, sub: 0, g: 0, a: 0, lg: 0, la: 0, rt: [], rtm: [], mom: 0, yc: 0, rc: 0, cs: 0, cond: 100, sh: 0, xg: 0, miss: 0, min: 0 }); }
+    Object.assign(q, { apps: 0, sub: 0, g: 0, a: 0, lg: 0, la: 0, rt: [], rtm: [], mom: 0, yc: 0, eyc: 0, rc: 0, cs: 0, cond: 100, sh: 0, xg: 0, miss: 0, min: 0 }); }
   // loans end: everyone goes back to his club
   try { loanOptEnd(); } catch (e) { console.warn(e); }
   for (const [id, ln] of Object.entries(S.loans || {})){ const p = P.get(+id); if (p && p.club === ln.to && C.has(ln.from)){ moveP(p, ln.from, 0, 'Loan return'); if (ln.from === me() || ln.to === me()) news('club', `${p.n} returns`, `<b>${esc(p.n)}</b>'s loan is over and he goes back to ${esc(club(ln.from).name)}.`); } }
@@ -5456,7 +5468,8 @@ function playerFlags(p){
   const q = ps(p.id), out = [];
   if (q.injD) out.push(`<span data-tp="${p.id}:inj" class="tag inj" title="Injured, about ${Math.ceil(q.injD / 7)} week(s)">Inj</span>`); else if (q.light) out.push(`<span data-tp="${p.id}:inj" class="tag back" title="Fit again after an injury, not yet at full sharpness">Back</span>`);
   { const ln = (S.loans || {})[p.id]; if (ln && ln.to === me() && p.club === me()) out.push(`<span class="tag lon" title="On loan from ${esc(club(ln.from).name)} until 30 June ${S.season + 1}">Loan</span>`); }
-  if (q.sus) out.push(`<span data-tp="${p.id}:inj" class="tag sus" title="Banned for ${q.sus}">Sus</span>`); else if (q.yc === 4 || q.yc === 9) out.push(`<span data-tp="${p.id}:inj" class="tag" title="One booking from a ban">Yel</span>`);
+  if (q.sus || q.esus){ const now = banOf(q), k = nextBanKind(), t = [q.sus ? `${q.sus} league and cup game${q.sus > 1 ? 's' : ''}` : '', q.esus ? `${q.esus} European game${q.esus > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ');
+    out.push(`<span data-tp="${p.id}:inj" class="tag ${now ? 'sus' : ''}" title="Banned for ${t}${now ? '' : `: free for the next game (${k === 'eu' ? 'in Europe' : 'at home'})`}">Sus${now ? '' : '*'}</span>`); } else if (q.yc === 4 || q.yc === 9) out.push(`<span data-tp="${p.id}:inj" class="tag" title="One booking from a ban">Yel</span>`);
   if (q.cond < 65) out.push(`<span data-tp="${p.id}:inj" class="tag tir" title="Very tired">Tir</span>`);
   if (q.mor < 35) out.push(`<span data-tp="${p.id}:talk" class="tag" title="Unhappy">Unh</span>`);
   if (p.club === me() && q.req !== S.season && concerns(p).length) out.push(`<span data-tp="${p.id}:talk" class="tag" title="Wants a word with you (his Talk screen)">Wrd</span>`);
@@ -5520,7 +5533,7 @@ function clubSquad(cid, o){
   let body;
   if (view_ === 'cards'){   // the album: each player a sticker, by line; the club's colour on the name band, his country's flag
     const kc = inkKit(kitOf(cid)), cap = t && t.set && t.set.cap, G4 = [['GK', 'Goalkeepers'], ['DEF', 'Defenders'], ['MID', 'Midfielders'], ['FWD', 'Forwards']];
-    const card = p => { const q = ps(p.id), out = !avail(p.id), why = q.injD ? `injured · ${Math.ceil(q.injD)} d` : q.sus ? `banned · ${q.sus}` : onLoan(p) ? 'on loan' : '';
+    const card = p => { const q = ps(p.id), out = !avail(p.id), why = q.injD ? `injured · ${Math.ceil(q.injD)} d` : banOf(q) ? `banned · ${banOf(q)}` : onLoan(p) ? 'on loan' : '';
       return `<div class="stk ${out ? 'out' : ''} ${p.id === cap ? 'cap' : ''}" data-pl="${p.id}" style="--kc:${kc}"><div class="stf">${flagOf(p.nat)}${crest(p.club, 'stcr')}</div>
         <div class="stkp"><b>${p.no || ''}</b><span>${p.prim}</span>${mine ? stPick(p) : ''}</div><div class="stn"><em class="${surname(p.n).length > 11 ? 'xl' : surname(p.n).length > 8 ? 'l' : ''}">${esc(surname(p.n)).toUpperCase()}</em></div>
         <div class="sti">${out && why ? `<span class="stw">${why}</span>` : p.id === cap ? 'captain' : `${p.bd ? p.bd.slice(0, 4) : p.age}${p.ht ? ` · ${(p.ht / 100).toFixed(1).replace('.', ',')} m` : ''}`}</div>
@@ -5664,7 +5677,7 @@ function previewHTML(h, a, o){
   const warn = [];
   if (mine){ for (const pl of sides[me()].places){ if (!pl.p){ warn.push(['bad', `Nobody at ${pl.code}.`]); continue; }
     const n = esc(cmName(pl.p.n));
-    const q = ps(pl.id), intl = q.away && S.date <= q.away && !q.injD && !q.sus && !onLoan(pl.p), dd = o.date || (nextFixture(me()) || {}).date;
+    const q = ps(pl.id), intl = q.away && S.date <= q.away && !q.injD && !banOf(q) && !onLoan(pl.p), dd = o.date || (nextFixture(me()) || {}).date;
     if (!o.M && intl){ if (!dd || q.away >= dd) warn.push(['bad', `${n} is away with his national team until ${shortDate(q.away)}.`]); }
     else if (!o.M && !avail(pl.id)) warn.push(['bad', `${n} is ${q.sus ? 'suspended' : onLoan(pl.p) ? 'away on loan' : 'injured'}.`]);
     else if (pl.e < 75) warn.push(['warn', `${n} is tired (${Math.round(pl.e)}%).`]);
@@ -5869,8 +5882,8 @@ function clubOverview(cid, o){
     .filter(([t]) => enough || !['Most games', 'Top scorer', 'Most assists', 'Best average'].includes(t))
     .map(([t, p, f, note]) => note ? `<tr><td colspan="3" class="small dim">${note}</td></tr>` : `<tr><td class="small dim">${t}</td><td>${p ? `<b class="lk" data-lp="${p.id}">${esc(cmName(p.n))}</b> <span class="small dim">${cmPos(p.pos, p)}</span>` : '<span class="dim">-</span>'}</td><td class="r yel">${p ? f(p) : ''}</td></tr>`).join('');
   // the injured and the suspended one by one; the men away with their countries in one line (a break takes half the squad)
-  const intlL = sq.filter(p => { const x = q(p); return !x.injD && !x.sus && x.away && S.date <= x.away; });
-  const out = sq.filter(p => { const x = q(p); return x.injD || x.sus; }).map(p => { const x = q(p); return `<tr><td><b class="lk" data-lp="${p.id}">${esc(cmName(p.n))}</b></td><td class="r small">${x.injD ? `<span class="tag inj">Inj</span> ${Math.ceil(x.injD / 7)} wk` : `<span class="tag sus">Sus</span> ${x.sus}`}</td></tr>`; }).join('')
+  const intlL = sq.filter(p => { const x = q(p); return !x.injD && !banOf(x) && x.away && S.date <= x.away; });
+  const out = sq.filter(p => { const x = q(p); return x.injD || x.sus || x.esus; }).map(p => { const x = q(p); return `<tr><td><b class="lk" data-lp="${p.id}">${esc(cmName(p.n))}</b></td><td class="r small">${x.injD ? `<span class="tag inj" data-tp="${p.id}:inj">Inj</span> ${Math.ceil(x.injD / 7)} wk` : `<span class="tag sus" data-tp="${p.id}:inj">Sus</span> ${[x.sus ? `${x.sus} league/cup` : "", x.esus ? `${x.esus} Europe` : ""].filter(Boolean).join(", ")}`}</td></tr>`; }).join('')
     + (intlL.length && !(mine && intlWindows(S.season).some(w => w[1] >= S.date)) ? `<tr><td colspan="2" class="small" style="white-space:normal"><span class="tag">Int</span> ${intlL.length} away with their national teams: ${intlL.map(p => `<span class="lk" data-lp="${p.id}">${esc(surname(p.n))}</span>`).join(', ')}</td></tr>` : '');
   const nm = c.name, since = `${S.season}-06-01`;
   // the game's own signings first, newest first; then the summer's real ones, all of them here before the game began
@@ -5941,7 +5954,7 @@ function fixtureRows(cid){
 function effQ(cid, d){
   const c = club(cid); let q = (c || {}).q || 70;
   const f = (((S.table || {})[cid] || {}).form || []).slice(-5); if (f.length) q += (f.reduce((t, x) => t + (x === 'W' ? 3 : x === 'D' ? 1 : 0), 0) / f.length - 1.4) * .5;
-  if (d && daysBetween(S.date, d) <= 10){ const sq = squadOf(cid); if (sq.length >= 14){ const top = L => L.map(p => ovrNow(p)).sort((x, y) => y - x).slice(0, 11), mean = L => L.reduce((t, v) => t + v, 0) / L.length, av = top(sq.filter(p => { const x = ps(p.id); return avail(p.id) || (x.away && x.away < d && !x.injD && !x.sus && !onLoan(p)); }));   /* back from international duty by the day */ if (av.length >= 11) q += (mean(av) - mean(top(sq))) * 1.2; } }
+  if (d && daysBetween(S.date, d) <= 10){ const sq = squadOf(cid); if (sq.length >= 14){ const top = L => L.map(p => ovrNow(p)).sort((x, y) => y - x).slice(0, 11), mean = L => L.reduce((t, v) => t + v, 0) / L.length, av = top(sq.filter(p => { const x = ps(p.id); return avail(p.id) || (x.away && x.away < d && !x.injD && !banOf(x) && !onLoan(p)); }));   /* back from international duty by the day */ if (av.length >= 11) q += (mean(av) - mean(top(sq))) * 1.2; } }
   return q;
 }
 function wdlProb(h, a, neutral, dt){
@@ -6487,7 +6500,7 @@ function scrPlayer(){
   let body;
   if (tab === 'profile') body = playerCard(p, q, con, born);
   if (tab === 'pos') body = `<div class="ptitle">Ability in every position</div><div class="tw"><table><thead><tr>${posList.map(x => `<th class="c">${cmPos([x])}</th>`).join('')}</tr></thead><tbody><tr>${posList.map(x => `<td class="c" style="font-weight:700;color:${({ Natural: 'var(--win)', Accomplished: '#8fd6a8', Competent: 'var(--gold)', Unconvincing: '#f2a65a', Awkward: 'var(--loss)' })[posWord(p, x)]};${p.pos.includes(x) ? 'outline:1px solid var(--yel)' : ''}">${posWord(p, x)}</td>`).join('')}</tr></tbody></table></div>${posTrainHTML(p)}`;
-  if (tab === 'inj') body = `<div class="ptitle">Injuries &amp; Bans</div><dl class="kv" style="max-width:480px;margin:0 auto"><dt>Fitness</dt><dd>${q.injD ? `<span style="color:var(--hot)">Injured, out about ${Math.ceil(q.injD / 7)} week(s)</span>` : q.light ? 'Back from injury, not yet sharp' : 'Fit'}</dd><dt>Condition</dt><dd>${Math.round(q.cond)}%</dd><dt>Bookings</dt><dd>${q.yc} this season</dd><dt>Banned</dt><dd>${q.sus ? `${q.sus} match(es)` : 'No'}</dd><dt>Proneness</dt><dd>${p.inj ? ['Rarely injured', 'Average', 'Injury prone'][p.inj - 1] : 'Not known yet'}</dd></dl>`;
+  if (tab === 'inj') body = `<div class="ptitle">Injuries &amp; Bans</div><dl class="kv" style="max-width:480px;margin:0 auto"><dt>Fitness</dt><dd>${q.injD ? `<span style="color:var(--hot)">Injured, out about ${Math.ceil(q.injD / 7)} week(s)</span>` : q.light ? 'Back from injury, not yet sharp' : 'Fit'}</dd><dt>Condition</dt><dd>${Math.round(q.cond)}%</dd><dt>Bookings</dt><dd>${q.yc} this season in the league and cups <span class="small dim">(a ban at five and ten)</span></dd><dt>Banned</dt><dd>${q.sus || q.esus ? [q.sus ? `${q.sus} league and cup match${q.sus > 1 ? 'es' : ''}` : '', q.esus ? `${q.esus} European match${q.esus > 1 ? 'es' : ''}` : ''].filter(Boolean).join(', ') : 'No'}</dd><dt>European bookings</dt><dd>${q.eyc || 0} this season <span class="small dim">(a ban after the third, then every second one)</span></dd><dt>Proneness</dt><dd>${p.inj ? ['Rarely injured', 'Average', 'Injury prone'][p.inj - 1] : 'Not known yet'}</dd></dl>`;
   if (tab === 'con' && FAP.has(p.id)) body = `<div class="ptitle">Contract</div><dl class="kv" style="max-width:480px;margin:0 auto"><dt>Club</dt><dd>None: a free agent</dd>${p.last ? `<dt>Last club</dt><dd>${esc(p.last)}</dd>` : ''}${p.since ? `<dt>Without a club since</dt><dd>${shortDate(p.since)}</dd>` : ''}<dt>Value</dt><dd>${valueOf(p)}</dd><dt>Would ask for</dt><dd>about ${wage(faWage(p))}</dd></dl><p class="c dim small">He can sign for any club at any time, for no fee. Make him an offer on his Transfer screen.</p>`;
   else if (tab === 'con'){ const mineP = p.club === me(), left = con.y - S.season, ren = (S.renew || {})[p.id];
     let neg = '';
@@ -9326,7 +9339,7 @@ function scrFind(){
   let L = tab === 'short' ? ALL.filter(p => sh.has(p.id)) : ALL.filter(p => (F.lg !== 'pl' || LG.has(p.club)) && (F.lg !== 'ch' || !LG.has(p.club) && !EUP.has(p.id)) && (F.lg !== 'eu' || EUP.has(p.id)) && (!qv || fold(p.n).includes(fold(qv))) && (!F.g || GROUP[p.prim] === F.g) && (!F.age || p.age <= +F.age) && (!F.amin || p.age >= +F.amin) && (!F.club || p.club === +F.club) && (!F.pos || p.pos.includes(F.pos)) && moreF(p, F));
   // any attribute as a column of its own, as in CM's search (a masked player counts by the bottom of his range); every column sorts
   const sk = F.ak2 && ATTR_NAME[F.ak2] ? F.ak2 : V.ak && ATTR_NAME[V.ak] ? V.ak : null, av = p => seenA(p, sk) ? A(p, sk) : -1;
-  const inf = p => { const q = ps(p.id), bid = (S.bids || []).some(b => b.id === p.id && ['wait', 'counter', 'yes'].includes(b.st)); return bid ? `<span data-tp="${p.id}:tr" class="tag" style="background:#1E6B43;color:#fff">Bid</span>` : q.injD ? '<span class="tag inj">Inj</span>' : q.sus ? '<span class="tag sus">Sus</span>' : S.con[p.id] && S.con[p.id].y <= S.season + 1 ? '<span class="tag">Ctr</span>' : sh.has(p.id) ? '<span class="tag">SL</span>' : ''; };
+  const inf = p => { const q = ps(p.id), bid = (S.bids || []).some(b => b.id === p.id && ['wait', 'counter', 'yes'].includes(b.st)); return bid ? `<span data-tp="${p.id}:tr" class="tag" style="background:#1E6B43;color:#fff">Bid</span>` : q.injD ? `<span class="tag inj" data-tp="${p.id}:inj">Inj</span>` : banOf(q) ? `<span class="tag sus" data-tp="${p.id}:inj">Sus</span>` : S.con[p.id] && S.con[p.id].y <= S.season + 1 ? '<span class="tag">Ctr</span>' : sh.has(p.id) ? '<span class="tag">SL</span>' : ''; };
   // every filter in one row, sized to fit: position (a line or an exact one), age band, league or club, then the rest
   const posV = F.pos ? 'p:' + F.pos : F.g ? 'g:' + F.g : '', ageV = F.amin || F.age ? `${F.amin || ''}-${F.age || ''}` : '', clV = F.club ? 'c:' + F.club : F.lg ? 'l:' + F.lg : '';
   const tools = tab === 'short' ? `<span class="dim small">Players on your short list: their attributes are known after a week.</span>` : `<div class="frow1"><input type="text" id="fq" placeholder="Name" value="${esc(qv)}">
