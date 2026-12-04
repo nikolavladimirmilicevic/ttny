@@ -618,7 +618,7 @@ a{color:var(--sky)}
 .subn .mi.on{background:var(--text);color:var(--gold-ink);box-shadow:none}
 .subn.l2 .mi,.subn.l3 .mi{font-size:12.5px;padding:4px 10px}.subn.l2 .mi.on,.subn.l3 .mi.on{background:var(--panel-3);color:var(--text)}
 .subn .mi span{overflow:visible;white-space:nowrap}.subn .mcr{width:14px;height:14px;vertical-align:-2px;margin-right:5px}
-.cm2 .dstrip{max-width:none;padding:0;margin:10px 0 0}
+.cm2 .dstrip{max-width:none;padding:0;margin:4px 0 10px}.dday .dev{font-size:10.5px;line-height:1.25;color:var(--text)}.dday .dev[data-lp]{cursor:pointer}
 .dday{background:var(--panel);border:1px solid var(--line);border-radius:3px}.dday:not(.fx):not(.today){background:transparent}
 .dday.today{background:var(--panel);border:2px solid var(--text)}.dday.today .dh{color:var(--text)}.dday .ampm{background:var(--text);color:var(--gold-ink)}
 /* the page's own headline: ink on paper, the club's colour as a rule */
@@ -4946,6 +4946,21 @@ function wireMenu(){
 }
 /* at the top of every screen, seven days: the three before, today, the three after; each with what matters that day
    (a match: the opponent, and the result once played or the kick-off still to come; the window's first and last day) */
+// the small things of a day in the strip: [text, player id to open or null]
+let DEV_C = null;
+function dayEvents(d, o){
+  if (!DEV_C || DEV_C.k !== S.date + '|' + me() + '|' + !!(S.press && !S.press.done)){ const sq = squadOf(me()), ev = {}, add = (dd, t, id) => (ev[dd] = ev[dd] || []).push([t, id]);
+    for (let k = -3; k <= 3; k++){ const dd = day(S.date, k), md = dd.slice(5);
+      for (const p of sq) if (p.bd && p.bd.slice(5) === md && !onLoan(p)) add(dd, `🎂 ${esc(surname(p.n))} ${+dd.slice(0, 4) - +p.bd.slice(0, 4)}`, p.id);
+      try { if (ntAllFx().some(f => f.d === dd) && !fixtureRowsCache().some(r => r.date === dd && r.m)) add(dd, '<span class="dim">International games</span>'); } catch (e) {}
+      if (S.rounds && S.rounds.length){ if (dd === S.rounds[0].date) add(dd, '<b>Season starts</b>'); if (dd === S.rounds[S.rounds.length - 1].date) add(dd, '<b>Last league round</b>'); } }
+    for (const p of sq){ const q = ps(p.id); if (q.injD > 0 && q.injD <= 4 && !onLoan(p)) add(day(S.date, Math.ceil(q.injD)), `✚ ${esc(surname(p.n))} back`, p.id); }
+    for (const x of S.prom || []) if (x.by && daysBetween(S.date, x.by) >= 0 && daysBetween(S.date, x.by) <= 3){ const p = P.get(x.id); if (p) add(x.by, `Promise due: ${esc(surname(p.n))}`, p.id); }
+    if (S.press && !S.press.done) add(S.date, '<span class="yel">Press conference</span>');
+    DEV_C = { k: S.date + '|' + me() + '|' + !!(S.press && !S.press.done), ev }; }
+  return DEV_C.ev[d] || []; }
+let FXR_C = null;
+const fixtureRowsCache = () => { if (!FXR_C || FXR_C.k !== S.date) FXR_C = { k: S.date, v: fixtureRows(me()) }; return FXR_C.v; };
 function dayStrip(){
   if (!S || !S.date) return '';
   let rows = []; try { rows = fixtureRows(me()); } catch (e) {}
@@ -4966,12 +4981,14 @@ function dayStrip(){
     for (const f of (S.ntJob ? ntAllFx().filter(x => x.d === d && ntMineF(x)) : [])){ const n = S.ntJob.n, opp = f.h === n ? f.a : f.h, us = f.h === n;
       it.push(`<div class="de" data-ntday="${esc(n)}|${f.s ? 'fix' : 'next'}" style="cursor:pointer">${flag(opp)}<span class="dn">${esc(opp)} <span class="dim">(${f.n ? 'N' : us ? 'H' : 'A'})</span></span></div><div class="de">${f.s ? (() => { const g = f.s[us ? 0 : 1], h = f.s[us ? 1 : 0], r = g > h || f.pw === n ? 'W' : g < h || (f.pw && f.pw !== n) ? 'L' : 'D'; return `<span class="form"><span class="${r}">${r}</span></span> ${f.s[0]}-${f.s[1]}`; })() : '<span class="dim nw">20:45</span>'}</div><div class="dc dim">${esc(n)}: ${esc(f.comp)}</div>`); }
     for (const [a, b] of W){ if (d === a) it.push('<div class="de yel">Transfer window opens</div>'); if (d === b) it.push('<div class="de yel">Deadline day</div>'); }
+    // the rest of the club's calendar: the season's start and end, international games, birthdays, men due back, promises due, the press
+    for (const e of dayEvents(d, o)) it.push(`<div class="de dev"${e[1] ? ` data-lp="${e[1]}"` : ''}>${e[0]}</div>`);
     
     // a click: a match played opens its report, the next match its preview, any other the Fixtures
     const fr = rows.find(r => r.date === d && r.m), fx = !!fr, nextD = (rows.find(r => r.m && !r.rr && r.date >= S.date) || {}).date;
     const act = !fr ? '' : fr.rr && !fr.rr.bg && !fr.nr ? `rep|${fr.m.h}|${fr.m.a}|${d}` : d === nextD ? 'next' : 'fix';
     const ampm = o === 0 ? `<b class="ampm">${(events()[0] || {}).date === S.date || LIVE || S.eve === S.date || (S.dd && S.dd.d === S.date && S.dd.h >= 12) ? 'PM' : 'AM'}</b>` : '';
-    return `<div class="dday ${o === 0 ? 'today' : o < 0 ? 'past' : ''} ${fx ? 'fx' : ''} o${Math.abs(o)}" ${fx ? `data-dayfx="${act}" title="${act === 'next' ? 'The preview' : act === 'fix' ? 'Fixtures' : 'The match report'}"` : ''}><div class="dh"><span>${WD[wd].slice(0, 3)} ${ampm}</span><span>${shortDate(d)}</span></div>${it.slice(0, 2).join('')}</div>`; };
+    return `<div class="dday ${o === 0 ? 'today' : o < 0 ? 'past' : ''} ${fx ? 'fx' : ''} o${Math.abs(o)}" ${fx ? `data-dayfx="${act}" title="${act === 'next' ? 'The preview' : act === 'fix' ? 'Fixtures' : 'The match report'}"` : ''}><div class="dh"><span>${WD[wd].slice(0, 3)} ${ampm}</span><span>${shortDate(d)}</span></div>${it.slice(0, 3).join('')}</div>`; };
   return `<div class="dstrip">${[-3, -2, -1, 0, 1, 2, 3].map(cell).join('')}</div>`;
 }
 // a question before something that cannot be taken back: a small box over the screen, Cancel and the action
@@ -5033,11 +5050,11 @@ function frame(o){
   const mk = me() ? kitOf(me()) : (S.ntJob ? kitN(S.ntJob.n) : ['#151515', '#151515']), mname = me() ? club(me()).name : S.ntJob ? S.ntJob.n : S.manager;
   const contB = LIVE ? '<button class="sb go" id="backm">Back to Match</button>' : S.done ? (S.next ? '<button class="sb go" id="nextseason">Start the Next Season</button>' : S.sacked ? ((S.jobApps || []).some(x => !x.done) ? '<button class="sb go" id="jobwait">Wait for Replies</button>' : '<button class="sb go" id="findjob">Find a Job</button>') : '') : `<button class="sb go" id="cont">Continue Game</button>`;
   $('#app').innerHTML = `${header()}<div class="cm2">
+    ${dayStrip()}
     <header class="mast"><div class="mtitle"><i class="mbar" style="background:${inkKit(mk)}"></i><span>${esc(mname)}</span></div>
       <div class="mright"><span class="mdate">${fmtDate(S.date, true)}<br><span>Season ${S.season}/${String((S.season + 1) % 100).padStart(2, '0')}</span></span>
       <span class="arrows"><button id="navb" aria-label="Back" ${HIST.length ? '' : 'disabled'}>←</button><button id="navf" aria-label="Forward" ${FWD.length ? '' : 'disabled'}>→</button></span>${contB}</div></header>
     ${navH}
-    ${dayStrip()}
     <div class="main">
       <div class="banner ${o.crest || o.flagBig ? 'wc' : ''} ${o.nav ? 'hn' : ''}" style="--k1:${o.k1 || '#151515'};--k2:${o.k2 || '#fff'};--kc:${inkKit([o.k1 || '#151515', o.k2 || '#151515'])}"><span class="bcr">${o.nav ? `<span class="bnav"><button id="bprev" aria-label="Previous ${o.nav.what}" title="Previous ${o.nav.what}">‹</button><button id="bnext" aria-label="Next ${o.nav.what}" title="Next ${o.nav.what}">›</button></span>` : ''}${o.crest ? crest(o.crest, 'bigcr') + (V.s === 'club' && C.has(o.crest) ? (f => f ? `<span class="bcrf" title="${esc(ctryName({ ctry: club(o.crest).ctry || HOME }))}">${f}</span>` : '')(flagOf(ctryName({ ctry: club(o.crest).ctry || HOME }))) : '') : o.flagBig ? `<span class="bigflag">${flagOf(o.flagBig)}</span>` : ''}</span><h1>${o.title}${o.sub ? `<span class="sub">${o.sub}</span>` : ''}${o.info ? `<span class="binfo">${o.info}</span>` : ''}</h1><span class="act">${o.act || ''}</span></div>
       ${missT(o.top).length ? tabs(o.top, o.topOn, 'ttop') : ''}${missT(o.bottom).length ? tabs(o.bottom, o.bottomOn, 'tbot') : ''}
