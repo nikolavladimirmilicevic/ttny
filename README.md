@@ -1233,3 +1233,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Bans by competition: league and cup bans (five and ten bookings, red cards) are served only in league and cup games and no longer keep a man out of Europe. European bans are their own: a red card, or the third booking in Europe and every second one after it, served only in European games. The squad's Sus tag says which (a Sus* tag: banned, but free for the next game), the player's Injuries and Bans page shows both, and the news says which competitions the ban covers. Sus and Inj tags in the squad, the medical list and the transfer lists open the player's Injuries and Bans page.
 
 - International break news: the called-up players in a table by country (flag and country, then the names, most players first). The live match no longer stops and opens the tactics when the other side has a man sent off (only for your own injury or red card).
+
+- News: your own name in a news item (title and text) is a link to your manager profile.
