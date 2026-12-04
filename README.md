@@ -1227,3 +1227,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - News graphics: the club crests in the league table, score and transfer cards had no size outside the day strip, so they showed at full size with the names pushed below. Now 20-22px in the table (36px on a transfer card), the name beside the crest in larger type.
 
 - Fix: a sale the director of football agreed (it goes through two days later unless you stop it) was dropped when the window shut first, so the player stayed while the news said the deal was done. The agreed date is now never past the window's last day, and any agreed sale still waiting is completed when the window shuts (on deadline day too).
+
+- Press: "You are 1st. Can you go all the way?" (and the pressure question for a side below target) only before a league game, after six league games played, and naming the league. It came up before a European game whose competition had not started.
