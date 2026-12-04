@@ -1241,3 +1241,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - International duty: after each day of international games a news item lists every man of yours who played (the match and competition, the result, started or off the bench, goals, rating, best first). The summary after the window is a table (player, country, games, goals, results as W D L boxes).
 
 - Live match: the last tab says Table for a league phase, a group or a qualifying round shown as a table, and Bracket only for a knockout round.
+
+- Team of the Week and of the Season (and the other best-eleven pitches): each player's club crest sits beside his rating circle, so two clubs in the same colours can be told apart.
