@@ -1193,3 +1193,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Finances: gate, TV, sponsors and wages now count the season (reset each summer, last season kept on a line); the monthly balance chart shows the last 12 months (24 kept).
 
 - Layout: two-column pages no longer let a wide right column run off the screen (the Budgets slider on Finances & Info was cut off); the month chart labels stay on one line.
+
+- Phone: sponsor offers stack (name, money, terms, buttons); the club identity history wraps; the month chart shows the last six months.
