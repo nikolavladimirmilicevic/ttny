@@ -1253,3 +1253,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Press: "has been outstanding" and "has struggled for form" are asked only about a man who is fit and has played in the last five weeks (not an injured one).
 
 - Condition colours: green only when a man is fresh (95% and up), yellow from 75%, red below. In a live match the energy bars are green from 90%, yellow from 70%.
+
+- League Player Stats: "League Appearances" counts league games only (it showed all competitions, 23 after 16 rounds). "Appearances, all competitions" is its own table. In a save from before this, league games so far are estimated as at most one a round.
