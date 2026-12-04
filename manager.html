@@ -4525,7 +4525,7 @@ function newSeason(){
   S.aim = aimFor(expRank(me())); S.conf = Math.max(45, Math.min(75, S.conf));
   if (S.visAdj){ S.conf = clamp(S.conf + S.visAdj * .5, 0, 100); S.visAdj = 0; }   // last summer's review of the club vision carries into the new season
   if (S.vis && S.season > S.vis.to) S.vis = null; try { visEnsure(); } catch (e) { console.warn(e); }
-  const q = club(me()).q; S.fin.budget = Math.round(S.fin.budget * .5 + Math.max(12, (q - 70) * 9) * 1e6 * Math.sqrt(lgWealth()) + Math.max(0, (S.fin.bal || 0) - Math.max(5e7, (q - 60) * 6e6)) * .2);
+  const q = club(me()).q; S.fin.budget = Math.round(S.fin.budget * .5 + Math.max(12, (q - 70) * 9) * 1e6 * Math.sqrt(lgWealth()) + Math.max(0, (S.fin.bal || 0) - Math.max(5e6, Math.max(5e7, (q - 60) * 6e6) * Math.sqrt(lgWealth()))) * .2);   // the reserve the board keeps scales with the league's money
   S.fin.budget = Math.round(Math.min(S.fin.budget, Math.max(5e6, (S.fin.bal || 0) + 3e7 * Math.sqrt(lgWealth()))));   // never far beyond the money in the bank: a club short of cash gets a smaller budget   // money in the bank beyond a safe reserve: a fifth of it goes to the transfer budget, so a rich club does not sit on its cash
   S.fin.wageB = Math.round(Math.max(wageBill() * 1.04, (S.fin.wageB || 0) * (S.fin.bal > 0 ? 1.03 : .97)) / 1000) * 1000;   // the board's wage budget for the new season
   for (const id of ids) S.tac[id] = id === me() ? Object.assign(S.tac[id], bestXI(id, S.tac[id].form, false, judge(), S.tac[id].shape && S.tac[id].shape.length === 11 ? S.tac[id].shape : undefined)) : autoTactic(id);
@@ -7400,8 +7400,9 @@ function buyWeek(x){
 const DEPTH = { GK: 3, DEF: 8, MID: 8, FWD: 5 };
 function depthTarget(seen){
   const sq = squadOf(me()).filter(p => !onLoan(p) && p.age >= 18 && !(S.loans || {})[p.id]), g = p => p.prim === 'GK' ? 'GK' : GROUP[p.prim];
-  if (sq.length >= 25) return null;
-  const short = Object.keys(DEPTH).map(k => [k, DEPTH[k] - sq.filter(p => g(p) === k).length]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1])[0]; if (!short) return null;
+  let eu = 0; try { eu = euOn() && EU_KEYS.some(k => S.eu.c[k] && S.eu.c[k].teams.includes(me())) ? 1 : 0; } catch (e) {}   // a side in Europe plays twice a week: one more defender and midfielder
+  if (sq.length >= 25 + 2 * eu) return null;
+  const short = Object.keys(DEPTH).map(k => [k, DEPTH[k] + (eu && (k === 'DEF' || k === 'MID') ? 1 : 0) - sq.filter(p => g(p) === k).length]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1])[0]; if (!short) return null;
   const mine = sq.filter(p => g(p) === short[0]).map(ovrNow).sort((a, b) => b - a), bar = (mine[Math.min(mine.length - 1, short[0] === 'GK' ? 1 : 4)] ?? (club(me()).q - 6)) - 4;
   const q0 = club(me()).q, no = S.dealNo || {}, cap = S.fin.budget * .3;
   const L = [...P.values()].filter(p => p && p.club && p.club !== me() && C.has(p.club) && g(p) === short[0] && !onLoan(p) && !FAP.has(p.id) && p.age >= 19 && p.age <= 30 && ((S.rpt || {})[p.id] || known(p))

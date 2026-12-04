@@ -1197,3 +1197,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Phone: sponsor offers stack (name, money, terms, buttons); the club identity history wraps; the month chart shows the last six months.
 
 - A ban not yet served at the end of the season carries into the next one (it was wiped in the summer).
+
+- Board budget: the cash reserve the board keeps before handing a fifth of the rest to transfers now scales with the league's money (Zvezda sat on £190M with a budget of a few million). The DoF keeps one more defender and midfielder (27 seniors) while the club is in Europe.
