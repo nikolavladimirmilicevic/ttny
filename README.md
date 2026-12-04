@@ -1203,3 +1203,21 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - DoF depth signings: the bar for a squad man is six below the fifth best of the line (twelve below the second keeper for a third keeper), and a small budget can still pay a modest fee (Zvezda kept two keepers for seasons, finding nobody good enough and cheap enough).
 
 - Phone: the odds in the day strip are hidden (they ran past the screen edge on every page with a match day showing). A 390px overflow check over 117 screens finds nothing else.
+
+- Nikola's notes (4 Dec):
+  - About You form: narrower fields; the nationality list sits in the row like the other fields; the date picker icon closer.
+  - Responsibilities: "Booking friendlies" (he only books them; you pick the side and play them).
+  - Reserves: sending a man down no longer brings the next man up into the first team (the 25 best are counted before your own moves).
+  - Coach and scout reports: potential is never below ability; a man past 30 shows "past his peak" instead of a lower grade.
+  - No semicolons in the game's text: about 130 places rewritten (sentences, commas, lists).
+  - Club screen: the country's flag next to the crest.
+  - Squad lists: men here on loan shaded blue (with the club they came from), the club's own men out on loan listed under the squad, shaded amber (with the club they are at); a key below.
+  - Press conference news: "Send your assistant this time". Pre-match screen: "Send your assistant" plays the match with your assistant in charge (once), with the result in the news.
+  - Foreign bids: a club can bid only what its league and size allow (no £28M from Coleraine).
+  - Second leg: the first leg's score at the top of the opposition panel.
+  - Ratings: a substitute on for under 15 minutes who did nothing of note gets no rating (live and after the match).
+  - Loan report: the form figure counts only games at the loan club (no "0 games, 6.7 of late").
+  - Rumours: a club from a much richer league watches only a young man good enough to start for it.
+  - Live match: a goal holds the screen for at least 3.6 seconds at any speed.
+  - "Wants a word" news (concern, transfer request, broken promise, bid turned down): a Talk to him button.
+  - Talk: "Tell him straight: he is not in the plans now, keep working". A professional accepts it, a young man asks for a loan, a proud one takes it badly. He stops asking about games for about two months.
