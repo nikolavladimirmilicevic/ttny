@@ -1245,3 +1245,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Team of the Week and of the Season (and the other best-eleven pitches): each player's club crest sits beside his rating circle, so two clubs in the same colours can be told apart.
 
 - Press conferences: more subjects, a few picked at random each time among those that fit (an injured key man, a busy run of games, a youngster breaking through, the open window, their danger man, the captain, the supporters, the dressing room, the referee after a game, the next opponent). Three to five questions a conference. Some answers move the supporters' mood.
+
+- Team of the Week and of the Season: the pitch with a panel beside it (the shape, the star man in a card with his crest, club, goals and rating, then the side line by line with crest, name, club, goals and a rating badge, your own men shaded). On a phone the panel goes under the pitch.
