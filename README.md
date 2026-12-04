@@ -1259,3 +1259,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Day strip: now at the very top, under the search, clock and settings row, above the club name. Besides matches and the window it shows the season start and the last league round, international game days, birthdays in your squad, men due back from injury, promises falling due and a waiting press conference (up to three items a day, a player opens on a click).
 
 - UI: the time-of-day card shows under the day strip (it covered it now that the strip is at the top). Home: the club vision line lines up with the rest. Dressing Room: a Talk button on each player who wants a word.
+
+- Transfers list: club crests beside the clubs. Data Hub: the "our goals" mark in the chart key is visible.
