@@ -1251,3 +1251,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Best-eleven pitches: the crests stand on their own beside the rating circle (no white disc), with a thin outline so dark crests show on the grass.
 
 - Press: "has been outstanding" and "has struggled for form" are asked only about a man who is fit and has played in the last five weeks (not an injured one).
+
+- Condition colours: green only when a man is fresh (95% and up), yellow from 75%, red below. In a live match the energy bars are green from 90%, yellow from 70%.
