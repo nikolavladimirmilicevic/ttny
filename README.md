@@ -1235,3 +1235,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - International break news: the called-up players in a table by country (flag and country, then the names, most players first). The live match no longer stops and opens the tactics when the other side has a man sent off (only for your own injury or red card).
 
 - News: your own name in a news item (title and text) is a link to your manager profile.
+
+- Loans: a man on loan at a club whose games the game does not play man by man (a second tier abroad, a foreign club) now gets a game a week, playing or not by how he compares with that club (he was stuck at 0 games). Clubs whose games are played in full still give him his games the normal way. The director of football loans a youngster to a club about his level, where he will play.

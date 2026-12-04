@@ -3056,7 +3056,7 @@ function passDays(n){
     if (q.injD){ q.injD = Math.max(0, q.injD - n * (p.club === me() ? physioRate() : 1)); if (!q.injD){ q.light = 1; if (p.club === me()) news('injury', `${p.n} is fit again`, `${esc(p.n)} has recovered and is back in training. He may not be at his sharpest for his first game back.`); } }
   }
   const to = day(S.date, n);
-  while (daysBetween(f.last, to) >= 7){ f.last = day(f.last, 7); trainWeek(f.last); try { mentWeek(f.last); medWeek(); dynWeek(); staffWeek(); posWeek(); resWeek(); u21Week(f.last); scoutWeek(f.last); famWeek(); trWeek(); licWeek(); xsWeek(f.last); } catch (e) { console.warn(e); } }
+  while (daysBetween(f.last, to) >= 7){ f.last = day(f.last, 7); trainWeek(f.last); try { mentWeek(f.last); medWeek(); dynWeek(); staffWeek(); posWeek(); resWeek(); u21Week(f.last); scoutWeek(f.last); famWeek(); trWeek(); licWeek(); xsWeek(f.last); loanWeek(f.last); } catch (e) { console.warn(e); } }
   S.date = to;
   chTick(); awTick();
   scoutTick();
@@ -4309,6 +4309,20 @@ const secNameOf = k => (D.lgs[k] && D.lgs[k].secName) || (k === HOME && D.second
    against an opponent of its country's average strength: a score from the strength gap, a side of its best men (with some
    rotation), goals and assists shared by position, ratings from the result and what each man did */
 let XS_M = null, XS_K = '';
+/* your men on loan at a club whose games the game does not play man by man (a second tier abroad, a foreign club): a game a
+   week for that club, and whether he plays depends on how he compares with its level. Clubs whose games are played in
+   full (your league, the leagues followed abroad) give him his games the normal way */
+function loanWeek(d){
+  if (!S.rounds || !S.rounds.length || d < S.rounds[0].date || d > S.rounds[S.rounds.length - 1].date) return;
+  for (const x of loanees()){ const p = x.p, to = x.ln.to; if (!to || p.club !== to || LG.has(to)) continue; const q = ps(p.id); if (q.injD) continue;
+    let live = false; try { live = squadOf(to).some(y => y.id !== p.id && (ps(y.id).rtm || []).some(m => daysBetween(m.d, d) <= 9)); } catch (e) {}
+    if (live) continue;   // that club's games are played in full: he gets his games there
+    const r = rng(`lw-${S.seed}-${p.id}-${d}`), lv = ovrNow(p) - (club(to).q || 66), st = clamp(.5 + lv * .07, .06, .95), sb = r() >= st;
+    if (sb && r() > .45) continue;   // not even on the bench, or on it and not used
+    const g = ({ FWD: .32, MID: .12, DEF: .04 })[GROUP[p.prim]] || 0, res = r() - .5;
+    const goals = p.prim === 'GK' ? 0 : (r() < g * (sb ? .35 : 1) ? 1 : 0) + (r() < g * g ? 1 : 0), as = p.prim === 'GK' ? 0 : r() < g * .7 * (sb ? .35 : 1) ? 1 : 0;
+    const v = clamp(6.45 + lv * .03 + res * .9 + goals * .8 + as * .4 - (sb ? .1 : 0), 4.8, 9.6);
+    q.apps++; if (sb) q.sub++; q.min = (q.min || 0) + (sb ? 15 + Math.floor(r() * 25) : 90); q.g += goals; q.a += as; q.rt.push(Math.round(v * 10) / 10); if (r() < .05) q.yc++; } }
 function xsWeek(d){
   if (!D.eu || !S.rounds || !S.rounds.length || d < S.rounds[0].date || d > S.rounds[S.rounds.length - 1].date) return;
   const key = `${S.season}|${(D.eu.players || []).length}`;
@@ -10333,7 +10347,7 @@ function dofTick(){
     else { o.st = 'rej'; try { bidRefused(o); } catch (e) {} news(SR, 'Bid turned down', `${esc(d.n)} has turned down ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b>: not enough.`); } }
   const m = S.date.slice(0, 7); if (S.dofM === m) return; S.dofM = m;
   if (whoDoes('loan') === 'dof' && windowOpen()){ const L = squadOf(me()).filter(p => p.age <= 21 && !onLoan(p) && !(S.loans || {})[p.id] && !ft.has(p.id) && (ps(p.id).apps || 0) < 3 && (ps(p.id).u21a || 0) < 3).slice(0, 2);
-    for (const p of L){ const to = S.aff && C.has(S.aff) && squadOf(S.aff).length < 32 ? club(S.aff) : D.allClubs.filter(c => c.id !== me() && c.q < club(me()).q - 4 && squadOf(c.id).length < 30).sort(() => Math.random() - .5)[0]; if (!to) continue;
+    for (const p of L){ const to = S.aff && C.has(S.aff) && squadOf(S.aff).length < 32 ? club(S.aff) : (L0 => L0.filter(c => Math.abs((c.q || 66) - ovrNow(p) - 1) <= 4).sort(() => Math.random() - .5)[0] || L0.sort((a, b) => Math.abs((a.q || 66) - ovrNow(p)) - Math.abs((b.q || 66) - ovrNow(p)))[0])(D.allClubs.filter(c => c.id !== me() && c.q < club(me()).q - 4 && squadOf(c.id).length < 30));   /* a club about his level, where he will play */ if (!to) continue;
       (S.loans = S.loans || {})[p.id] = { from: me(), to: to.id }; moveP(p, to.id, 0, 'Loan'); news(SR, `${p.n} goes on loan`, `${esc(d.n)} has sent <b>${esc(p.n)}</b> to ${esc(to.name)} on loan for the rest of the season, to get games.`, { do: [['Bring him back', 'loanBack', p.id]] }); } }
   if (whoDoes('recruit') === 'dof'){ const sp = dofSpread(), r = rng(`dof-${m}`), seen = p => ovrNow(p) + (r() * 2 - 1) * sp;
     const XI = squadOf(me()).filter(p => ft.has(p.id)), G = ['DEF', 'MID', 'FWD'].map(g => [g, XI.filter(p => GROUP[p.prim] === g)]).filter(x => x[1].length).map(([g, L]) => [g, L.reduce((t, p) => t + seen(p), 0) / L.length]).sort((a, b) => a[1] - b[1])[0];
