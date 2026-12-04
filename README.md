@@ -1261,3 +1261,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - UI: the time-of-day card shows under the day strip (it covered it now that the strip is at the top). Home: the club vision line lines up with the rest. Dressing Room: a Talk button on each player who wants a word.
 
 - Transfers list: club crests beside the clubs. Data Hub: the "our goals" mark in the chart key is visible.
+
+- Balance: the big clubs (strength 76 and up) now sign a man who goes straight into their side from a smaller club now and then while the window is open (they only bought squad players before), and your training lifts growth by at most 1.35 times (was 1.6). With your staff running Arsenal the title had gone to Arsenal every season; over two test seasons it went to Man City (Arsenal 6th) and Liverpool (Arsenal 4th).
