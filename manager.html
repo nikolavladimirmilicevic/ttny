@@ -3248,7 +3248,7 @@ function monthly(){
   S.fin.bal -= wages; S.fin.wages += wages;
   try { instMonth(); devSnap(); youthMonth(); loanMonth2(); relMonth(); retMonth(); revMonth(); staffMonth(); } catch (e) { console.warn(e); }
   try { spEnsure(); spMonth(); loanMonth(); ownerMonth(); mgrMonth(); coachYear(); debtMonth(); evtMonth(); } catch (e) { console.warn(e); }
-  S.fin.wk.push({ m: S.date.slice(0, 7), bal: S.fin.bal });
+  S.fin.wk.push({ m: S.date.slice(0, 7), bal: S.fin.bal }); if (S.fin.wk.length > 24) S.fin.wk.splice(0, S.fin.wk.length - 24);
   if (S.round >= 3) news('board', 'A word from the board', boardComment());
 }
 /* awards: Player and Manager of the Month on the 1st (the best average rating over at least three league games that
@@ -4502,6 +4502,8 @@ function newSeason(){
   try { loanOptEnd(); } catch (e) { console.warn(e); }
   for (const [id, ln] of Object.entries(S.loans || {})){ const p = P.get(+id); if (p && p.club === ln.to && C.has(ln.from)){ moveP(p, ln.from, 0, 'Loan return'); if (ln.from === me() || ln.to === me()) news('club', `${p.n} returns`, `<b>${esc(p.n)}</b>'s loan is over and he goes back to ${esc(club(ln.from).name)}.`); } }
   S.loans = {}; S.loanAsk = {};
+  // the money of the season just ended, kept as last season's; the new one starts from nothing
+  if (S.fin){ S.fin.last = { s: was, gate: S.fin.gate || 0, tv: S.fin.tv || 0, spon: S.fin.spon || 0, wages: S.fin.wages || 0 }; S.fin.gate = 0; S.fin.tv = 0; S.fin.spon = 0; S.fin.wages = 0; }
   S.season = was + 1; applyMoves();
   for (const p of D.players) if (p.lo && was === D.season && p.club === me() && !S.news.some(n => n.d === S.date && n.t === `${p.n} returns`)) news('club', `${p.n} is back`, `<b>${esc(p.n)}</b> returns from his loan at ${esc(p.lo)}.`);
   retireAndIntake();
@@ -5953,9 +5955,9 @@ function clubInfo(cid, o){
   const pos = standings().findIndex(r => r.id === cid) + 1;
   let fin = '';
   if (mine){ const f = S.fin, max = Math.max(...f.wk.map(y => Math.abs(y.bal)), 1);
-    fin = `<div>${budgetHTML()}<div class="ptitle">Finances</div><dl class="kv"><dt>Balance</dt><dd><b>${cash(f.bal)}</b></dd><dt>Wage bill</dt><dd>${wage(wk)}</dd>${f.gate ? `<dt>Gate receipts</dt><dd>${cash(f.gate)}</dd>` : ''}${f.tv ? `<dt>TV and prize money</dt><dd>${cash(f.tv)}</dd>` : ''}${f.spon ? `<dt>Sponsors</dt><dd>${cash(f.spon)}</dd>` : ''}${S.sloan ? `<dt>Stadium loan</dt><dd>${cash(S.sloan.m)} a month, ${S.sloan.left} left</dd>` : ''}${S.embargo ? '<dt>Embargo</dt><dd style="color:var(--loss)">Transfer embargo</dd>' : ''}${f.wages ? `<dt>Wages paid</dt><dd>${cash(f.wages)}</dd>` : ''}</dl>
-      ${f.wk.length ? (() => { const vals = f.wk.map(x => x.bal), lo = Math.min(...vals), hi = Math.max(...vals), span = Math.max(1, hi - lo), base = lo - span * .6;   // bars from a floor below the lowest month, so the changes show
-        return `<div class="small dim" style="margin-top:12px">Balance at the start of each month</div><div class="finch">${f.wk.map((x, k) => { const prev = k ? f.wk[k - 1].bal : null, dlt = prev == null ? '' : x.bal - prev;
+    fin = `<div>${budgetHTML()}<div class="ptitle">Finances</div><dl class="kv"><dt>Balance</dt><dd><b>${cash(f.bal)}</b></dd><dt>Wage bill</dt><dd>${wage(wk)}</dd>${f.gate ? `<dt>Gate this season</dt><dd>${cash(f.gate)}</dd>` : ''}${f.tv ? `<dt>TV and prizes this season</dt><dd>${cash(f.tv)}</dd>` : ''}${f.spon ? `<dt>Sponsors this season</dt><dd>${cash(f.spon)}</dd>` : ''}${S.sloan ? `<dt>Stadium loan</dt><dd>${cash(S.sloan.m)} a month, ${S.sloan.left} left</dd>` : ''}${S.embargo ? '<dt>Embargo</dt><dd style="color:var(--loss)">Transfer embargo</dd>' : ''}${f.wages ? `<dt>Wages paid this season</dt><dd>${cash(f.wages)}</dd>` : ''}${f.last ? `<dt>Last season</dt><dd class="small">${[['gate', 'gate'], ['tv', 'TV and prizes'], ['spon', 'sponsors']].filter(([k]) => f.last[k]).map(([k, n]) => `${n} ${cash(f.last[k])}`).join(', ')}${f.last.wages ? `; wages ${cash(f.last.wages)}` : ''}</dd>` : ''}</dl>
+      ${f.wk.length ? (() => { const W = f.wk.slice(-12), vals = W.map(x => x.bal), lo = Math.min(...vals), hi = Math.max(...vals), span = Math.max(1, hi - lo), base = lo - span * .6;   // bars from a floor below the lowest month, so the changes show
+        return `<div class="small dim" style="margin-top:12px">Balance at the start of each month</div><div class="finch">${W.map((x, k) => { const prev = k ? W[k - 1].bal : null, dlt = prev == null ? '' : x.bal - prev;
           return `<div title="${cash(x.bal)}"><span class="fv">${cash(x.bal)}</span>${dlt !== '' ? `<span class="fd ${dlt >= 0 ? 'up' : 'dn'}">${dlt >= 0 ? '+' : '−'}${cash(Math.abs(dlt))}</span>` : '<span class="fd"></span>'}<i style="height:${Math.round(18 + 62 * (x.bal - base) / (hi - base || 1))}px;background:${x.bal >= 0 ? 'var(--ok)' : 'var(--hot)'}"></i><span class="small dim">${new Date(x.m + '-01T12:00:00Z').toLocaleDateString('en-GB', { month: 'short' })}</span></div>`; }).join('')}</div>`; })() : ''}</div>`; }
   o.body = `<div class="cols2"><div><div class="ptitle">General Info</div><dl class="kv"><dt>Stadium</dt><dd>${esc(mine && S.stadName ? S.stadName : c.venue || '')}${mine && S.build ? ` <span class="small dim">(works until ${shortDate(S.build.done)})</span>` : ''}</dd><dt>Capacity</dt><dd>${Math.round((c.cap || 0) * (mine ? S.capMul || 1 : 1)).toLocaleString('en-GB')}${c.att ? ` <span class="small dim">(${c.att[1]}% full last season)</span>` : ''}</dd>${!mine && c.coach ? `<dt>Manager</dt><dd>${esc(c.coach)}</dd>` : ''}${(() => { const l = (S.clLast || {})[c.id] || (S.season === D.season ? c.last : null); return l === 'promoted' || (l && l.pos) ? `<dt>Last season</dt><dd>${l === 'promoted' ? 'Promoted' : `${ordinal(l.pos)}${l.pts != null ? `, ${l.pts} pts` : ''}`}</dd>` : ''; })()}${c.kitm ? `<dt>Kit</dt><dd>${esc(c.kitm)}${c.sponsor ? ', ' + esc(c.sponsor) : ''}</dd>` : ''}${c.city ? `<dt>City</dt><dd>${esc(c.city)}</dd>` : ''}${EU.has(cid) ? `<dt>Country</dt><dd>${esc(c.ctry || '-')}</dd>` : ''}${euOn() ? (k => k ? `<dt>Europe</dt><dd>${EU_NAME[k]}</dd>` : '')(EU_KEYS.find(k => S.eu.c[k] && S.eu.c[k].teams.includes(cid))) : ''}${LG.has(cid) ? `<dt>League</dt><dd>${esc(D.league)}${S.round ? ', ' + ordinal(pos) : ''}</dd>` : ''}<dt>Squad</dt><dd>${sq.length} players, average age ${(sq.reduce((t, p) => t + p.age, 0) / Math.max(1, sq.length)).toFixed(1)}</dd><dt>Squad value</dt><dd>${cash(sq.reduce((t, p) => t + p.val, 0) * 1e6)}</dd>${mine ? `<dt>Board expect</dt><dd>${AIMS[S.aim].name}</dd>` : `<dt>Usual shape</dt><dd>${esc((S.tac[cid] || autoTactic(cid)).form)}</dd>`}</dl>${mine ? identHTML() : ''}</div>${fin}</div>${mine ? spHTML() : ''}`;
   frame(o); if (mine){ spWire(); budgetWire(); }
@@ -9899,6 +9901,8 @@ const RESP_SEC = [
   ['Contracts', [
     ['con', 'Contract renewals', 'Renews the players he thinks worth keeping, in their last season (a director of football gets better terms).', ['ass', 'dof'], 'mm'],
     ['yc', 'Youth contracts', 'After the youth intake he signs the boys he rates highest.', ['hoy', 'ass'], 'ju']]],
+  ['Commercial', [
+    ['spon', 'Sponsors', 'When a shirt or sleeve deal runs out he signs the best offer on the table (never a stadium name: that is for you).', ['dof', 'ass'], 'ju']]],
   ['Backroom', [
     ['hire', 'Filling the backroom', 'When a job in the backroom is empty he hires the best man interested, within reason.', ['dof', 'ass'], 'ju']]]];
 const RESP_ALL = RESP_SEC.flatMap(s => s[1]);
@@ -9913,8 +9917,8 @@ const whoDoes = k => { const v = (S.resp || {})[k] || 'me'; if (v === 'me') retu
 const respAss = k => whoDoes(k) === 'ass';
 const RESP_PRE = [
   ['me', 'Hands-on', 'You do everything yourself, down to the friendlies.', []],
-  ['boss', 'Manager', 'You run the side and the market; your staff look after the details.', ['setp', 'itr', 'postr', 'resv', 'ment', 'word', 'rest', 'frd', 'capt', 'scas', 'yc', 'press', 'hire']],
-  ['coach', 'Head coach', 'You run the side and the training; your staff run the market, the contracts and the media.', ['press', 'frd', 'scas', 'recruit', 'buy', 'sell', 'loan', 'con', 'yc', 'hire']],
+  ['boss', 'Manager', 'You run the side and the market; your staff look after the details.', ['setp', 'itr', 'postr', 'resv', 'ment', 'word', 'rest', 'frd', 'capt', 'scas', 'yc', 'press', 'spon', 'hire']],
+  ['coach', 'Head coach', 'You run the side and the training; your staff run the market, the contracts and the media.', ['press', 'frd', 'scas', 'recruit', 'buy', 'sell', 'loan', 'con', 'yc', 'spon', 'hire']],
   ['match', 'Matchday', 'You pick the side, the tactics and the team talks; your staff do everything else.', RESP_ALL.map(x => x[0]).filter(k => k !== 'talk')],
   ['dir', 'Director', 'You run the market and the contracts; your staff run the matches and the training.', ['talk', 'tinst', 'oi', 'setp', 'rest', 'frd', 'capt', 'tprog', 'itr', 'postr', 'resv', 'ment', 'word', 'press', 'scas', 'yc', 'hire']]];
 function respPreset(id){ const P0 = RESP_PRE.find(x => x[0] === id); if (!P0) return; S.resp = {}; for (const it of RESP_ALL){ const r = P0[3].includes(it[0]) ? respRec(it) : null; S.resp[it[0]] = r && r.v >= 9 ? r.role : 'me'; } S.respPre = id; }
@@ -10103,6 +10107,8 @@ function delegTick(){
 
 function respTick(){
   const m = S.date.slice(0, 7); if (S.respM === m) return; S.respM = m;
+  if (whoDoes('spon') !== 'me') try { spEnsure(); for (const k of ['shirt', 'sleeve']){ const L = (S.spOff || {})[k]; if (S.spon[k] || !L || !L.length) continue; const o = spBest(k); spSign(k, o);
+    news(SR, 'New sponsor', `${esc(((whoDoes('spon') === 'dof' ? dofOf() : assOf()) || {}).n || 'Your staff')} has signed ${esc(o.n)} as the club's ${SP_SLOT[k][0].toLowerCase()} sponsor: ${cash(o.amt)} a season for ${o.y} season${o.y > 1 ? 's' : ''}.`, { go: [{ l: 'To Finances & Info', v: { s: 'club', cid: me(), tab: 'info' } }] }); } } catch (e) { console.warn(e); }
   if (respAss('ment') && S.mentNo !== S.season){ const made = []; for (const x of mentSuggest()) if (!mentPair(x.m.id, x.y.id)) made.push(x);
     if (made.length) news(SR, 'Mentors', `${esc((assOf() || {}).n || 'Your assistant')} has paired ${made.map(x => `<span class="lk" data-lp="${x.m.id}">${esc(x.m.n)}</span> with <span class="lk" data-lp="${x.y.id}">${esc(x.y.n)}</span>`).join('; ')}.`, { do: [['Undo', 'mentUndo', made.map(x => [x.m.id, x.y.id])]], go: [{ l: 'To the Dressing Room', v: { s: 'club', cid: me(), tab: 'dress' } }] }); }
   if (whoDoes('con') !== 'me'){ const dof = whoDoes('con') === 'dof' && dofOf(), sp = dof ? dofSpread() : assSpread(), seen = p => ovrNow(p) + (rng(`rc-${p.id}-${m}`)() * 2 - 1) * sp;
@@ -10304,17 +10310,19 @@ function spSeason(pos){
   if (bon){ S.fin.bal += bon; S.fin.spon = (S.fin.spon || 0) + bon; news('club', 'Sponsors pay their bonuses', `The sponsors pay ${cash(bon)} in bonuses for the season.`); }
   S.spOff = {}; S.spOffN = (S.spOffN || 0) + 1;
 }
+// the offer your staff would take: the most money a season, a longer deal breaking a near tie
+const spBest = k => ((S.spOff || {})[k] || []).slice().sort((a, b) => (b.amt * (1 + b.y * .02)) - (a.amt * (1 + a.y * .02)))[0];
+function spSign(k, o){ S.spon[k] = { n: o.n, amt: o.amt, y: S.season + o.y, bk: o.bk, ba: o.ba }; delete S.spOff[k]; if (k === 'stadium'){ S.stadName = `${o.n} Stadium`; try { fanAdd(-4, `The ground renamed the ${S.stadName}`); } catch (e) {} } }
 function spHTML(){
   spEnsure(); const row = (k, d) => !d ? '' : `<tr><td><b>${SP_SLOT[k][0]}</b></td><td>${d ? `${esc(d.n)}` : '<span class="dim">No sponsor</span>'}</td><td class="r">${d ? cash(d.amt) + ' a season' : ''}</td><td class="small dim">${d ? `until summer ${d.y}${d.ba ? `, bonus ${cash(d.ba)} for ${SP_BON.find(x => x[0] === d.bk)[1]}` : ''}` : ''}</td></tr>`;
   const offs = Object.entries(S.spOff || {}).filter(([k, L]) => !S.spon[k] && L && L.length);
   return `<div class="ptitle">Sponsors</div><table><tbody>${Object.keys(SP_SLOT).map(k => row(k, S.spon[k])).join('')}</tbody></table>
-    ${offs.map(([k, L]) => `<div class="ptitle">Offers: ${SP_SLOT[k][0].toLowerCase()}</div><table><tbody>${L.map((o, i) => `<tr><td><b>${esc(o.n)}</b></td><td class="r yel">${cash(o.amt)} a season</td><td class="small">${o.y} season${o.y > 1 ? 's' : ''}, bonus ${cash(o.ba)} for ${SP_BON.find(x => x[0] === o.bk)[1]}</td><td class="r"><button class="btn sm y" data-spacc="${k}|${i}">Accept</button>${o.asked ? '' : ` <button class="btn sm" data-spask="${k}|${i}">Ask for more</button>`}</td></tr>`).join('')}</tbody></table>${k === 'stadium' ? '<p class="small dim">The ground would carry the sponsor\'s name: the supporters will not like it.</p>' : ''}`).join('')}
+    ${offs.map(([k, L]) => `<div class="ptitle">Offers: ${SP_SLOT[k][0].toLowerCase()}</div><table><tbody>${L.map((o, i) => `<tr><td><b>${esc(o.n)}</b>${k !== 'stadium' && o === spBest(k) ? ` <span class="small dim">${esc(((dofOf() || assOf()) || {}).n || 'Your staff')} would take this one</span>` : ''}</td><td class="r yel">${cash(o.amt)} a season</td><td class="small">${o.y} season${o.y > 1 ? 's' : ''}, bonus ${cash(o.ba)} for ${SP_BON.find(x => x[0] === o.bk)[1]}</td><td class="r"><button class="btn sm y" data-spacc="${k}|${i}">Accept</button>${o.asked ? '' : ` <button class="btn sm" data-spask="${k}|${i}">Ask for more</button>`}</td></tr>`).join('')}</tbody></table>${k === 'stadium' ? '<p class="small dim">The ground would carry the sponsor\'s name: the supporters will not like it.</p>' : ''}`).join('')}
     <p class="small dim">Sponsors pay monthly through the season, the bonus at its end. The figures are the game's own.</p>`;
 }
 function spWire(){
   document.querySelectorAll('[data-spacc]').forEach(b => b.addEventListener('click', () => { const [k, i] = b.dataset.spacc.split('|'), o = S.spOff[k][+i];
-    S.spon[k] = { n: o.n, amt: o.amt, y: S.season + o.y, bk: o.bk, ba: o.ba }; delete S.spOff[k];
-    if (k === 'stadium'){ S.stadName = `${o.n} Stadium`; try { fanAdd(-4, `The ground renamed the ${S.stadName}`); } catch (e) {} }
+    spSign(k, o);
     news('club', 'New sponsor', `${esc(o.n)} are the club's new ${SP_SLOT[k][0].toLowerCase()} sponsor: ${cash(o.amt)} a season for ${o.y} season${o.y > 1 ? 's' : ''}.`); save(); view(); }));
   document.querySelectorAll('[data-spask]').forEach(b => b.addEventListener('click', () => { const [k, i] = b.dataset.spask.split('|'), L = S.spOff[k], o = L[+i];
     if (rng(`spk-${o.n}-${S.date}`)() < .5){ o.amt = Math.round(o.amt * 1.1 / 5e4) * 5e4; o.asked = 1; toast(`${o.n} agree to ${cash(o.amt)} a season.`); }

@@ -1188,3 +1188,6 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Fix: a player sent off (or hurt with no change left) dropped out of the post-match bookkeeping, so red cards never brought a ban, an appearance, a rating or a red in his stats. off() now keeps him in side.gone; the minute of the red is kept (rcm) for his minutes.
 
 - Squads: foreign clubs keep thirty at most (the weakest grown men drop off the list; some had grown past forty over the years); the game's other clubs stop buying once at 32 (deadline day at 34), as the summer trim already keeps them at 32. Released free agents nobody signs within ten months drop out of the game. A released player no longer goes back to his old club for a moment when the moves are re-applied (moves to 0 count). AI transfer pools skip men without a club.
+
+- Sponsors can be left to staff (Responsibilities, Commercial: director of football or assistant): when a shirt or sleeve deal runs out he signs the best offer (never a stadium name). The offers list shows which one he would take. In the 8-year test a champion Arsenal lost every sponsor after the first deals and went broke; this was the gap.
+- Finances: gate, TV, sponsors and wages now count the season (reset each summer, last season kept on a line); the monthly balance chart shows the last 12 months (24 kept).
