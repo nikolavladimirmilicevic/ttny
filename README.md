@@ -1311,3 +1311,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
   - a board request (they meet in 2 to 5 days), a sponsor (they sign in a few days, and can pull out after a bad run), asking a sponsor for more
   - a club job or a national team job you said yes to (the contract is drawn up, and they can appoint someone else first), a national team application (the federation answers in 3 to 7 days)
   While a deal waits, its buttons show what you are waiting for and when. The home screen lists every deal waiting for an answer. In a window, an answer never comes later than deadline day, and on deadline day the answers come within the hours left.
+
+- Phone: the day card sat in the middle of the screen stretched to full height (its old top position still applied). Fixed: it sits near the bottom.
