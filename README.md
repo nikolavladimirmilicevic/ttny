@@ -1281,3 +1281,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Career histories for the whole manager game: a new file, cm_careers.json, holds the past clubs of every player in the game whose transfer history the API gives a club before his present one (about 10,800 players, against 4,361 in the guess-who file it used to read, which keeps only men with three clubs or more). The data run now also fetches the transfer lists of the game clubs that are not ranked (the second tiers, the Club World Cup sides), one call per club a month, after everything else. A player's History tab shows his career table, years for each club.
 
 - Careers: the API's "Return from loan" was read as a new loan (only "Back from Loan" was known), so a man coming home showed as loaned to his own club. And a player out on loan right now no longer gets his parent club added after the loan as if he were back. Guess-who's careers.json gets the same fix with the next data run.
+
+- Leader boards: the number keeps a little space from a long club name.
