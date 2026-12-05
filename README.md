@@ -1297,3 +1297,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - On a phone the card that says the day and the part of it (morning, afternoon) shows near the bottom, not over the club name and Continue.
 
 - Match preview: a side from outside your league (a European opponent) shows its country and its form from the games it has played in the game. A player's own club's youth or reserve side (Arsenal FC U23) is no longer listed among his other clubs.
+
+- Home: long inbox titles end in an ellipsis inside their box (the full title on hover), and an unbeaten run shows from three matches.
