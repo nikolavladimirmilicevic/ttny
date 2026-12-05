@@ -1317,3 +1317,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Match engine: the wide men of a 4-2-3-1 or a 4-4-2 (the LMF and RMF slots) shot as rarely as a wing-back, which is why wingers hardly scored. They now shoot nearly as often as a winger. Test half-season: wingers about 14 goals per 100 games (was 10.6), strikers about 28 (was 35), so the top scorers sit near 15 by January and a winger like Gakpo or Rashford is in the top ten.
 
 - Finances: running costs. Each month the club pays for the stadium on match days, travel, the training ground and the offices, about two thirds of the wage bill again, as real clubs do. Without it a big club banked about half its income every season (Arsenal +£190M a season in a test, now about +£80M), which fed an ever richer side. Finances shows the running costs this season and last.
+
+- Transfers list: the selling club, the arrow and the buying club line up in columns.
