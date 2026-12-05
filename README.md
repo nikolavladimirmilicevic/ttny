@@ -1283,3 +1283,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Careers: the API's "Return from loan" was read as a new loan (only "Back from Loan" was known), so a man coming home showed as loaned to his own club. And a player out on loan right now no longer gets his parent club added after the loan as if he were back. Guess-who's careers.json gets the same fix with the next data run.
 
 - Leader boards: the number keeps a little space from a long club name.
+
+- Transfers on a phone: a long name and its positions wrap instead of pushing the fee off the screen.
