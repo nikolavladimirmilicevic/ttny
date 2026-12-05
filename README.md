@@ -1301,3 +1301,13 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Home: long inbox titles end in an ellipsis inside their box (the full title on hover), and an unbeaten run shows from three matches.
 
 - Match engine: wingers take a larger share of the shots and strikers a little less. Test half-season: wingers from 10.6 to about 12 goals per 100 games, strikers unchanged at about 35.
+
+- Nothing is agreed on a click. Every offer goes to the other side and the answer comes back a day or a few later, decided on how things stand that day:
+  - contract terms (a new one or a signing) go to his agent, 1 to 3 days, and are weighed then (his morale, his place, a rival bid). The answer comes as news with a link back to the talks, and the counter waits there
+  - asking a player whether he will talk, completing a loan, a trial, buying out a loan, asking a club its price
+  - releasing a player (paid up: the lawyers, a day. Mutual: his agent, and he can say no by then)
+  - accepting a bid for your man (the buyer still has to agree terms with him, and he may refuse to drop down), your counter to a bid, handing a bid to your staff
+  - sending a youngster out on loan (your staff ring round) and recalling one
+  - a board request (they meet in 2 to 5 days), a sponsor (they sign in a few days, and can pull out after a bad run), asking a sponsor for more
+  - a club job or a national team job you said yes to (the contract is drawn up, and they can appoint someone else first), a national team application (the federation answers in 3 to 7 days)
+  While a deal waits, its buttons show what you are waiting for and when. The home screen lists every deal waiting for an answer. In a window, an answer never comes later than deadline day, and on deadline day the answers come within the hours left.
