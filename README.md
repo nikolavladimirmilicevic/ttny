@@ -1319,3 +1319,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Finances: running costs. Each month the club pays for the stadium on match days, travel, the training ground and the offices, about two thirds of the wage bill again, as real clubs do. Without it a big club banked about half its income every season (Arsenal +£190M a season in a test, now about +£80M), which fed an ever richer side. Finances shows the running costs this season and last.
 
 - Transfers list: the selling club, the arrow and the buying club line up in columns.
+
+- Invented English names (staff, referees) come from 56 first names and 80 surnames instead of 16 and 16, so the staff market no longer has three Pembertons and two Simon Ormerods.
