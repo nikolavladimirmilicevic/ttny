@@ -1055,6 +1055,14 @@ def unify(out, world, people, squads, lastseen, season, today):
         if S_ is out.get('world'): continue
         lv = club_levels([{**x, 'id': pmap.get(x['id'], x['id'])} for x in S_.get('players') or []], people, wp, season)
         for x in S_.get('players') or []:
+            # positions as the leagues' own: Transfermarkt's main one, the others from the draft game, else from his
+            # starts in the line-ups held (twice or more); a second tier's page gives only the main one
+            if len(x.get('pos') or []) <= 1 and x.get('prim'):
+                ap = pmap.get(x['id'], x['id']); ls = (lastseen or {}).get(ap) or (lastseen or {}).get(str(ap))
+                pl, sh = api_positions(x['prim'], _pw(x), (ls[2] if ls and len(ls) > 2 else None) or {})
+                if len(pl) > 1:
+                    x['pos'] = pl
+                    if sh: x['pc'] = sh
             model_one(x, _pe(x), _pw(x), season, today, level=lv.get(pmap.get(x['id'], x['id'])))
     # transfers the API's squads show: a player of the game in another game club's fresh squad moves there; a new face in
     # a game club's squad joins it

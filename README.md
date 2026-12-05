@@ -1271,3 +1271,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Balance, December 2026: the clubs nearest a side running away with your league now go after a starter more often during the windows, and a full squad first sells its weakest grown man to a smaller club in the same country so it has room. Opposition instructions now nudge rather than lock: each one is worth about half what it was. In long test runs the staff-run favourite still leads, but the title is a race again.
 
 - A player page asked for a tab it does not have now shows his profile instead of an empty pane. The rivals of a runaway leader look for a starter a little more often.
+
+- Second tiers (Championship, Ligue 2, Serie B, LaLiga2, 2. Bundesliga, Prva liga): their players now get their other positions the same way as the first tiers, from the draft game, else from their starts in the line-ups held (twice or more). Before, a second tier page gave only the main one. About a thousand players gained positions, their overall unchanged.
