@@ -2308,10 +2308,11 @@ const NEWS_GRP = [[/^(.+) wants a word$/, n => `${n} players want a word`], [/^(
 function newsMerge(cat, title, body){ const g = NEWS_GRP.findIndex(([re]) => re.test(title)); if (g < 0) return false; const top = S.news.find(n => n.d === S.date && n.c === cat && n.n && !n.do && !n.go && (n.grp === g || NEWS_GRP[g][0].test(n.t))) || S.news[0];
   if (!top || top.d !== S.date || !top.n || top.c !== cat || top.do || top.go || (top.grp !== g && !NEWS_GRP[g][0].test(top.t))) return false;
   top.cnt = (top.cnt || 1) + 1; if (top.grp == null){ top.b = `<p>${top.b}</p>`; } top.grp = g; top.t = NEWS_GRP[g][1](top.cnt); top.b += `<p>${body}</p>`; delete top.a; return true; }
+const NEWS_KEEP = 200;   // about three months of news kept
 function news(cat, title, body, a){ try { body = body + newsMore(cat, title, body, a); } catch (e) {}
   try { if (newsMerge(cat, title, body)) return; } catch (e) {}
-  if (a && (a.go || a.do)){ const { go: g0, do: d0, ...rest } = a; a = Object.keys(rest).length ? rest : null; S.news.unshift({ c: cat, t: title, b: body, d: S.date, tm: newsTime(cat), n: 1, ...(a ? { a } : {}), ...(g0 ? { go: g0 } : {}), ...(d0 ? { do: d0 } : {}) }); S.news = S.news.slice(0, 120); newsPlace(); return; }
-  const by = cat === 'board' && S.club && !/^Back from holiday/.test(title) && (mgOf(S.club, 'pres') || mgOf(S.club, 'ceo')); S.news.unshift({ c: cat, t: title, b: body, d: S.date, tm: newsTime(cat), n: 1, ...(a ? { a } : {}), ...(by ? { by: `${by.n}, ${MG_ROLES[by.r].toLowerCase()}` } : {}) }); S.news = S.news.slice(0, 120); newsPlace(); }
+  if (a && (a.go || a.do)){ const { go: g0, do: d0, ...rest } = a; a = Object.keys(rest).length ? rest : null; S.news.unshift({ c: cat, t: title, b: body, d: S.date, tm: newsTime(cat), n: 1, ...(a ? { a } : {}), ...(g0 ? { go: g0 } : {}), ...(d0 ? { do: d0 } : {}) }); S.news = S.news.slice(0, NEWS_KEEP); newsPlace(); return; }
+  const by = cat === 'board' && S.club && !/^Back from holiday/.test(title) && (mgOf(S.club, 'pres') || mgOf(S.club, 'ceo')); S.news.unshift({ c: cat, t: title, b: body, d: S.date, tm: newsTime(cat), n: 1, ...(a ? { a } : {}), ...(by ? { by: `${by.n}, ${MG_ROLES[by.r].toLowerCase()}` } : {}) }); S.news = S.news.slice(0, NEWS_KEEP); newsPlace(); }
 
 /* =====================================================================================================================
    tactics: a formation, the eleven in its slots, nine substitutes, team instructions, player instructions, set pieces
@@ -7980,7 +7981,7 @@ function staffRep(role, title, lines, go, from){ if (!lines.length || S.noTips) 
   const sec = `<p><b>${esc(title)}</b>: ${from || who}<br>${lines.map(l => `• ${l}`).join('<br>')}</p>`, top = S.news.find(n => n.d === S.date && n.sr && n.n) || S.news[0];
   // the month's reports from the staff arrive together: one message with a part for each, not a column of them
   if (!/^How it works/.test(title) && top && top.sr && top.d === S.date && top.n){ if (top.b0){ top.b = top.b0; delete top.b0; } top.srT.push(title); top.t = `Staff reports: ${top.srT.join(', ')}`; top.b += sec; if (go && go.length) top.go = [...(top.go || []), ...go].slice(0, 8); return; }
-  S.news.unshift({ c: 'staff', t: title, b: `${from || who}:<br>${lines.map(l => `• ${l}`).join('<br>')}`, d: S.date, tm: newsTime('staff'), n: 1, ...(go && go.length ? { go } : {}), ...(/^How it works/.test(title) ? {} : { sr: 1, srT: [title], b0: sec }) }); S.news = S.news.slice(0, 120); newsPlace(); }
+  S.news.unshift({ c: 'staff', t: title, b: `${from || who}:<br>${lines.map(l => `• ${l}`).join('<br>')}`, d: S.date, tm: newsTime('staff'), n: 1, ...(go && go.length ? { go } : {}), ...(/^How it works/.test(title) ? {} : { sr: 1, srT: [title], b0: sec }) }); S.news = S.news.slice(0, NEWS_KEEP); newsPlace(); }
 const pl = p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`;
 const goTac = (tab, l) => ({ l, v: { s: 'club', cid: me(), tab: 'tactics' }, tb: tab });
 // a standing reminder is repeated only every few months, not every time, so it does not become noise
@@ -11388,7 +11389,7 @@ function pressTick(){
   pressOpen('pre', { d: nx.date, opp, derby, big, comp, key });
 }
 function pressOpen(kind, ctx){
-  if (respAss('press') && kind !== 'intro'){ const a = assOf(); news('board', kind === 'pre' ? 'Press conference' : 'Post-match press conference', `${a ? esc(a.n) : 'Your assistant'} faced the press for you and kept it simple.`); return; }
+  if (respAss('press') && kind !== 'intro') return;   // the assistant has the press for you: nothing to tell (two lines a game only pushed the real news out)
   const qs = pressQs(kind, ctx); if (!qs.length) return;
   S.press = { kind, ctx, qs, i: 0, ans: [], done: false, d: S.date };
   if (kind === 'intro'){ news('board', 'Your first press conference', `The press want to meet the new ${esc(club(me()).name)} manager: who you are, what you want, what you make of the squad. Open it from here or from the Press Room.`, { id: 'press', go: [{ l: 'To the press room', v: { s: 'press' } }] }); return; }

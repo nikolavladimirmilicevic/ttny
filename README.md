@@ -1287,3 +1287,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Transfers on a phone: a long name and its positions wrap instead of pushing the fee off the screen.
 
 - Grammar: "an RB", "an AMF", "a CB": the article before a position code goes by how its first letter is said.
+
+- News: when your assistant takes the press conferences, the game no longer posts two empty lines a match saying so. The inbox keeps the last 200 items (was 120), about three months.
