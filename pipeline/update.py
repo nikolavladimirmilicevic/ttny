@@ -2075,8 +2075,10 @@ def write_careers(world, careers, teams, fx=None, evs=None, pst=None):
             y0 = int(t[0][:4]); y1 = int(mv[i + 1][0][:4]) if i + 1 < len(mv) else TODAY.year
             if t[3] is None and 'free agent' in (t[5] or '').lower():   # no club: the API puts his own name there
                 continue
-            add(t[3], t[4], y0, y1, 'loan' in (t[5] or '').lower() and 'back' not in (t[5] or '').lower())
-        if cur and st and st[-1][0] != cur:
+            ty = (t[5] or '').lower()   # 'Loan' out; 'Back from Loan' and 'Return from loan' are the way home
+            add(t[3], t[4], y0, y1, 'loan' in ty and 'back' not in ty and 'return' not in ty)
+        # today's club closes the list, unless he is out on loan from it right now (the loan is the last stint)
+        if cur and st and st[-1][0] != cur and not (st[-1][3] == 1 and any(same_club(x[0], cur) for x in st[:-1])):
             st.append([cur, st[-1][2], TODAY.year, 0])
         return st
     for p in world['players']:
