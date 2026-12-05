@@ -1321,3 +1321,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Transfers list: the selling club, the arrow and the buying club line up in columns.
 
 - Invented English names (staff, referees) come from 56 first names and 80 surnames instead of 16 and 16, so the staff market no longer has three Pembertons and two Simon Ormerods.
+
+- Match engine: strikers and wingers make a few more of the final passes (striker assists up from 19 to 34 in a half-season test, in all the Premier League).
