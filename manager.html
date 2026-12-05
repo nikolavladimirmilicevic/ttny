@@ -3287,6 +3287,9 @@ function monthly(){
     q.dp = q.dn || {}; q.dn = snap; }
   ensureStaff(); const wages = (squadOf(me()).reduce((t, p) => t + S.con[p.id].w, 0) + S.staff.reduce((t, x) => t + x.w, 0)) * 4.3;
   S.fin.bal -= wages; S.fin.wages += wages;
+  // running the club: the stadium on match days, travel, the training ground, the staff behind the staff, the offices.
+  // Real clubs spend about two thirds of their wage bill on it again; without it a big club banked half its income
+  const ops = Math.round(wages * .65); S.fin.bal -= ops; S.fin.ops = (S.fin.ops || 0) + ops;
   try { instMonth(); devSnap(); youthMonth(); loanMonth2(); relMonth(); retMonth(); revMonth(); staffMonth(); } catch (e) { console.warn(e); }
   try { spEnsure(); spMonth(); loanMonth(); ownerMonth(); mgrMonth(); coachYear(); debtMonth(); evtMonth(); } catch (e) { console.warn(e); }
   S.fin.wk.push({ m: S.date.slice(0, 7), bal: S.fin.bal }); if (S.fin.wk.length > 24) S.fin.wk.splice(0, S.fin.wk.length - 24);
@@ -4560,7 +4563,7 @@ function newSeason(){
   for (const [id, ln] of Object.entries(S.loans || {})){ const p = P.get(+id); if (p && p.club === ln.to && C.has(ln.from)){ moveP(p, ln.from, 0, 'Loan return'); if (ln.from === me() || ln.to === me()) news('club', `${p.n} returns`, `<b>${esc(p.n)}</b>'s loan is over and he goes back to ${esc(club(ln.from).name)}.`); } }
   S.loans = {}; S.loanAsk = {};
   // the money of the season just ended, kept as last season's; the new one starts from nothing
-  if (S.fin){ S.fin.last = { s: was, gate: S.fin.gate || 0, tv: S.fin.tv || 0, spon: S.fin.spon || 0, wages: S.fin.wages || 0 }; S.fin.gate = 0; S.fin.tv = 0; S.fin.spon = 0; S.fin.wages = 0; }
+  if (S.fin){ S.fin.last = { s: was, gate: S.fin.gate || 0, tv: S.fin.tv || 0, spon: S.fin.spon || 0, wages: S.fin.wages || 0, ops: S.fin.ops || 0 }; S.fin.gate = 0; S.fin.tv = 0; S.fin.spon = 0; S.fin.wages = 0; S.fin.ops = 0; }
   S.season = was + 1; applyMoves();
   for (const p of D.players) if (p.lo && was === D.season && p.club === me() && !S.news.some(n => n.d === S.date && n.t === `${p.n} returns`)) news('club', `${p.n} is back`, `<b>${esc(p.n)}</b> returns from his loan at ${esc(p.lo)}.`);
   retireAndIntake();
@@ -6096,7 +6099,7 @@ function clubInfo(cid, o){
   const pos = standings().findIndex(r => r.id === cid) + 1;
   let fin = '';
   if (mine){ const f = S.fin, max = Math.max(...f.wk.map(y => Math.abs(y.bal)), 1);
-    fin = `<div>${budgetHTML()}<div class="ptitle">Finances</div><dl class="kv"><dt>Balance</dt><dd><b>${cash(f.bal)}</b></dd><dt>Wage bill</dt><dd>${wage(wk)}</dd>${f.gate ? `<dt>Gate this season</dt><dd>${cash(f.gate)}</dd>` : ''}${f.tv ? `<dt>TV and prizes this season</dt><dd>${cash(f.tv)}</dd>` : ''}${f.spon ? `<dt>Sponsors this season</dt><dd>${cash(f.spon)}</dd>` : ''}${S.sloan ? `<dt>Stadium loan</dt><dd>${cash(S.sloan.m)} a month, ${S.sloan.left} left</dd>` : ''}${S.embargo ? '<dt>Embargo</dt><dd style="color:var(--loss)">Transfer embargo</dd>' : ''}${f.wages ? `<dt>Wages paid this season</dt><dd>${cash(f.wages)}</dd>` : ''}${f.last ? `<dt>Last season</dt><dd class="small">${[['gate', 'gate'], ['tv', 'TV and prizes'], ['spon', 'sponsors']].filter(([k]) => f.last[k]).map(([k, n]) => `${n} ${cash(f.last[k])}`).join(', ')}${f.last.wages ? `. Wages ${cash(f.last.wages)}` : ''}</dd>` : ''}</dl>
+    fin = `<div>${budgetHTML()}<div class="ptitle">Finances</div><dl class="kv"><dt>Balance</dt><dd><b>${cash(f.bal)}</b></dd><dt>Wage bill</dt><dd>${wage(wk)}</dd>${f.gate ? `<dt>Gate this season</dt><dd>${cash(f.gate)}</dd>` : ''}${f.tv ? `<dt>TV and prizes this season</dt><dd>${cash(f.tv)}</dd>` : ''}${f.spon ? `<dt>Sponsors this season</dt><dd>${cash(f.spon)}</dd>` : ''}${S.sloan ? `<dt>Stadium loan</dt><dd>${cash(S.sloan.m)} a month, ${S.sloan.left} left</dd>` : ''}${S.embargo ? '<dt>Embargo</dt><dd style="color:var(--loss)">Transfer embargo</dd>' : ''}${f.wages ? `<dt>Wages paid this season</dt><dd>${cash(f.wages)}</dd>` : ''}${f.ops ? `<dt>Running costs this season</dt><dd>${cash(f.ops)} <span class="small dim">(stadium, travel, training ground, offices)</span></dd>` : ''}${f.last ? `<dt>Last season</dt><dd class="small">${[['gate', 'gate'], ['tv', 'TV and prizes'], ['spon', 'sponsors']].filter(([k]) => f.last[k]).map(([k, n]) => `${n} ${cash(f.last[k])}`).join(', ')}${f.last.wages ? `. Wages ${cash(f.last.wages)}` : ''}${f.last.ops ? `, running costs ${cash(f.last.ops)}` : ''}</dd>` : ''}</dl>
       ${f.wk.length ? (() => { const W = f.wk.slice(-12), vals = W.map(x => x.bal), lo = Math.min(...vals), hi = Math.max(...vals), span = Math.max(1, hi - lo), base = lo - span * .6;   // bars from a floor below the lowest month, so the changes show
         return `<div class="small dim" style="margin-top:12px">Balance at the start of each month</div><div class="finch">${W.map((x, k) => { const prev = k ? W[k - 1].bal : null, dlt = prev == null ? '' : x.bal - prev;
           return `<div title="${cash(x.bal)}"><span class="fv">${cash(x.bal)}</span>${dlt !== '' ? `<span class="fd ${dlt >= 0 ? 'up' : 'dn'}">${dlt >= 0 ? '+' : '−'}${cash(Math.abs(dlt))}</span>` : '<span class="fd"></span>'}<i style="height:${Math.round(18 + 62 * (x.bal - base) / (hi - base || 1))}px;background:${x.bal >= 0 ? 'var(--ok)' : 'var(--hot)'}"></i><span class="small dim">${new Date(x.m + '-01T12:00:00Z').toLocaleDateString('en-GB', { month: 'short' })}</span></div>`; }).join('')}</div>`; })() : ''}</div>`; }
