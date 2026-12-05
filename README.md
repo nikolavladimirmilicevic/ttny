@@ -1313,3 +1313,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
   While a deal waits, its buttons show what you are waiting for and when. The home screen lists every deal waiting for an answer. In a window, an answer never comes later than deadline day, and on deadline day the answers come within the hours left.
 
 - Phone: the day card sat in the middle of the screen stretched to full height (its old top position still applied). Fixed: it sits near the bottom.
+
+- Match engine: the wide men of a 4-2-3-1 or a 4-4-2 (the LMF and RMF slots) shot as rarely as a wing-back, which is why wingers hardly scored. They now shoot nearly as often as a winger. Test half-season: wingers about 14 goals per 100 games (was 10.6), strikers about 28 (was 35), so the top scorers sit near 15 by January and a winger like Gakpo or Rashford is in the top ten.
