@@ -1299,3 +1299,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Match preview: a side from outside your league (a European opponent) shows its country and its form from the games it has played in the game. A player's own club's youth or reserve side (Arsenal FC U23) is no longer listed among his other clubs.
 
 - Home: long inbox titles end in an ellipsis inside their box (the full title on hover), and an unbeaten run shows from three matches.
+
+- Match engine: wingers take a larger share of the shots and strikers a little less. Test half-season: wingers from 10.6 to about 12 goals per 100 games, strikers unchanged at about 35.
