@@ -1293,3 +1293,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Loans in every squad, yours and the other clubs': men here on loan from another club stay in the first team or the reserves in a colour of their own, with the club they came from. The club's own men out on loan elsewhere have their own tab, On Loan, between Reserves and Whole Squad, in a third colour, with the club they are at (Whole Squad shows all three). Other clubs have On Loan in their menu after Reserves, and their Squad item is now First Team. Your old Loans page is your On Loan tab: the loan report, recalls and options to buy above the table.
 - Menus: the Matches section is now Competitions (it holds your matches and every competition). In Market, Free Agents sits next to Player Search.
 - Club overview: new boxes for the season so far (played, won, drawn, lost, goals, home and away, clean sheets, best win, the run they are on), the likely line-up on a small pitch (yours: the side as you picked it) and loans (here and away).
+
+- On a phone the card that says the day and the part of it (morning, afternoon) shows near the bottom, not over the club name and Continue.
