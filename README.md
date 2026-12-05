@@ -1273,3 +1273,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A player page asked for a tab it does not have now shows his profile instead of an empty pane. The rivals of a runaway leader look for a starter a little more often.
 
 - Second tiers (Championship, Ligue 2, Serie B, LaLiga2, 2. Bundesliga, Prva liga): their players now get their other positions the same way as the first tiers, from the draft game, else from their starts in the line-ups held (twice or more). Before, a second tier page gave only the main one. About a thousand players gained positions, their overall unchanged.
+
+- Second tiers: height and weight are the player's own (the Transfermarkt page's, else the API's), never copied from the template player of his position and level. A weight nobody gives stays unknown. Attributes rebuilt with them.

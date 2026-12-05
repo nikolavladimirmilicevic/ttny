@@ -1496,7 +1496,7 @@ def build_second(out_players, today, season, people, src=None, ids=None, short=N
             r = {kk: max(30, min(99, v - drop)) for kk, v in tpl['r'].items()}; r[prim] = ovr
             val = round(eur / 1.17, 1) if eur >= 1.17 else round(max(.05, eur / 1.17), 2)
             players.append({'id': pid, 'n': p['n'], 'nat': p['nat'], 'age': age, 'bd': p['dob'], 'no': p.get('no'), 'club': cid, 'prim': prim,
-                            'pos': [prim], 'ht': p.get('ht') or tpl.get('ht'), 'wt': tpl.get('wt'), 'ovr': ovr, 'r': r, 'a': a, 'style': tpl.get('style'),
+                            'pos': [prim], **({'ht': p['ht']} if p.get('ht') else {}), 'ovr': ovr,   # height and weight his own (the page's, else the API's in unify), never the template's 'r': r, 'a': a, 'style': tpl.get('style'),
                             'val': val, 'ch': 1, **({'ft': p['ft']} if p.get('ft') else {}), **({'cy': p['con']} if p.get('con') else {})})
             _join(players[-1], p)
             ovrs.append(ovr)
