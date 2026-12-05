@@ -5750,8 +5750,11 @@ function previewSide(cid, M){
 }
 function previewHTML(h, a, o){
   const st = standings(), mineH = h === me(), mine = mineH || a === me(), opp = mineH ? a : h;
-  const pos = id => !LG.has(id) ? '' : S.round ? `${ordinal(st.findIndex(r => r.id === id) + 1)} in the league` : '';
-  const form = id => { const L = ((S.table[id] || {}).form || []).slice(-5); return L.length ? `<span class="form">${L.map(x => `<span class="${x}">${x}</span>`).join('')}</span>` : ''; };
+  // a side from outside your league: its country, and its form from the games it has played in the game (Europe, cups)
+  const pos = id => !LG.has(id) ? (club(id).ctry && !ntOfC(id) ? esc(ctryName(club(id))) : '') : S.round ? `${ordinal(st.findIndex(r => r.id === id) + 1)} in the league` : '';
+  const form = id => { let L = ((S.table[id] || {}).form || []).slice(-5);
+    if (!L.length && !LG.has(id)){ try { L = officialRes(id).filter(x => x.date < S.date || x.date === S.date && x.s).slice(-5).map(x => x.w === id ? 'W' : x.w == null ? 'D' : 'L'); } catch (e) { L = []; } }
+    return L.length ? `<span class="form">${L.map(x => `<span class="${x}">${x}</span>`).join('')}</span>` : ''; };
   const kitP = id => id === a && a !== h ? kitVs(a, h) : kitOf(id);   // the away side never in the home side's colours
   const sides = { [h]: previewSide(h, o.M), [a]: previewSide(a, o.M) };
   const head = id => { const [k1, k2] = kitP(id); return `<div class="mpv-t" style="--k1:${k1};--k2:${k2}">${crest(id, 'mcr')}<div><b>${esc(club(id).name)}</b><span class="small">${pos(id)}</span>${form(id)}</div></div>`; };
@@ -7889,7 +7892,9 @@ const foesOf = (p, L) => (L || squadOf(p.club)).filter(x => x.id !== p.id && ppO
 // the clubs he played for: his club before (from the data) and the moves in this game
 function pastClubs(p){ const L0 = [...new Set(spells(p).map(x => tmName(x[0])))], seenF = new Set(), L = L0.filter(n => { const f = fold(n).replace(/[^a-z0-9]/g, ''); if (seenF.has(f)) return false; seenF.add(f); return true; }); if (p.fr && !L.includes(tmName(p.fr))) L.push(tmName(p.fr)); for (const t of (S.transfers || []).filter(x => x.id === p.id)) if (t.from && !L.includes(t.from)) L.push(t.from); const fw = n => fold(n).replace(/[^a-z0-9 ]/g, '').trim(), same = (a, b) => { const x = fw(a), y = fw(b); return x === y || x.replace(/ /g, '') === y.replace(/ /g, '') || y.startsWith(x + ' ') || x.startsWith(y + ' '); };
   // one club under two names (BATE and BATE Borisov): the longer kept; "Novi SAD" as it should be written
-  const M = L.filter(n => n !== club(p.club).name).filter((n, i, A) => !A.some((m, j) => j !== i && same(m, n) && (m.length > n.length || (m.length === n.length && j < i))));
+  // his own club's youth or reserve side (Arsenal FC U23) is not another club
+  const yth = /\s+(U-?\d{2}|II|B|Reserves?|Youth|Academy)$/i, own = n => yth.test(n) && same(n.replace(yth, '').replace(/\s+(FC|CF|AFC)$/i, '').trim(), club(p.club).name);
+  const M = L.filter(n => n !== club(p.club).name && !own(n)).filter((n, i, A) => !A.some((m, j) => j !== i && same(m, n) && (m.length > n.length || (m.length === n.length && j < i))));
   return M.map(n => n.replace(/\bNovi SAD\b/g, 'Novi Sad')).sort((a, b) => fold(a).localeCompare(fold(b))); }
 // "Has also played for": his other clubs in alphabetical order, then his national team if he has played for it; nothing if neither
 function pastLine(p){ let L = []; try { L = pastClubs(p).filter(n => n && !/^(free agent|without club|unknown|retired|career break|ohne verein)$/i.test(String(n).trim())); } catch (e) {} const nt = (p.nt || (capOf(p.id)[0] || 0) > 0) && p.nat ? ntName(p.nat) : null; const A = [...L.map(esc), ...(nt ? [esc(nt)] : [])];
