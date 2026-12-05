@@ -6582,7 +6582,7 @@ function scrPlayer(){
   if (tab === 'con' && p.club === me() && !onLoan(p) && !(S.loans || {})[p.id] && S.con[p.id]) body += releaseHTML(p);
   if (tab === 'talk') body = talkTab(p);
   const hon = (S.awards || []).filter(a => a.id === p.id);
-  if (tab === 'hist') body = `${careerMoves(p)}${hon.length ? `<div class="ptitle">Honours</div><ul class="hon">${hon.map(a => `<li>${esc(a.k)}, ${a.s}/${String((a.s + 1) % 100).padStart(2, '0')}${a.why ? ` <span class="dim">(${a.why})</span>` : ''}</li>`).join('')}</ul>` : ''}${!careerMoves(p) && pastLine(p) ? `<p class="small dim">${pastLine(p)}</p>` : ''}${!(q.hs || []).some(h => h.apps) && !q.apps ? '' : `<div class="ptitle">History</div><div class="tw"><table><thead><tr><th>Season</th><th>Club</th><th class="r">Apps</th><th class="r">Gls</th><th class="r">Asts</th><th class="r">Av R</th></tr></thead><tbody>${(q.hs || []).filter(h => h.apps).map(h => `<tr><td>${h.s}/${String((h.s + 1) % 100).padStart(2, '0')}</td><td>${h.c && C.has(h.c) ? esc(club(h.c).name) : '-'}</td><td class="r">${h.apps}</td><td class="r">${h.g}</td><td class="r">${h.a}</td><td class="r">${h.rt ?? '-'}</td></tr>`).join('')}
+  if (tab === 'hist') body = `${careerMoves(p)}${hon.length ? `<div class="ptitle">Honours</div><ul class="hon">${hon.map(a => `<li>${esc(a.k)}, ${a.s}/${String((a.s + 1) % 100).padStart(2, '0')}${a.why ? ` <span class="dim">(${a.why})</span>` : ''}</li>`).join('')}</ul>` : ''}${spells(p).length ? careerHTML(p) : !careerMoves(p) && pastLine(p) ? `<p class="small dim">${pastLine(p)}</p>` : ''}${!(q.hs || []).some(h => h.apps) && !q.apps ? '' : `<div class="ptitle">History</div><div class="tw"><table><thead><tr><th>Season</th><th>Club</th><th class="r">Apps</th><th class="r">Gls</th><th class="r">Asts</th><th class="r">Av R</th></tr></thead><tbody>${(q.hs || []).filter(h => h.apps).map(h => `<tr><td>${h.s}/${String((h.s + 1) % 100).padStart(2, '0')}</td><td>${h.c && C.has(h.c) ? esc(club(h.c).name) : '-'}</td><td class="r">${h.apps}</td><td class="r">${h.g}</td><td class="r">${h.a}</td><td class="r">${h.rt ?? '-'}</td></tr>`).join('')}
     <tr class="me"><td>${S.season}/${String((S.season + 1) % 100).padStart(2, '0')}</td><td>${esc(club(p.club).name)}</td><td class="r">${q.apps}</td><td class="r">${q.g}</td><td class="r">${q.a}</td><td class="r">${q.apps ? avgRt(q) : '-'}</td></tr></tbody></table></div>`}`;
   if (tab === 'tr') body = transferTab(p);
   if (tab === 'rep') body = repHTML(p);
@@ -7650,7 +7650,11 @@ function wireTransfer(p){
 let CAR = null, CARC = {};
 // a club in the careers by its name: the data's own club numbers first (the API's, as the game's), then by name
 const carClub = n => { const id = CARC[n]; return id != null && C.has(id) ? id : lfClub(n); };
-function carLoad(){ if (CAR || window.__car) return; window.__car = fetch('careers.json').then(r => r.ok ? r.json() : null).then(d => { CAR = new Map(); CARC = (d && d.cr) || {}; for (const x of (d && d.players) || []) CAR.set(x.id, x.c || []); }).catch(() => { CAR = new Map(); }); }
+function carLoad(){ if (CAR || window.__car) return;   /* every player's past clubs: the manager game's own file (everyone in the game with a club before his present one), with the guess-who file under it */
+  const get = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
+  window.__car = Promise.all([get('careers.json'), get('cm_careers.json')]).then(([g, m]) => { const M = new Map(); CARC = {};
+    for (const d of [g, m]) if (d){ Object.assign(CARC, d.cr || {}); for (const x of d.players || []) if ((x.c || []).length) M.set(x.id, x.c); }
+    CAR = M; }); }
 const spells = p => (CAR && CAR.get(p.id)) || [];
 // team-mates before: a club both played for in the same years (not this one)
 function wereMates(a, b){ const A = spells(a), B = spells(b); if (!A.length || !B.length) return null; const now = club(a.club).name;
@@ -7659,7 +7663,8 @@ function wereMates(a, b){ const A = spells(a), B = spells(b); if (!A.length || !
 function favClubs(p){ const L = spells(p).filter(x => !x[3]); const out = []; if (L[0]) out.push(L[0][0]); for (const x of L) if ((x[2] || D.season) - (x[1] || (x[2] || D.season) - 1) >= 4 && !out.includes(x[0])) out.push(x[0]); return out.filter(n => n !== club(p.club).name); }
 const isFav = (p, cid) => favClubs(p).some(n => carClub(n) === cid || n === club(cid).name);
 function careerHTML(p){ const L = spells(p); if (!L.length) return '';
-  return `<div class="ptitle">Career</div><table><tbody>${L.map(x => `<tr><td class="small">${x[1] ? x[1] : '…'}–${x[2] && x[2] < D.season ? x[2] : ''}</td><td><b>${esc(tmName(x[0]))}</b>${x[3] ? ' <span class="small dim">(loan)</span>' : ''}${favClubs(p).includes(x[0]) ? ' <span class="tag" title="He holds this club dear">Favoured</span>' : ''}</td></tr>`).join('')}</tbody></table>`; }
+  const yr = (x, i) => { const a = x[1] || '…', z = i === L.length - 1 ? '' : (x[2] || ''); return a === z ? a : `${a}–${z}`; };   // the last stint runs to today
+  return `<div class="ptitle">Career</div><table><tbody>${L.map((x, i) => `<tr><td class="small">${yr(x, i)}</td><td><b>${esc(tmName(x[0]))}</b>${x[3] ? ' <span class="small dim">(loan)</span>' : ''}${favClubs(p).includes(x[0]) ? ' <span class="tag" title="He holds this club dear">Favoured</span>' : ''}</td></tr>`).join('')}</tbody></table>`; }
 /* ==== likes and dislikes: the people and clubs a player feels for beyond his own club, as a modern game lists them.
    Clubs: the one he supported as a boy (a club of his own country, the big ones more often; a great club abroad if his
    country has none here), the clubs where he spent years, and the other way, their bitter rivals and a club that let

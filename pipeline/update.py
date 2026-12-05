@@ -1284,6 +1284,45 @@ def fetch_arrivals(top_ids, extra, meta, squads, careers=None):
         done[str(tid)] = TODAY.isoformat()
 
 
+def fetch_careers_more(top_ids, meta, careers):
+    """Transfer histories for the manager game's clubs that are not ranked (the second tiers, the Club World Cup's, a
+    few others): one transfers call per club, the longest unchecked first, only the careers kept (their matches are not
+    followed). Runs last, so the budget goes to the rest first; a club is checked again after a month."""
+    try:
+        with open(os.path.join(ROOT, 'cm.json'), encoding='utf-8') as f:
+            cmd = json.load(f)
+    except (OSError, ValueError):
+        return
+    import cm_model
+    top = set(top_ids); ids, members = set(), set()
+    for c in cm_model.game_clubs(cmd):
+        t = c['id'] if c['id'] < 100000 else c.get('crest')
+        if t and t not in top: ids.add(int(t))
+    for L in [cmd] + [cmd.get(k) or {} for k in ('second', 'europe', 'cwc', 'world')] + [x for v in (cmd.get('leagues') or {}).values() for x in (v, v.get('second') or {})]:
+        for x in L.get('players') or []:
+            if isinstance(x.get('id'), int) and x['id'] > 0: members.add(x['id'])
+    done = meta.setdefault('careers_more', {})
+    for tid in sorted(ids, key=lambda t: done.get(str(t)) or ''):
+        if days_old(done.get(str(tid))) < 30:
+            continue
+        try:
+            data = api('transfers', team=tid)
+        except OutOfBudget:
+            raise
+        except Exception as e:
+            log(f'  transfers failed for team {tid}: {e!r}'); continue
+        for x in data.get('response', []):
+            pid = (x.get('player') or {}).get('id')
+            if pid not in members:
+                continue
+            moves = sorted((t for t in x.get('transfers') or [] if t.get('date')), key=lambda t: t['date'])
+            key = str(pid); have = {(m[0], m[1], m[3]) for m in careers.get(key, [])}
+            new = [[t['date'], ((t.get('teams') or {}).get('out') or {}).get('id'), ((t.get('teams') or {}).get('out') or {}).get('name'),
+                    ((t.get('teams') or {}).get('in') or {}).get('id'), ((t.get('teams') or {}).get('in') or {}).get('name'), t.get('type') or ''] for t in moves]
+            if new: careers[key] = sorted(careers.get(key, []) + [m for m in new if (m[0], m[1], m[3]) not in have], key=lambda m: m[0])
+        done[str(tid)] = TODAY.isoformat()
+
+
 # ---------------- build ----------------
 def fix_text(t):
     """Repair names that arrive double-encoded from the API ('CvetkoviÄ\x87' -> 'Cvetković')."""
@@ -2011,12 +2050,10 @@ def write_careers(world, careers, teams, fx=None, evs=None, pst=None):
     people = {frozenset(norm(p['name']).replace('-', ' ').split()) for p in world['players'] if len(norm(p['name']).split()) >= 2}
     name_id = {}   # each club as the careers show it, and its team id (for its crest)
     canon = club_canon(world, careers)
-    for p in world['players']:
-        mv = careers.get(str(p['id']))
-        if not mv:
-            continue
+    def build_st(pname, cur, mv):
+        """His stints, oldest first, from his transfer history (cur: his club's name today, the last stint)."""
         st = []
-        who = set(norm(p['name']).split())
+        who = set(norm(pname).split())
         def add(cid, cname, y0, y1, loan):
             nm = club_name.get(cid) or canon(short_club(cname))
             if not nm or (who and set(norm(nm).split()) <= who):   # the API sometimes puts the player's own name as a club
@@ -2039,10 +2076,16 @@ def write_careers(world, careers, teams, fx=None, evs=None, pst=None):
             if t[3] is None and 'free agent' in (t[5] or '').lower():   # no club: the API puts his own name there
                 continue
             add(t[3], t[4], y0, y1, 'loan' in (t[5] or '').lower() and 'back' not in (t[5] or '').lower())
-        cur = club_name.get(p['club'])
-        if cur: name_id[cur] = p['club']
         if cur and st and st[-1][0] != cur:
             st.append([cur, st[-1][2], TODAY.year, 0])
+        return st
+    for p in world['players']:
+        mv = careers.get(str(p['id']))
+        if not mv:
+            continue
+        cur = club_name.get(p['club'])
+        if cur: name_id[cur] = p['club']
+        st = build_st(p['name'], cur, mv)
         if len({s[0] for s in st}) < CAREER_MIN_CLUBS:
             continue
         # how well known he is: years at big clubs (by UEFA rank, the top 120 counting, the higher the more), plus his
@@ -2067,8 +2110,38 @@ def write_careers(world, careers, teams, fx=None, evs=None, pst=None):
     for p in out:
         for nm, *_ in p['c']:
             seen[nm] += p['f']
-    have = fetch_crests([c['id'] for c in world['clubs']] + [name_id[nm] for nm, _ in seen.most_common() if nm in name_id])
+    # the manager game: every man in it whose history shows a club before his present one (cm_careers.json, read only
+    # by the manager game), not just the guess-who game's best known
+    cm_out = []
+    try:
+        with open(os.path.join(ROOT, 'cm.json'), encoding='utf-8') as f:
+            cmd = json.load(f)
+        import cm_model
+        cm_name = {c['id']: c.get('name') for c in cm_model.game_clubs(cmd) + list((cmd.get('world') or {}).get('clubs') or [])}
+        secs = [cmd] + [cmd.get(k) or {} for k in ('second', 'europe', 'cwc', 'world')] + [x for v in (cmd.get('leagues') or {}).values() for x in (v, v.get('second') or {})]
+        seen_id = set()
+        for L in secs:
+            for x in L.get('players') or []:
+                pid = x.get('id')
+                if not isinstance(pid, int) or pid <= 0 or pid in seen_id:
+                    continue
+                mv = careers.get(str(pid))
+                if not mv:
+                    continue
+                seen_id.add(pid)
+                cur = club_name.get(x.get('club')) or cm_name.get(x.get('club'))
+                st = build_st(x.get('n') or '', cur, mv)
+                if len({s_[0] for s_ in st}) >= 2:
+                    cm_out.append({'id': pid, 'c': st})
+    except Exception as e:   # never stops the rest
+        log(f'  cm_careers.json not built: {e!r}')
+    seen2 = Counter(nm for p in cm_out for nm, *_ in p['c'])
+    have = fetch_crests([c['id'] for c in world['clubs']] + [name_id[nm] for nm, _ in seen.most_common() if nm in name_id] + [name_id[nm] for nm, _ in seen2.most_common() if nm in name_id])
     used_cr = {nm: name_id[nm] for nm in seen if name_id.get(nm) in have}
+    if cm_out:
+        with open(os.path.join(ROOT, 'cm_careers.json'), 'w', encoding='utf-8') as f:
+            json.dump({'updated': TODAY.isoformat(), 'cr': {nm: name_id[nm] for nm in seen2 if name_id.get(nm) in have}, 'players': cm_out}, f, ensure_ascii=False, separators=(',', ':'))
+        log(f'  cm_careers.json: {len(cm_out)} players')
     path = os.path.join(ROOT, 'careers.json')
     try:
         with open(path, encoding='utf-8') as f:
@@ -2227,6 +2300,7 @@ def main():
         until = {int(k): (v.get('from') or SINCE.isoformat(), v['until']) for k, v in extra.items() if v.get('kind') == 'club' and v.get('until')}
         wanted.base = top | nat_ids   # ranked clubs and national teams: every match in the window
         fetch_lineups(top | set(ext_ids), fx, lu, evs, pst, first=nat_ids, until=until, subs=subs, backfill=True)
+        fetch_careers_more(top_ids, meta, careers)   # last: the budget goes to the matches first
     except OutOfBudget:
         stopped = f'Stopped after {used} calls (MAX_REQUESTS={BUDGET}). The next run continues from here.'
         log(stopped)
