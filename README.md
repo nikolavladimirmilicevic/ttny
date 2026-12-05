@@ -1323,3 +1323,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Invented English names (staff, referees) come from 56 first names and 80 surnames instead of 16 and 16, so the staff market no longer has three Pembertons and two Simon Ormerods.
 
 - Match engine: strikers and wingers make a few more of the final passes (striker assists up from 19 to 34 in a half-season test, in all the Premier League).
+
+- The other managers now set up for each game the way your assistant does for you: the mentality by how strong the opponent is and where they play, the passing, the tackling, the press, the counter and the offside trap by their own men, and each player's individual instructions by what he is good at (with a rougher read of the opponent than a good assistant). Before, they played every game the same way while your staff tuned every game, which was worth about ten points a season to a side run by its staff. In one-season tests the title is now open: AI Arsenal 85 when you run Everton, your Arsenal second behind Liverpool.

@@ -2463,6 +2463,21 @@ const ASK = [
   ['team', 'Team instructions', 'Mentality, passing, tackling and the tactics, for the next opponent'],
   ['pi', 'Player instructions', 'Runs, shooting, crossing, closing down, for each man'],
 ];
+// one man's individual instructions for his place, from what he is good at (a: his attributes as the one deciding sees them)
+function piFor(p, code, a){ const o = {}, g = GROUP[code] || GROUP[p.prim];
+  if (code === 'GK') return o;
+  if (/^(LB|RB)$/.test(code)) o.runs = a('st') >= 80 && a('oa') >= 70 ? 2 : a('oa') < 60 ? 0 : 1;
+  if (code === 'CB') o.runs = 0;
+  if (/^(AMF|LWF|RWF|CF)$/.test(code)) o.runs = 2;
+  if (a('dr') >= 82 && a('sp') >= 78) o.rwb = 2; else if (a('dr') < 62) o.rwb = 0;
+  if (a('kp') >= 82 && a('fi') >= 74) o.ls = 2; else if (a('kp') < 66 || g === 'DEF') o.ls = 0;
+  if (a('lp') >= 82 && g !== 'DEF') o.tb = 2;
+  if (/^(LB|RB|LMF|RMF|LWF|RWF)$/.test(code)) o.cross = a('cu') >= 76 || a('lf') >= 78 ? 2 : a('cu') < 62 ? 0 : 1;
+  if (a('st') >= 82 && a('bw') >= 65) o.close = 2; else if (a('st') < 64) o.close = 0;
+  if (a('ag') >= 80 && a('bw') >= 75) o.tack = 2; else if (a('bw') < 55) o.tack = 0;
+  if (code === 'CF' && a('pc') >= 80) o.hold = 1;
+  if (/^(AMF|CF|LWF|RWF)$/.test(code) && a('oa') >= 85 && a('dr') >= 84) o.free = 1;
+  return o; }
 function askAssistant(k){
   const cid = me(), t = S.tac[cid], jq = judge(), nm = id => cmName(P.get(id).n), say = [];
   // set pieces: only those who left the eleven are replaced; the rest of your choices stay
@@ -2493,20 +2508,7 @@ function askAssistant(k){
     t.press = av(outf, ['st']) >= 78 && diff > -6; t.offside = av(defs, ['sp', 'da']) >= 78; t.counter = diff <= -3 && pace >= 78; t.mbb = diff <= -8;
     say.push(`${MENT[t.men].toLowerCase()}, ${PASS[t.pass].toLowerCase()} passing, ${TACK[t.tack].toLowerCase()} tackling${t.press ? ', pressing' : ''}${t.offside ? ', offside trap' : ''}${t.counter ? ', on the counter' : ''}${t.mbb ? ', men behind the ball' : ''}${op ? ` against ${club(op).name}` : ''}`); }
   if (k === 'pi' || k === 'all'){ const sl = slotsOf(t); t.pi = t.pi || {}; let n = 0;
-    t.xi.forEach((id, i) => { if (!id) return; const p = P.get(id), code = sl[i][0], o = {}, a = key => assA(p, key), g = GROUP[code] || GROUP[p.prim];
-      if (code === 'GK'){ t.pi[id] = {}; return; }
-      if (/^(LB|RB)$/.test(code)) o.runs = a('st') >= 80 && a('oa') >= 70 ? 2 : a('oa') < 60 ? 0 : 1;
-      if (code === 'CB') o.runs = 0;
-      if (/^(AMF|LWF|RWF|CF)$/.test(code)) o.runs = 2;
-      if (a('dr') >= 82 && a('sp') >= 78) o.rwb = 2; else if (a('dr') < 62) o.rwb = 0;
-      if (a('kp') >= 82 && a('fi') >= 74) o.ls = 2; else if (a('kp') < 66 || g === 'DEF') o.ls = 0;
-      if (a('lp') >= 82 && g !== 'DEF') o.tb = 2;
-      if (/^(LB|RB|LMF|RMF|LWF|RWF)$/.test(code)) o.cross = a('cu') >= 76 || a('lf') >= 78 ? 2 : a('cu') < 62 ? 0 : 1;
-      if (a('st') >= 82 && a('bw') >= 65) o.close = 2; else if (a('st') < 64) o.close = 0;
-      if (a('ag') >= 80 && a('bw') >= 75) o.tack = 2; else if (a('bw') < 55) o.tack = 0;
-      if (code === 'CF' && a('pc') >= 80) o.hold = 1;
-      if (/^(AMF|CF|LWF|RWF)$/.test(code) && a('oa') >= 85 && a('dr') >= 84) o.free = 1;
-      t.pi[id] = o; n++; });
+    t.xi.forEach((id, i) => { if (!id) return; const p = P.get(id), code = sl[i][0]; t.pi[id] = piFor(p, code, key => assA(p, key)); if (code !== 'GK') n++; });
     say.push(`own instructions for ${n} players`); }
   save(); return say;
 }
@@ -2674,10 +2676,25 @@ const winOpen = (M, side) => { const k = winKey(M), w = side.win || []; return !
 const winLeft = (M, side) => { const k = winKey(M), w = side.win || []; return Math.max(0, winMax(M) - w.length) + (k && w.includes(k) ? 1 : 0); };
 // a match rating's colour, everywhere: green from 7.0, yellow from 6.3, red below
 const rtColor = v => v >= 7 ? '#3FBF7F' : v >= 6.3 ? '#E8B930' : '#E8604C';
+// the other managers set up for each game as your assistant does for you: how strong the opponent is and where, and
+// what their own men are good at, decide the mentality, the passing, the tackling, the press and the counter
+function aiPlan(sd, op){
+  const t = sd.t, cid = sd.cid, home = sd.home, XI = sd.on.map(x => x.p).filter(Boolean), outf = XI.filter(p => p.prim !== 'GK');
+  const av = (L, ks) => L.reduce((s0, p) => s0 + ks.reduce((u, k) => u + A(p, k), 0) / ks.length, 0) / Math.max(1, L.length);
+  const defs = outf.filter(p => GROUP[p.prim] === 'DEF'), fwds = outf.filter(p => GROUP[p.prim] === 'FWD');
+  const diff = (club(cid).q || 75) - (club(op).q || 75) + (home ? 2 : -1) + (Math.random() * 4 - 2);   // a rougher read than a good assistant's
+  t.men = diff >= 9 ? 4 : diff >= 3 ? 3 : diff <= -9 ? 0 : diff <= -4 ? 1 : 2;
+  const tech = av(outf, ['lp', 'bc', 'tp']), air = av(fwds, ['he', 'ju', 'pc']), pace = av(fwds, ['sp', 'ac']);
+  t.pass = tech >= 78 ? 2 : air >= 76 && tech < 72 ? 3 : pace >= 82 ? 1 : 0;
+  const agg = av(outf, ['ag', 'bw']); t.tack = agg >= 76 ? 2 : agg <= 60 ? 0 : 1;
+  t.press = av(outf, ['st']) >= 78 && diff > -6; t.offside = av(defs, ['sp', 'da']) >= 78; t.counter = diff <= -3 && pace >= 78; t.mbb = diff <= -8;
+  t.pi = {}; for (const x of sd.on) if (x.p) t.pi[x.id] = piFor(x.p, x.pos, k => A(x.p, k));   // and each man told what suits him
+}
 function newMatch(h, a, opts = {}){
   const cond = opts.cond || matchConditions(h, a, opts.date || S.date);
   const M = { h, a, min: 0, add1: 1 + Math.floor(Math.random() * 3), add2: 2 + Math.floor(Math.random() * 4), half: 1, feed: [], over: false, live: !!opts.live, cup: opts.cup || null, noPens: !!opts.noPens, agg: opts.agg || null, neutral: !!opts.neutral, mom: null, hs: [], zones: [], inc: [], ...cond };
   { const b0 = BANK; BANK = isEuComp(opts.cup) ? 'eu' : 'dom'; try { M.H = sideOf(h, true); M.A = sideOf(a, false); } finally { BANK = b0; } }
+  for (const [sd, op] of [[M.H, a], [M.A, h]]) if (sd.cid !== me() && !ntOfC(sd.cid)) try { aiPlan(sd, op); } catch (e) {}
   // a club friendly: everyone fit who is not in the eleven can come on (a bench of up to 12), so all eleven changes are possible
   if (subMax(M) > 6) for (const sd of [M.H, M.A]){ const used = new Set([...sd.on.map(x => x.id != null ? x.id : x), ...sd.bench]); const more = squadOf(sd.cid).filter(p => !used.has(p.id) && avail(p.id) && !onLoan(p)).map(p => p.id); sd.bench = [...sd.bench, ...more].slice(0, 12); }
   M.derby = derbyOf(h, a);
