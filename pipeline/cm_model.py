@@ -1470,6 +1470,7 @@ def build_second(out_players, today, season, people, src=None, ids=None, short=N
     for kk, e in people.items():
         pidx.setdefault(_fold(e.get('n') or ''), []).append((int(kk), e))
     clubs, players, used = [], [], set()
+    FV, TV = {}, {}   # each man's value-fit level and club; each club's total value (EUR m)
     for k_i, (cname, c) in enumerate(sorted(src.get('clubs', {}).items())):
         cid = ids.get(cname) or 990001 + sum(ord(ch) for ch in cname) % 9000
         ovrs = []
@@ -1487,7 +1488,8 @@ def build_second(out_players, today, season, people, src=None, ids=None, short=N
                 continue
             used.add(pid)
             eur = p.get('eur') or .1
-            ovr = int(round(min(84, max(50, sum(cf * v for cf, v in zip(coef, feats(eur, age, gk)))))))
+            fvp = sum(cf * v for cf, v in zip(coef, feats(eur, min(age, 33), gk)))
+            ovr = int(round(min(84, max(50, fvp))))   # a first guess: set again below on his club's level, as in the first tiers
             pool = by_pos.get(prim) or by_pos.get('CMF')
             pool = [x for x in pool if x.get('ht')] or pool   # a player added by hand without a height is no template
             tpl = min(pool, key=lambda x: (abs(x['ovr'] - ovr), x['id']))
@@ -1495,15 +1497,34 @@ def build_second(out_players, today, season, people, src=None, ids=None, short=N
             a = {kk: max(40, min(99, int(round(v - drop * (1 if (kk in GK_KEYS) == gk else .6) + (rr.random() - .5) * 6)))) for kk, v in tpl['a'].items()}
             r = {kk: max(30, min(99, v - drop)) for kk, v in tpl['r'].items()}; r[prim] = ovr
             val = round(eur / 1.17, 1) if eur >= 1.17 else round(max(.05, eur / 1.17), 2)
+            # height and weight his own (the page's, else the API's in unify), never the template's
             players.append({'id': pid, 'n': p['n'], 'nat': p['nat'], 'age': age, 'bd': p['dob'], 'no': p.get('no'), 'club': cid, 'prim': prim,
-                            'pos': [prim], **({'ht': p['ht']} if p.get('ht') else {}), 'ovr': ovr,   # height and weight his own (the page's, else the API's in unify), never the template's 'r': r, 'a': a, 'style': tpl.get('style'),
+                            'pos': [prim], **({'ht': p['ht']} if p.get('ht') else {}), 'ovr': ovr, 'r': r, 'a': a, 'style': tpl.get('style'),
                             'val': val, 'ch': 1, **({'ft': p['ft']} if p.get('ft') else {}), **({'cy': p['con']} if p.get('con') else {})})
             _join(players[-1], p)
+            FV[pid] = (fvp, cid); TV[cid] = TV.get(cid, 0) + eur
             ovrs.append(ovr)
         q = round(statistics.mean(sorted(ovrs, reverse=True)[:14]), 1) if ovrs else 65
         clubs.append({'id': cid, 'name': short[cname] if short and cname in short else CH_SHORT.get(cname, re.sub(r' (FC|AFC|City)$', '', cname) if cname not in ('Stoke City', 'Bristol City', 'Cardiff City', 'Swansea City', 'Norwich City', 'Lincoln City', 'Birmingham City') else cname),
                       'full': cname, 'venue': c.get('stadium'), 'cap': c.get('cap'), 'kit': kitmap.get(cname, ['#444444', '#FFFFFF']),
                       'q': q, 'coach': c.get('coach'), 'second': 1, 'ctry': ctry, **({'res': c['res']} if c.get('res') else {})})
+    # the same rule as the first tiers: the club's level from its squad's value (log scale, the league's mean level at the
+    # league's mean value), and each man above or below it by his own value against his club's best fourteen
+    by = {}
+    for pid, (fvp, cid) in FV.items():
+        by.setdefault(cid, []).append(fvp)
+    tops = {cid: statistics.mean(sorted(L, reverse=True)[:14]) for cid, L in by.items() if L}
+    lv = {cid: math.log(max(.5, TV.get(cid) or .5)) for cid in tops}
+    if len(tops) >= 5:
+        mq, ml = statistics.mean(tops.values()), statistics.mean(lv.values())
+        qclub = {cid: mq + .8 * 6.7 * (lv[cid] - ml) for cid in tops}
+        for x in players:
+            fvp, cid = FV[x['id']]
+            o = int(round(max(45, min(93, qclub[cid] + max(-16, fvp - tops[cid]) + (random.Random(x['id']).random() - .5) * 2))))
+            d = o - x['ovr']; x['ovr'] = o; x['r'] = {kk: max(30, min(99, v + d)) for kk, v in x['r'].items()}; x['r'][x['prim']] = o
+        for c in clubs:
+            L = [x['ovr'] for x in players if x['club'] == c['id']]
+            if L: c['q'] = round(statistics.mean(sorted(L, reverse=True)[:14]), 1)
     return {'name': name, 'clubs': clubs, 'players': players}
 
 
