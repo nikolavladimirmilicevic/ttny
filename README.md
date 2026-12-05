@@ -1289,3 +1289,7 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Grammar: "an RB", "an AMF", "a CB": the article before a position code goes by how its first letter is said.
 
 - News: when your assistant takes the press conferences, the game no longer posts two empty lines a match saying so. The inbox keeps the last 200 items (was 120), about three months.
+
+- Loans in every squad, yours and the other clubs': men here on loan from another club stay in the first team or the reserves in a colour of their own, with the club they came from. The club's own men out on loan elsewhere have their own tab, On Loan, between Reserves and Whole Squad, in a third colour, with the club they are at (Whole Squad shows all three). Other clubs have On Loan in their menu after Reserves, and their Squad item is now First Team. Your old Loans page is your On Loan tab: the loan report, recalls and options to buy above the table.
+- Menus: the Matches section is now Competitions (it holds your matches and every competition). In Market, Free Agents sits next to Player Search.
+- Club overview: new boxes for the season so far (played, won, drawn, lost, goals, home and away, clean sheets, best win, the run they are on), the likely line-up on a small pitch (yours: the side as you picked it) and loans (here and away).
