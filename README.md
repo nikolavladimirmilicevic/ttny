@@ -1269,3 +1269,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - New responsibility "Picking the side" (Matches, assistant or first-team coach): before each game he picks the eleven and the bench for your shape, by form and fitness, through his own eye (a weaker judge picks less well). Change the side on the day and your pick stands. The Director preset hands it over; Matchday keeps the side and the tactics with you, as it says. With it Arsenal led the league in the test, the side picked being as strong as the squad allows.
 
 - Balance, December 2026: the clubs nearest a side running away with your league now go after a starter more often during the windows, and a full squad first sells its weakest grown man to a smaller club in the same country so it has room. Opposition instructions now nudge rather than lock: each one is worth about half what it was. In long test runs the staff-run favourite still leads, but the title is a race again.
+
+- A player page asked for a tab it does not have now shows his profile instead of an empty pane. The rivals of a runaway leader look for a starter a little more often.
