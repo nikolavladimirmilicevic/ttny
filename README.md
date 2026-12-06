@@ -1340,3 +1340,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The rivals of a runaway leader really buy now. A full squad sells as many of its weakest men as it takes to make room (one a day was never enough, so the buy hardly ever happened), the buyers can sell to a second-tier club too, and they look for a man better than their average starter. Test: the leader's rivals' elevens grew (Liverpool 84.0 to 85.4, Aston Villa 82.6 to 84.3 in two seasons) and the titles went Bournemouth, Liverpool with your Arsenal fourth and second.
 
 - Data Hub: each game in the match-by-match chart says H or A next to the opponent, so a score like 3-0 reads the right way round. Individual training: the focus boxes are all one width.
+
+- Singular for one also for weeks, months, years and seasons ("about 1 week" instead of "about 1 week(s)").
