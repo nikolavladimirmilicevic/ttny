@@ -1344,3 +1344,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Singular for one also for weeks, months, years and seasons ("about 1 week" instead of "about 1 week(s)").
 
 - U21s: the whole matchday squad (the bench too) and the young men with a run of first-team games (five or more) play for the first team, not in the U21 league.
+
+- New duty, Substitutions: your assistant (or a coach) can make the changes while you watch a game, tired men off and more attack when behind. Your own change still stands. The Director preset hands it over with the side.
