@@ -1368,3 +1368,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Phones: captain pickers fit the box, mentoring pairs show the main position, the Squad Planner gives the names more room.
 
 - Fixtures on a phone: results and odds fit the screen (smaller boxes, no sideways scroll).
+
+- Fairness for your backroom: an average physio, fitness coach and medical set-up now work as well as at any other club, a good one better. Before, even an average set-up healed men faster, kept them fitter and cut injuries by a sixth, and a delegated Arsenal ran away with the league (14 to 23 points clear) though the match engine alone made them only slightly better than the rest.
