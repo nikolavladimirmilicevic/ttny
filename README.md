@@ -1350,3 +1350,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Club pages: an unknown page (an old link) opens the club front page, Responsibilities always opens its own screen. The Responsibilities note no longer says the side and tactics stay yours. Transfer history fits a phone.
 
 - Live match: the side panel says when your staff make the changes. Records: the month by month awards fit their box (month, then player or manager).
+
+- Career page: the extra Jobs and Manager Rankings row is gone (both live under Office, Managers).
