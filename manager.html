@@ -8861,8 +8861,14 @@ const PEND_WHO = { cn: x => `With his agent: an answer ${pendWhen(x)}`, join: x 
   relpay: x => `The club's lawyers are settling it: done ${pendWhen(x)}`, relmut: x => `His agent is looking at it: an answer ${pendWhen(x)}`, req: x => `The board meet ${pendWhen(x)}`, spon: x => `With ${esc(x.n)}: they sign ${pendWhen(x)}`, spask: x => `${esc(x.n)} are thinking it over: an answer ${pendWhen(x)}`,
   lbuy: x => `Asked: ${esc(club(x.from).name)} answer ${pendWhen(x)}`, sell: x => `${esc(club(x.c).name)} are agreeing terms with him: an answer ${pendWhen(x)}`, sctr: x => `${esc(club(x.c).name)} are thinking it over: an answer ${pendWhen(x)}`, lout: x => `${esc(club(x.c).name)} are doing the paperwork: done ${pendWhen(x)}`, askp: x => `Asked ${esc(club(x.c).name)} their price: an answer ${pendWhen(x)}`, ntapp: x => `With the ${esc(x.n)} federation: an answer ${pendWhen(x)}`, ntjob: x => `The ${esc(x.n)} federation are drawing up your contract: done ${pendWhen(x)}`, job: x => `${esc(club(x.c).name)} are drawing up your contract: done ${pendWhen(x)}`, lofind: x => `Your staff are ringing round: news ${pendWhen(x)}`, recall: x => `He is back ${pendWhen(x)}`, ohand: x => `${esc(x.nm)} is talking to ${esc(club(x.c).name)}: news ${pendWhen(x)}` };
 // everything you are waiting on, for the home screen
-function pendHTML(){ const L = (S.pend || []).slice().sort((a, b) => a.due < b.due ? -1 : 1); if (!L.length) return '';
-  return `<table><tbody>${L.map(x => { const p = x.id && P.get(x.id); return `<tr ${p ? `class="click" data-lp="${p.id}"` : ''}><td>${p ? `<b>${esc(cmName(p.n))}</b> ` : ''}<span class="small">${PEND_WHO[x.k](x)}</span></td></tr>`; }).join('')}</tbody></table>`; }
+function pendHTML(){
+  // the deals waiting on this queue, and the ones that always waited: your bids, your staff offers, your friendly requests
+  const R = (S.pend || []).map(x => ({ due: x.due, id: x.id, t: PEND_WHO[x.k](x) }));
+  for (const b of (S.bids || []).filter(b => b.st === 'wait')){ const p = P.get(b.id); if (p) R.push({ due: day(b.d || S.date, 1), id: p.id, t: `Your ${b.loan ? 'loan offer' : `bid of ${cash(b.fee)}`} is with ${esc(club(p.club).name)}: an answer ${pendWhen({ due: day(b.d || S.date, 1) })}` }); }
+  for (const o of (S.stOff || []).filter(o => !o.done)) R.push({ due: o.due, t: `<b>${esc(o.x.n)}</b> is thinking over your staff offer: an answer ${pendWhen(o)}` });
+  for (const x of (S.frReq || []).filter(x => !x.done && x.by === 'me')) R.push({ due: x.due, t: `A friendly with ${esc(club(x.o).name)} on ${shortDate(x.d)}: they answer ${pendWhen(x)}` });
+  if (!R.length) return ''; R.sort((a, b) => a.due < b.due ? -1 : 1);
+  return `<table><tbody>${R.map(x => { const p = x.id && P.get(x.id); return `<tr ${p ? `class="click" data-lp="${p.id}"` : ''}><td>${p ? `<b>${esc(cmName(p.n))}</b> ` : ''}<span class="small">${x.t}</span></td></tr>`; }).join('')}</tbody></table>`; }
 // on screen: a waiting deal shows where its buttons were
 function pendDecorate(){
   for (const x of S.pend || []){ const onP = V.s === 'player' && V.id === x.id, sel = [];
@@ -8926,15 +8932,15 @@ const PEND_DO = {
   lbuy(x){ const p = P.get(x.id), ln = p && (S.loans || {})[p.id]; if (!ln || p.club !== me()) return;
     if (ln.opt > S.fin.budget){ news('club', `${p.n} stays a loan`, `The money to buy <b>${esc(p.n)}</b> outright is no longer in the budget.`, { id: p.id }); return; } loanBuy(p, ln); },
   // you said yes to a bid: the buying club still has to agree terms with him
-  sell(x){ const o = (S.offers || [])[x.i], p = o && P.get(o.id); if (!o || o.st !== 'open' || !p || p.club !== me()) return;
+  sell(x){ const o = (S.offers || [])[x.i], p = o && P.get(o.id); if (!o || o.id !== x.id || o.from !== x.c || o.st !== 'open' || !p || p.club !== me()) return;
     const q = ps(p.id), r = squadRank(p), down = (club(o.from).q || 60) < (club(me()).q || 60) - 6;
     const no = down && r < 11 && q.mor >= 60 && Math.random() < .3;
     if (no){ o.st = 'rej'; news('club', `${p.n} stays`, `<b>${esc(p.n)}</b> could not agree terms with ${esc(club(o.from).name)}: he does not want to drop down. The deal is off.`, { id: p.id }); return; }
     if (o.loan){ o.st = 'acc'; (S.loans = S.loans || {})[p.id] = { from: me(), to: o.from }; moveP(p, o.from, 0, 'Loan'); if (S.tl) delete S.tl[p.id]; news('club', `${p.n} goes on loan`, `<b>${esc(p.n)}</b> joins ${esc(club(o.from).name)} on loan until the end of the season.`); return; }
     sellDone(o, p); },
-  sctr(x){ const o = (S.offers || [])[x.i]; if (!o || o.st !== 'open') return; const say = sellCounter(o, x.t), p = P.get(o.id);
+  sctr(x){ const o = (S.offers || [])[x.i]; if (!o || o.id !== x.oid || o.from !== x.c || o.st !== 'open') return; const say = sellCounter(o, x.t), p = P.get(o.id);
     news('club', `${club(o.from).name} answer`, `${esc(say)}`, { ...(p ? { id: p.id } : {}), ...(p ? { go: [{ l: 'See the offers', v: { s: 'player', id: p.id, tab: 'tr' } }] } : {}) }); },
-  ohand(x){ toast(offerHand(x.i)); },
+  ohand(x){ const o = (S.offers || [])[x.i]; if (!o || o.id !== x.oid || o.from !== x.c || o.st !== 'open') return; toast(offerHand(x.i)); },
   // their price, as they see it the day they answer (a derby rival pays more)
   askp(x){ const p = P.get(x.id); if (!p || p.club !== x.c) return; const riv = derbyOf(me(), p.club);
     (S.askP = S.askP || {})[p.id] = { v: roundFee(askingPrice(p) * (riv ? 1.4 : 1) * (.96 + rng(`ap-${p.id}-${S.season}`)() * .12)), d: S.date };
@@ -8967,7 +8973,7 @@ function offerHand(i){
   sellDone(o, p, 1); news(SR, `${p.n} sold`, `${esc(nm)} has sold <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}${more}.`); save(); return `${nm} has sold him for ${cash(o.fee)}.`;
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ohand]'); if (!b || !S) return; const i = +b.dataset.ohand, o = (S.offers || [])[i]; if (!o || pendOf('ohand', x => x.i === i)) return;
-  const st = sellerOf(), it = pendAdd('ohand', { i, c: o.from, nm: st ? st.n : 'Your assistant' }, true); save(); toast(`${it.nm} will deal with ${club(o.from).name}: news ${pendWhen(it)}.`); view(); });
+  const st = sellerOf(), it = pendAdd('ohand', { i, oid: o.id, c: o.from, nm: st ? st.n : 'Your assistant' }, true); save(); toast(`${it.nm} will deal with ${club(o.from).name}: news ${pendWhen(it)}.`); view(); });
 function sellHTML(p){
   const open = windowOpen(), L = (S.offers || []).filter(o => o.id === p.id && o.st === 'open'), ln = (S.loans || {})[p.id], t = tlOf(p) || { st: '' };
   const canOut = open && !ln && p.age <= 23 && squadRank(p) >= 14;
@@ -8997,7 +9003,7 @@ function wireSell(p){
   on('[data-sdf]', el => { V.sd.fee = Math.max(1e5, V.sd.fee + feeStep(V.sd.fee) * +el.dataset.sdf); });
   document.querySelectorAll('[data-sd]').forEach(s => s.addEventListener('change', () => { V.sd[s.dataset.sd] = +s.value; }));
   const up = $('#sdup'); if (up) up.addEventListener('change', () => { V.sd.allUp = up.checked ? 1 : 0; });
-  on('#sdgo', () => { const i = V.sd.i, o = S.offers[i]; if (!o || o.st !== 'open' || pendOf('sctr', x => x.i === i)) return; const it = pendAdd('sctr', { i, c: o.from, t: { ...V.sd } }, true); V = { ...V, sneg: null, ssay: null }; toast(`Your terms go to ${club(o.from).name}: an answer ${pendWhen(it)}.`); });
+  on('#sdgo', () => { const i = V.sd.i, o = S.offers[i]; if (!o || o.st !== 'open' || pendOf('sctr', x => x.i === i)) return; const it = pendAdd('sctr', { i, oid: o.id, c: o.from, t: { ...V.sd } }, true); V = { ...V, sneg: null, ssay: null }; toast(`Your terms go to ${club(o.from).name}: an answer ${pendWhen(it)}.`); });
   on('[data-oacc]', el => { const o = S.offers[+el.dataset.oacc]; if (!o || o.st !== 'open') return;
     if (!o.loan){ const b = boardView(o, p); if (o.fee < b.min) return toast(`The board will not let ${p.n} go for that: they want at least ${cash(b.min)}.`); }
     const i = +el.dataset.oacc; if (pendOf('sell', x => x.i === i)) return; const it = pendAdd('sell', { i, c: o.from, id: p.id }, true);
@@ -10362,7 +10368,7 @@ const NDO = {
   staffOut: id => { const x = (S.staff || []).find(y => y.id === id); if (!x) return 'He is gone already.'; S.staff = S.staff.filter(y => y !== x); S.fin.bal -= x.w * 2; return `${x.n} has gone, with two weeks' pay.`; },
   loanBack: id => { const p = P.get(id), ln = p && (S.loans || {})[id]; if (!ln) return 'He is not out on loan.'; if (!windowOpen()) return 'A loan can be cut short only while a transfer window is open.'; if (pendOf('recall', x => x.id === id)) return 'He is on his way back already.'; const it = pendAdd('recall', { id, c: ln.to }, true); return `${club(ln.to).name} are told: he is back ${pendWhen(it)}.`; },
   shortOff: ids => { S.short = (S.short || []).filter(x => !ids.includes(x.id)); return 'They are off the short list.'; },
-  offerHand: i => { const o = (S.offers || [])[i]; if (!o || o.st !== 'open') return 'Too late: the bid is done or gone.'; if (pendOf('ohand', x => x.i === i)) return 'It is in hand already.'; const st = sellerOf(), it = pendAdd('ohand', { i, c: o.from, nm: st ? st.n : 'Your assistant' }, true); return `${it.nm} will deal with ${club(o.from).name}: news ${pendWhen(it)}.`; },
+  offerHand: i => { const o = (S.offers || [])[i]; if (!o || o.st !== 'open') return 'Too late: the bid is done or gone.'; if (pendOf('ohand', x => x.i === i)) return 'It is in hand already.'; const st = sellerOf(), it = pendAdd('ohand', { i, oid: o.id, c: o.from, nm: st ? st.n : 'Your assistant' }, true); return `${it.nm} will deal with ${club(o.from).name}: news ${pendWhen(it)}.`; },
   sellStop: i => { const o = (S.offers || [])[i]; if (!o || o.st !== 'open') return 'Too late: the deal is done or gone.'; o.agD = null; o.mine = 1; return 'The sale is stopped: the bid is yours to answer on his Transfer screen.'; },
   capSet: a => { S.capt = S.capt || {}; const set = (k, id) => { const p = P.get(id); if (!p || p.club !== me()) return false; const o = k === 'c' ? 'v' : 'c'; if (S.capt[o] === id) S.capt[o] = null; S.capt[k] = id; ps(id).mor = clamp(ps(id).mor + (k === 'c' ? 6 : 4), 15, 100); return true; };
     const ok = a[0] === 'cv' ? set('c', a[1]) && set('v', a[2]) : set(a[0], a[1]); const t = S.tac[me()]; if (t) t.set = { ...(t.set || {}), cap: setPieces(me(), t.xi).cap };

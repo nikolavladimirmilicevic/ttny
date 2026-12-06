@@ -1325,3 +1325,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Match engine: strikers and wingers make a few more of the final passes (striker assists up from 19 to 34 in a half-season test, in all the Premier League).
 
 - The other managers now set up for each game the way your assistant does for you: the mentality by how strong the opponent is and where they play, the passing, the tackling, the press, the counter and the offside trap by their own men, and each player's individual instructions by what he is good at (with a rougher read of the opponent than a good assistant). Before, they played every game the same way while your staff tuned every game, which was worth about ten points a season to a side run by its staff. In one-season tests the title is now open: AI Arsenal 85 when you run Everton, your Arsenal second behind Liverpool.
+
+- Waiting for an answer (home) also lists your bids with a club, your staff offers and your friendly requests. A waiting answer on a bid for your man checks it is still the same bid before it acts (the offers list starts afresh each summer).
