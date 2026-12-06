@@ -1362,3 +1362,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Club overview, Key players: the main position only, so the numbers fit on a phone.
 
 - Match preview on a phone: the facts line wraps without stray dots.
+
+- Phones: the substitutes header reads cleanly, individual training rows stay one line (the table scrolls), the Medical Centre injury list fits.
