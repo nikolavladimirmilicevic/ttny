@@ -1327,3 +1327,6 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The other managers now set up for each game the way your assistant does for you: the mentality by how strong the opponent is and where they play, the passing, the tackling, the press, the counter and the offside trap by their own men, and each player's individual instructions by what he is good at (with a rougher read of the opponent than a good assistant). Before, they played every game the same way while your staff tuned every game, which was worth about ten points a season to a side run by its staff. In one-season tests the title is now open: AI Arsenal 85 when you run Everton, your Arsenal second behind Liverpool.
 
 - Waiting for an answer (home) also lists your bids with a club, your staff offers and your friendly requests. A waiting answer on a bid for your man checks it is still the same bid before it acts (the offers list starts afresh each summer).
+
+- One of a thing is singular everywhere: "1 player", "1 game", "1 match", "1 point" (49 places that said "1 players" and the like).
+- Running costs are now a quarter of what came in each month (about the same for a big club), so a small club with a big wage bill is not run into the ground by them.
