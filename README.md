@@ -1330,3 +1330,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 
 - One of a thing is singular everywhere: "1 player", "1 game", "1 match", "1 point" (49 places that said "1 players" and the like).
 - Running costs are now a quarter of what came in each month (about the same for a big club), so a small club with a big wage bill is not run into the ground by them.
+
+- Phone: the five sections (Office, Team, Competitions, Market, Club) fit across the screen without scrolling.
