@@ -1334,3 +1334,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Phone: the five sections (Office, Team, Competitions, Market, Club) fit across the screen without scrolling.
 
 - Cards: a man already booked now eases off (a second yellow about a third as likely as a first), and straight reds are rarer. Premier League test: 0.14 red cards a game (was 0.26, real football about 0.1) and 3.95 yellows (real about 4). No more three red cards for one man by November.
+
+- Match statistics checked against real Premier League numbers over half a season: 2.7 to 2.9 goals a game, 26 shots, 9.5 on target, 21 fouls, 3.8 yellows, 0.1 reds, home wins 45%, draws 26%. Corners were low (7.8): most corners now come to nothing, as in real football, so there are about 9.5 a game, and offsides went from 2.9 to 3.1.
