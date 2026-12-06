@@ -1352,3 +1352,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Live match: the side panel says when your staff make the changes. Records: the month by month awards fit their box (month, then player or manager).
 
 - Career page: the extra Jobs and Manager Rankings row is gone (both live under Office, Managers).
+
+- Staff abilities on Responsibilities and in the contract talk picker now use the same 100 scale as the Staff page. The Staff page links to Responsibilities.
