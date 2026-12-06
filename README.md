@@ -1338,3 +1338,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Match statistics checked against real Premier League numbers over half a season: 2.7 to 2.9 goals a game, 26 shots, 9.5 on target, 21 fouls, 3.8 yellows, 0.1 reds, home wins 45%, draws 26%. Corners were low (7.8): most corners now come to nothing, as in real football, so there are about 9.5 a game, and offsides went from 2.9 to 3.1.
 
 - The rivals of a runaway leader really buy now. A full squad sells as many of its weakest men as it takes to make room (one a day was never enough, so the buy hardly ever happened), the buyers can sell to a second-tier club too, and they look for a man better than their average starter. Test: the leader's rivals' elevens grew (Liverpool 84.0 to 85.4, Aston Villa 82.6 to 84.3 in two seasons) and the titles went Bournemouth, Liverpool with your Arsenal fourth and second.
+
+- Data Hub: each game in the match-by-match chart says H or A next to the opponent, so a score like 3-0 reads the right way round. Individual training: the focus boxes are all one width.
