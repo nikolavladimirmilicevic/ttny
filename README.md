@@ -1332,3 +1332,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Running costs are now a quarter of what came in each month (about the same for a big club), so a small club with a big wage bill is not run into the ground by them.
 
 - Phone: the five sections (Office, Team, Competitions, Market, Club) fit across the screen without scrolling.
+
+- Cards: a man already booked now eases off (a second yellow about a third as likely as a first), and straight reds are rarer. Premier League test: 0.14 red cards a game (was 0.26, real football about 0.1) and 3.95 yellows (real about 4). No more three red cards for one man by November.
