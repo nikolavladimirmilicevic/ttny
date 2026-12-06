@@ -1358,3 +1358,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Board: the season chart reads on a phone (bigger labels, room for 20th).
 
 - Training fairness: your training no longer makes your young players grow a third faster than everywhere else. An ordinary set-up (normal load, an average coach) grows them at the same pace as other clubs, the best of everything at most an eighth faster, a poor one slower.
+
+- Club overview, Key players: the main position only, so the numbers fit on a phone.
