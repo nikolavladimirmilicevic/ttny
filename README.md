@@ -1348,3 +1348,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - New duty, Substitutions: your assistant (or a coach) can make the changes while you watch a game, tired men off and more attack when behind. Your own change still stands. The Director preset hands it over with the side.
 
 - Club pages: an unknown page (an old link) opens the club front page, Responsibilities always opens its own screen. The Responsibilities note no longer says the side and tactics stay yours. Transfer history fits a phone.
+
+- Live match: the side panel says when your staff make the changes. Records: the month by month awards fit their box (month, then player or manager).
