@@ -1366,3 +1366,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Phones: the substitutes header reads cleanly, individual training rows stay one line (the table scrolls), the Medical Centre injury list fits.
 
 - Phones: captain pickers fit the box, mentoring pairs show the main position, the Squad Planner gives the names more room.
+
+- Fixtures on a phone: results and odds fit the screen (smaller boxes, no sideways scroll).
