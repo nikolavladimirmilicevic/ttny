@@ -2306,7 +2306,9 @@ def main():
         wanted.base = top | nat_ids   # ranked clubs and national teams: every match in the window
         try:   # the manager game's league clubs, even the unranked ones (a match between two of them was never fetched)
             with open(os.path.join(ROOT, 'cm.json'), encoding='utf-8') as f:
-                wanted.always = {c['id'] for c in json.load(f).get('clubs', []) if isinstance(c.get('id'), int)}
+                cmj = json.load(f)
+            wanted.always = {c['id'] for L in [cmj.get('clubs', [])] + [v.get('clubs', []) for v in (cmj.get('leagues') or {}).values()]
+                             for c in L if isinstance(c.get('id'), int)}   # the English league and the other leagues of the game
         except Exception as e:
             log(f'  cm.json clubs not read: {e}')
         fetch_lineups(top | set(ext_ids), fx, lu, evs, pst, first=nat_ids, until=until, subs=subs, backfill=True)
