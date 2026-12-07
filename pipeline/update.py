@@ -596,8 +596,11 @@ def fetch_recent_days(top, fx, meta):
 
 def wanted(f, until):
     """A match of a club a player came from counts only while he was there (until: team -> (from, to))."""
+    if f['h'] in wanted.always or f['a'] in wanted.always:
+        return True   # the manager game's league: every match, its goals and line-ups feed the game
     return any(t not in until or until[t][0] <= f['d'] <= until[t][1] for t in (f['h'], f['a']) if t in until or t in wanted.base)
 wanted.base = set()
+wanted.always = set()
 
 
 def fetch_lineups(top, fx, lu, evs, pst=None, first=frozenset(), until=None, subs=None, backfill=False):
@@ -2301,6 +2304,11 @@ def main():
         nat_ids = {int(k) for k, v in extra.items() if v.get('kind') == 'nat'}
         until = {int(k): (v.get('from') or SINCE.isoformat(), v['until']) for k, v in extra.items() if v.get('kind') == 'club' and v.get('until')}
         wanted.base = top | nat_ids   # ranked clubs and national teams: every match in the window
+        try:   # the manager game's league clubs, even the unranked ones (a match between two of them was never fetched)
+            with open(os.path.join(ROOT, 'cm.json'), encoding='utf-8') as f:
+                wanted.always = {c['id'] for c in json.load(f).get('clubs', []) if isinstance(c.get('id'), int)}
+        except Exception as e:
+            log(f'  cm.json clubs not read: {e}')
         fetch_lineups(top | set(ext_ids), fx, lu, evs, pst, first=nat_ids, until=until, subs=subs, backfill=True)
         fetch_careers_more(top_ids, meta, careers)   # last: the budget goes to the matches first
     except OutOfBudget:
