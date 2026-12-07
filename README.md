@@ -1400,3 +1400,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Cup rotation: other clubs rest their five most-used men in an early cup round against a clearly weaker side, and in the League Cup against anyone not stronger. A big club away at a Championship side now wins about four in five cup ties instead of nearly all of them, so upsets happen.
 
 - Bug fix: the league Player Stats and Awards pages failed to open since this morning (a note in the code swallowed a line). The smoke test now opens every screen of the menu after a match, so a broken screen stops a release.
+
+- Your assistant rotates in the cups too, when he picks the side and you have left resting tired men to him: in an early round against a weaker side (and in the League Cup against anyone not stronger) your five most-used men sit it out. Pick the side yourself and nothing changes.

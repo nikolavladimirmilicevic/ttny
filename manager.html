@@ -2412,12 +2412,22 @@ function backToSide(cid = me()){
 /* the cups: a club rests its regulars in an early round against a weaker side (and in the League Cup against anyone
    but its own level or better): the five men with the most games this season sit it out unless nobody else can play */
 let ROT = null;
-function cupRest(cid){
-  const c = ROT && ROT.cup; if (!c || cid === me() || isEuComp(c) || /friendly|final|semi/i.test(String(c)) || ![ROT.h, ROT.a].includes(cid)) return null;
+function cupRest(cid, mine){
+  const c = ROT && ROT.cup; if (!c || (cid === me() && !mine) || isEuComp(c) || /friendly|final|semi/i.test(String(c)) || ![ROT.h, ROT.a].includes(cid)) return null;
   const opp = ROT.h === cid ? ROT.a : ROT.h, gap = club(cid).q - club(opp).q, lc = typeof LC === 'string' && String(c).startsWith(LC);
   if (!(gap >= 4 || (lc && gap >= -1))) return null;
   const reg = new Set(squadOf(cid).filter(p => (ps(p.id).apps || 0) > 0).sort((x, y) => (ps(y.id).apps || 0) - (ps(x.id).apps || 0)).slice(0, 5).map(p => p.id));
   return (p, pos) => fitIn(p, pos) - (reg.has(p.id) ? 9 : 0);
+}
+// your assistant (when he picks the side and rests the tired men) rotates in an early cup tie the way other clubs do
+function assistCup(){
+  const jq = judge(); if (whoDoes('rest') === 'me') return jq;
+  let nx = null; try { nx = nextFixture(me()); } catch (e) {}
+  if (!nx || nx.date !== S.date || !nx.m || nx.fr) return jq;
+  const cup = String(nx.comp).startsWith(CUP) ? nx.comp.split(' · ')[1] || CUP : typeof LC === 'string' && String(nx.comp).startsWith(LC) ? nx.comp : null;
+  if (!cup) return jq;
+  const r0 = ROT; ROT = { cup, h: nx.m.h, a: nx.m.a }; let cr = null; try { cr = cupRest(me(), true); } finally { ROT = r0; }
+  return cr ? (p, pos) => jq(p, pos) + cr(p, pos) - fitIn(p, pos) : jq;
 }
 function readyTactic(cid){
   if (!S.tac[cid]) S.tac[cid] = autoTactic(cid);   // a Championship club in a cup tie
@@ -2430,7 +2440,7 @@ function readyTactic(cid){
     if (f.xi.some((id, i) => !id || !canPlay(P.get(id), sl[i][0]))){ Object.assign(t, coachShape(cid, true)); sl = slotsOf(t); f = bestXI(cid, t.form, true, null, sl); }
     t.xi = f.xi; t.bench = f.bench; t.set = setPieces(cid, t.xi); return t; }
   const slots = slotsOf(t);
-  if (whoDoes('xi') !== 'me' && t.xiDay !== S.date){ try { const f = bestXI(cid, t.form, true, judge(), slots); if (f.xi.filter(Boolean).length >= 10){ t.xi = f.xi; t.bench = f.bench; t.xiDay = S.date; t.out = {}; } } catch (e) { console.warn(e); } }   // the staff pick the side (once a day: after that, your changes stand)
+  if (whoDoes('xi') !== 'me' && t.xiDay !== S.date){ try { const f = bestXI(cid, t.form, true, assistCup(), slots); if (f.xi.filter(Boolean).length >= 10){ t.xi = f.xi; t.bench = f.bench; t.xiDay = S.date; t.out = {}; } } catch (e) { console.warn(e); } }   // the staff pick the side (once a day: after that, your changes stand)
   // a regular who missed games through injury or a ban gets his place back once he is fit, if it is still empty (or still
   // held by the man the assistant put there); if you have filled it yourself, your pick stays
   backToSide(cid);
