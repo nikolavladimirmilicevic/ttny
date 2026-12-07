@@ -57,6 +57,13 @@ const fail = m => { console.error('SMOKE FAILED: ' + m); process.exit(1); };
       for (let i = 0; i < 40 && !(await m.$('#tomatch')); i++){ await m.evaluate(() => { document.querySelectorAll('.mdl').forEach(x => x.remove()); (S.offers || []).forEach(o => { if (o.st === 'open') o.st = 'rej'; }); S.word = {}; S.bids = []; if (S.press) S.press.done = true; S.ntOffer = null; }); await m.click('#cont'); await m.waitForTimeout(150); }
       await m.click('#tomatch'); await m.waitForTimeout(150); if (await m.$('.mdl .btn.go')) await m.click('.mdl .btn.go'); await m.waitForSelector('#skip', { timeout: 10000 }); await m.click('#skip'); await m.click('.sure [data-yes]'); await m.waitForSelector('#done', { timeout: 10000 }); await m.click('#done');
       await m.waitForSelector('#cont', { timeout: 10000 });
+      // every screen of the menu opens without an error (after one match, so the tables and lists have something in them)
+      const bad = await m.evaluate(() => { const out = [], seen = new Set(), V0 = V;
+        for (const it of Object.values(MITEMS || {})){ if (!it || !it.v) continue; const k = JSON.stringify(it.v); if (seen.has(k)) continue; seen.add(k);
+          try { V = JSON.parse(k); view(); } catch (e) { out.push(k + ': ' + e.message); } }
+        V = V0; view(); return out; });
+      if (bad.length) errs.push('screens: ' + bad.slice(0, 5).join(' | '));
+      console.log('manager: menu screens checked');
     }
   } catch (e) { errs.push(e.message); }
   await b.close();

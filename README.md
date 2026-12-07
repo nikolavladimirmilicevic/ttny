@@ -1398,3 +1398,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Your assistant's read of a player holds for a month (it changed every day), so the side he picks stays settled from game to game and changes for form, fitness or a better man, not by chance.
 
 - Cup rotation: other clubs rest their five most-used men in an early cup round against a clearly weaker side, and in the League Cup against anyone not stronger. A big club away at a Championship side now wins about four in five cup ties instead of nearly all of them, so upsets happen.
+
+- Bug fix: the league Player Stats and Awards pages failed to open since this morning (a note in the code swallowed a line). The smoke test now opens every screen of the menu after a match, so a broken screen stops a release.
