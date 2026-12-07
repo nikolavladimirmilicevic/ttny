@@ -1407,3 +1407,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Match engine, shots and chances: the stronger side still has more of the ball and more shots, but a mismatch no longer runs away with it. Possession and chance-making level off sooner, and the finish of a chance no longer gets an extra edge for the better side (a striker against a keeper counts as it is). A giant at home to a bottom side now gets about 18 shots to 7 and wins about four in five, not nineteen in twenty. Close games are as before. Goals about 2.8 a game, home wins about 45%, draws about a quarter, the Premier League spreads about 85 to 31 over many seasons of matches. LaLiga's top two now finish around 90 instead of 100.
 
 - Awards as things stand: the Golden Boot counts league goals, as the end-of-season award does (it counted every competition).
+
+- When your assistant rests your regulars for a cup tie, the news says who sits it out, so you can pick the side yourself instead.
