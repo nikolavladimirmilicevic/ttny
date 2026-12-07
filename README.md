@@ -1370,3 +1370,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Fixtures on a phone: results and odds fit the screen (smaller boxes, no sideways scroll).
 
 - Fairness for your backroom: an average physio, fitness coach and medical set-up now work as well as at any other club, a good one better. Before, even an average set-up healed men faster, kept them fitter and cut injuries by a sixth, and a delegated Arsenal ran away with the league (14 to 23 points clear) though the match engine alone made them only slightly better than the rest.
+
+- Phones: page titles with a funds or action box keep the whole title (the box goes under it). Scouts show their job under the name. Your money, Spend it and takeover prices fit. The international games report is shorter (Sub, goals as a number, the competition hidden on phones).
