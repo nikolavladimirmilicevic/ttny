@@ -1374,3 +1374,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Phones: page titles with a funds or action box keep the whole title (the box goes under it). Scouts show their job under the name. Your money, Spend it and takeover prices fit. The international games report is shorter (Sub, goals as a number, the competition hidden on phones).
 
 - Bug: the league Player Stats lists and the season awards (Golden Boot, Playmaker, Player and Young Player of the Season) counted players from every league in the game, so a Partizan or Serie A man could top the Premier League lists. Now only the league's own players count.
+
+- Records: most league goals and assists in a season count only seasons played for a club of this league (before, men of every league in the game could appear).
