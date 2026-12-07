@@ -395,6 +395,9 @@ try:
         TM_SQUADS = {c: set(v) for c, v in (_tm.get('squads') or {}).items()}
 except Exception:
     TM_FACTS, TM_SQUADS = {}, {}
+# Transfermarkt's country names where the game (the API) spells them differently
+TM_NAT = {"Cote d'Ivoire": "Côte d'Ivoire", 'DR Congo': 'Congo DR', 'Bosnia-Herzegovina': 'Bosnia and Herzegovina', 'Czech Republic': 'Czechia',
+          'Korea, South': 'Korea Republic', 'Ireland': 'Republic of Ireland', 'The Gambia': 'Gambia', 'Curacao': 'Curaçao'}
 TRAIT_PTS = 3
 try:
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cm_traits.json'), encoding='utf-8') as _f:
@@ -1150,6 +1153,8 @@ def unify(out, world, people, squads, lastseen, season, today):
             if t.get('ht'): x['ht'] = t['ht']
             if t.get('ft'): x['ft'] = t['ft']
             if t.get('name'): x['n'] = t['name']   # the name Transfermarkt gives him, where the API's is short of it
+            if t.get('nat') and (x.get('nat_guess') or not x.get('nat')):   # his citizenship from a squad page, where ours was only a guess
+                x['nat'] = TM_NAT.get(t['nat'], t['nat']); x.pop('nat_guess', None)
             if t.get('pos') and x.get('prim') != t['pos']:
                 x['prim'] = t['pos']; x['pos'] = [t['pos']] + [q for q in (x.get('pos') or []) if q != t['pos']]
     print(f'  every player modelled alike; {moved} moved and {added} new from the API squads')
