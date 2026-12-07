@@ -1409,3 +1409,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Awards as things stand: the Golden Boot counts league goals, as the end-of-season award does (it counted every competition).
 
 - When your assistant rests your regulars for a cup tie, the news says who sits it out, so you can pick the side yourself instead.
+
+- The other Premier League clubs below the top now do their business in a window the way your director of football does: now and then one signs a man who walks into its side, at a price it can pay. A delegated Everton had bought three starters in the first weeks while its rivals stood still, and finished second.
