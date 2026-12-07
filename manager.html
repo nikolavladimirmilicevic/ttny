@@ -2846,7 +2846,7 @@ function minute(M){
   shoutTick(M);
   const H = M.H, Aw = M.A, uh = units(H, M), ua = units(Aw, M);
   // possession: the midfields; pressing hurts a short-passing side; men behind the ball give it away
-  let x = ((uh.mid - ua.mid) / 39 + (uh.cre - ua.cre) / 70) * ENGS;
+  let x = engS((uh.mid - ua.mid) / 39 + (uh.cre - ua.cre) / 70, 1, .7);
   if (Aw.t.press && H.t.pass === 2) x -= .08; if (H.t.press && Aw.t.pass === 2) x += .08;
   if (H.t.mbb) x -= .15; if (Aw.t.mbb) x += .15;
   const att = Math.random() < logit(x) ? H : Aw, def = att === H ? Aw : H, u1 = att === H ? uh : ua, u2 = att === H ? ua : uh;
@@ -2867,7 +2867,7 @@ function minute(M){
       if (Math.random() < .62 + (read - A(fw.p, 'oa')) / 60){ att.off++; if (M.live && Math.random() < .5) say(M, att, 'minor', T([`${nm(fw)} is caught offside. The trap works.`, `The line steps up and ${nm(fw)} is offside.`, `Flag up: ${nm(fw)} went too early.`, `${nm(fw)} is played offside by a well-drilled back line.`])); zone = 1; }
       else { say(M, att, '', T([`${nm(fw)} times his run and beats the offside trap!`, `${nm(fw)} stays onside and is through!`, `The trap fails and ${nm(fw)} is clean through!`, `${nm(fw)} beats the line, and it is one on one!`])); shot(M, att, def, u1, u2, 'offside', fw); }
     } else {
-      const q = logit((u1.att * .55 + u1.cre * .45 - u2.def) / 40 * ENGS);
+      const q = logit(engS((u1.att * .55 + u1.cre * .45 - u2.def) / 40, .59, .4));
       // game state: a side three up eases off and keeps the ball, one two up late on sits a little deeper
       const lead = att.goals - def.goals, late = M.half === 2 && M.min >= 70, ease = lead >= 3 ? .62 : lead === 2 && late ? .88 : lead === 1 && late ? .86 : lead === -1 && late ? 1.15 : lead === 0 && M.half === 2 && M.min >= 75 ? .88 : 1;   // late on: one up protects it, one down goes for it, level settles
       if (Math.random() < q * .925 * ease){
@@ -2949,7 +2949,10 @@ function penKick(M){
   if (done || so.n >= 60){ if (so.h === so.a) so[Math.random() < .5 ? 'h' : 'a']++; M.pens = [so.h, so.a]; finish(M); }
 }
 var HADV = [6.4, 4.8, 4.0];
-var ENGS = 1.45;   // how much the gap between two sides counts in a match (possession, chances, finishing against the keeper)   // home advantage in the match engine (attack, midfield, defence units)
+var ENGS = 1.45;   // how much the gap between two sides counts in a match (possession, chances, finishing against the keeper)
+// ... a close gap counts about ENGS times, a mismatch (a giant against the bottom side) less than in a straight line: it levels off
+// (a: the ceiling, b: how soon), so no side runs away with a league at 100 points
+const engS = (v, a, b) => a * ENGS / 1.45 * Math.tanh(v / b);   // home advantage in the match engine (attack, midfield, defence units)
 function finish(M){
   M.over = true;
   if (M.agg) say(M, null, '', `On aggregate: ${esc(club(M.h).name)} ${M.H.goals + M.agg[0]}-${M.A.goals + M.agg[1]} ${esc(club(M.a).name)}.`);
@@ -4494,7 +4497,7 @@ function awFinish(k){
 const chStr = id => { const c = club(id), sq = squadOf(id); if (!sq.length) return c.q || 70;
   const best = sq.map(p => ovrNow(p)).sort((a, b) => b - a).slice(0, 14); return .5 * (c.q || 70) + .5 * (best.reduce((t, v) => t + v, 0) / best.length - 1.5); };
 function poisson(l, r){ let k = 0, p = Math.exp(-l), s = p; const u = r(); while (u > s && k < 9){ k++; p *= l / k; s += p; } return k; }
-function chMatch(h, a, r, neutral, k = .1){   // .1: over a season the leagues spread as real ones (a dominant side in the 80s, the bottom in the 20s)
+function chMatch(h, a, r, neutral, k = .09){
  const d = (chStr(h) - chStr(a)) * k, e = neutral ? 0 : .13;
   return [poisson(1.28 * Math.exp(d / 2 + e), r), poisson(1.28 * Math.exp(-d / 2 - e), r)]; }
 // how far the season has run: the league's first and last match days bracket the Championship's 46 rounds

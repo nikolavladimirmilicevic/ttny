@@ -1381,7 +1381,6 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 
 - Odds refitted to the new match engine (a big favourite now gets a shorter price, as he wins more often).
 
-- The other leagues (simulated without the full engine) spread like real ones too: the strongest sides finish in the 80s, the weakest in the 20s (before, Serie A ran from about 71 down to 38). Tuned again after a full season: PSG had 98 points, so the gap counts a little less.
 
 - Transfermarkt front page of 7.12.2026: new contracts for Dan Burn (2028), Trey Nyoni (2032) and Federico Valverde (2031), Troy Parrott at €20M. The other values on the page (Haaland, Rice, Anderson, Enzo Fernández, Rogers, Yamal, Mbappé, Bellingham, Pedri, Vinicius, Olise, Lautaro, Nico Paz, Yildiz, Bastoni, Koné, Pavlović, Musiala, Upamecano, Luis Díaz, Ezzalzouli, Raphinha) and every club on it were already right. The Premier League, LaLiga, Serie A and Bundesliga tables and the Premier League results match the API. The goal lists showed a gap: 13 Premier League matches between two clubs outside the ranked list (Everton, Fulham, Hull, Ipswich, Coventry, Brentford, Leeds) never had their line-ups and goals fetched. The data bot now fetches every match of the game's league.
 
@@ -1402,3 +1401,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Bug fix: the league Player Stats and Awards pages failed to open since this morning (a note in the code swallowed a line). The smoke test now opens every screen of the menu after a match, so a broken screen stops a release.
 
 - Your assistant rotates in the cups too, when he picks the side and you have left resting tired men to him: in an early round against a weaker side (and in the League Cup against anyone not stronger) your five most-used men sit it out. Pick the side yourself and nothing changes.
+
+- Correction: the other leagues play their matches through the full match engine too (not the simple model tuned this morning, which only covers a few fallbacks and is back as it was). The engine now levels off for mismatches: a close gap counts more than before, a giant against the bottom side no more than it did. The Premier League spreads about 88 to 31 over many seasons of matches, goals stay about 2.8 a game. The strongest sides abroad (PSG, Barcelona, Real Madrid, Inter) still often reach 90 points, as their squads tower over their leagues in the data.
