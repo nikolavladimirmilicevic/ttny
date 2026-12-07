@@ -1380,3 +1380,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Match engine: the gap between two sides counts more (possession, chances and finishing against the keeper, all by the same factor). Over many seasons of matches alone the Premier League now spreads like the real one, about 87 points at the top and 26 at the bottom (it was 79 and 36). Goals stay about 2.8 a game, home wins about 46%, draws about 25%.
 
 - Odds refitted to the new match engine (a big favourite now gets a shorter price, as he wins more often).
+
+- The other leagues (simulated without the full engine) spread like real ones too: the strongest sides finish around 80 to 88, the weakest around 20 to 30 (before, Serie A ran from about 71 down to 38).
