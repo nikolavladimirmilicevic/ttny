@@ -1420,3 +1420,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 
 - Goalkeepers: a club no longer sells or releases a keeper that would leave it with fewer than two, and a club short of keepers signs one at once (a free agent, or one a smaller club can spare). Before this, by the second season some clubs played an outfield man in goal and the league averaged 4 to 5 goals a game. Your director of football keeps two keepers too and shortlists one when needed, and your assistant warns you each month if you have fewer than two.
 - Saves: attribute changes that round to nothing are no longer written.
+
+- Squad balance: the other clubs keep a minimum in every line (two keepers, three centre-backs, two full-backs, three central midfielders, two wide men, two forwards). No club takes a man that would leave the seller under it, academies bring youngsters through where a squad is short, and in a window a club under its minimum at centre-back, in central midfield, out wide or up front signs a squad player there. Your director of football keeps the same minimum when he sells.

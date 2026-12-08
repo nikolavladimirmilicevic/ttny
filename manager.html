@@ -4575,7 +4575,7 @@ function retireAndIntake(){
   for (const c of D.allClubs || D.clubs){
     const rr = rng(`yi-${c.id}-${S.season}-${S.seed}`), n = (LG.has(c.id) ? 2 + (rr() < .4 ? 1 : 0) : 1 + (rr() < .5 ? 1 : 0)) + (c.id === me() && (S.fac || {}).youth ? 1 : 0) - (c.id === me() && S.yiS === S.season - 1 ? 99 : 0), n2 = c.id === me() ? n : Math.max(n, Math.min(6, gone[c.id] || 0));   // your own intake came in March
     for (let k = 0; k < n2; k++){
-      const prim = POSS[Math.floor(rr() * POSS.length)], tmpls = D.all.filter(p => p.prim === prim && p.a), t = tmpls[Math.floor(rr() * tmpls.length)];
+      const prim = c.id === me() ? POSS[Math.floor(rr() * POSS.length)] : youthPrim(c.id, rr, POSS), tmpls = D.all.filter(p => p.prim === prim && p.a), t = tmpls[Math.floor(rr() * tmpls.length)];
       if (!t) continue;
       const age = 16 + (rr() < .5 ? 1 : 0), ovr = Math.round(50 + rr() * 10 + (c.q - 75) * .4 + (rr() < .08 ? 8 : 0) + (c.id === me() ? ((S.fac || {}).youth || 0) * 2.5 : 0)), drop = t.ovr - ovr;
       const a = {}; for (const [key, v] of Object.entries(t.a)) a[key] = clamp(Math.round(v - drop * (GK_KEYS.includes(key) === (prim === 'GK') ? 1 : .6) + (rr() - .5) * 6), 40, 99);
@@ -7645,7 +7645,13 @@ function depthTarget(seen){
    for that place from a club below it, young enough to last. Without this an old star simply fades and nobody replaces him */
 // a club keeps two keepers: the other clubs do not take one that would leave it fewer
 const gkN = cid => squadOf(cid).filter(p => p.prim === 'GK').length;
-const gkSafe = p => p.prim !== 'GK' || !p.club || p.club === me() || gkN(p.club) > 2;
+// and the same for every line: three centre-backs, two full-backs, three central midfielders, two wide men, two forwards
+const ROLEK = p => p.prim === 'GK' ? 'GK' : p.prim === 'CB' ? 'CB' : p.prim === 'LB' || p.prim === 'RB' ? 'FB' : p.prim === 'DMF' || p.prim === 'CMF' ? 'CM' : p.prim === 'CF' || p.prim === 'SS' ? 'CF' : 'W';
+const ROLEMIN = { GK: 2, CB: 3, FB: 2, CM: 3, CF: 2, W: 2 };
+let RCC = null;
+const roleCnt = () => { const arr = D.pool || D.players, k = CLUBV + ':' + arr.length; if (RCC && RCC.k === k) return RCC.m;
+  const m = new Map(); for (const p of arr){ if (!p.club) continue; let o = m.get(p.club); if (!o) m.set(p.club, o = {}); const r = ROLEK(p); o[r] = (o[r] || 0) + 1; } RCC = { k, m }; return m; };
+const gkSafe = p => !p.club || p.club === me() || ((roleCnt().get(p.club) || {})[ROLEK(p)] || 0) > ROLEMIN[ROLEK(p)];
 /* a club left with fewer than two keepers (sold, released, retired, injured for good) signs one straight away: a free
    agent first, else a keeper a smaller club can spare (an emergency signing, allowed outside the windows too) */
 function aiGkFix(){
@@ -7661,6 +7667,25 @@ function aiGkFix(){
     if (from) n.set(from, n.get(from) - 1); n.set(c.id, have + 1);
     moveP(p, c.id, from ? roundFee(p.val * 1e6 * 1.1) : 0);
     if (LG.has(c.id)) news('comp', `${c.name} sign a goalkeeper`, `${esc(c.name)} were short of goalkeepers and have signed <b>${esc(p.n)}</b>${from ? ` from ${esc(club(from).name)}` : ' on a free transfer'}.`, { id: p.id });
+  }
+}
+// the other clubs' academies bring through men where the squad is short (a line under its minimum and one more), else anywhere
+const ROLEPOS = { GK: ['GK'], CB: ['CB'], FB: ['LB', 'RB'], CM: ['DMF', 'CMF'], CF: ['CF'], W: ['LMF', 'RMF', 'LWF', 'RWF', 'AMF'] };
+function youthPrim(cid, rr, POSS){ const o = roleCnt().get(cid) || {}, need = Object.keys(ROLEMIN).filter(k => k !== 'GK' && (o[k] || 0) < ROLEMIN[k] + 1);
+  if (need.length && rr() < .75){ const L = ROLEPOS[need[Math.floor(rr() * need.length)]]; return L[Math.floor(rr() * L.length)]; }
+  return POSS[Math.floor(rr() * POSS.length)]; }
+// in a window, a club under its minimum in a line (centre-backs, central midfield, wide men, forwards) signs a squad player there
+function aiRoleFix(){
+  if (S.rfW && daysBetween(S.rfW, S.date) < 7) return; S.rfW = S.date;
+  const RC = roleCnt(), have = new Set();
+  for (const c of D.allClubs || D.clubs){ if (!c || c.id === me() || EU.has(c.id)) continue; const o = RC.get(c.id) || {};
+    const k = ['CB', 'CM', 'CF', 'W'].find(r => (o[r] || 0) < ROLEMIN[r]); if (!k || squadOf(c.id).length >= 33) continue;
+    const q = c.q || 70, cap = Math.max(4e6, (q - 60) * 3.5e6) * Math.sqrt(lgWealth(c.id)), top = q - 1, fits = p => ROLEK(p) === k && !have.has(p.id) && p.age >= 18 && p.age <= 31 && ovrNow(p) <= top && ovrNow(p) >= q - 14;
+    const fa = (D.fa || []).filter(fits), pool = (D.pool || []).filter(p => p.club && p.club !== c.id && p.club !== me() && C.has(p.club) && !EU.has(p.club) && (club(p.club).q || 60) <= q && p.val * 1e6 <= cap && !onLoan(p) && !newSign(p) && !(S.loans || {})[p.id] && !(S.moves || {})[p.id] && fits(p) && gkSafe(p));
+    const best = L => L.sort((a, b) => ovrNow(b) - ovrNow(a))[0], f = best(fa), b = best(pool), p = f && (!b || ovrNow(f) >= ovrNow(b) - 3) ? f : b;
+    if (!p) continue; have.add(p.id);
+    const from = p.club; S.con[p.id] = { y: S.season + 2 + Math.floor(Math.random() * 2), w: from ? wageDemand(p) : faWage(p) };
+    moveP(p, c.id, from ? roundFee(p.val * 1e6 * (1 + Math.random() * .3)) : 0);
   }
 }
 function aiWeekBuy(){
@@ -7708,6 +7733,7 @@ function transferTick(){
   if (!open) return;
   const days = Math.max(1, Math.min(14, daysBetween(S.lastTr || S.date, S.date))); S.lastTr = S.date;
   try { aiWeekBuy(); } catch (e) { console.warn(e); }
+  try { aiRoleFix(); } catch (e) { console.warn(e); }
   for (let k = 0; k < days; k++){
     aiBidDay();
     // the other clubs' business: a player who would be a regular for the buyer and is not one for the seller
@@ -10705,7 +10731,7 @@ function dofTick(){
   const d = dofOf(); if (!d) return; const ft = firstTeam(me());
   // bids for the men outside the first team: a fair price agreed, the sale goes through two days later unless you stop it
   sellAgreed(false);
-  if (whoDoes('sell') === 'dof') for (const o of S.offers || []){ const p = P.get(o.id); if (o.st !== 'open' || o.loan || o.agD || o.mine || !p || p.club !== me() || ft.has(p.id) || p.prim === 'GK' && gkN(me()) <= 2) continue;
+  if (whoDoes('sell') === 'dof') for (const o of S.offers || []){ const p = P.get(o.id); if (o.st !== 'open' || o.loan || o.agD || o.mine || !p || p.club !== me() || ft.has(p.id) || ((roleCnt().get(me()) || {})[ROLEK(p)] || 0) <= ROLEMIN[ROLEK(p)]) continue;   // he would leave the squad short in his line
     const want = askingPrice(p) * (1 - (d.mm - 10) * .012), i = S.offers.indexOf(o);
     if (o.fee >= want * .92){ o.agD = windowOpen() ? [day(S.date, 2), winEnd()].sort()[0] : S.date; news(SR, `${p.n}: a sale agreed`, `${esc(d.n)} has agreed to sell <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}: a fair price for a man outside your first team. The deal goes through on ${fmtDate(o.agD)} unless you stop it.`, { do: [['Stop the sale', 'sellStop', i]], go: [{ l: 'His Transfer screen', v: { s: 'player', id: p.id, tab: 'tr' } }] }); }
     else { o.st = 'rej'; try { bidRefused(o); } catch (e) {} news(SR, 'Bid turned down', `${esc(d.n)} has turned down ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b>: not enough.`); } }
