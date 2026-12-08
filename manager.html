@@ -2380,12 +2380,17 @@ function bestXI(cid, form, rest, jq, sl){
 function bestForm(cid, rest, jq){ let best = FORM_ORDER[0], bv = -Infinity; for (const f of (cid === me() ? FORM_ORDER : ALL_ORDER)){ const v = bestXI(cid, f, rest, jq).score; if (v > bv){ bv = v; best = f; } } return best; }
 // the armband on the day: your captain if he plays, else the vice-captain, else a man you picked for it, else the senior man
 function capSync(t){ if (!t || !me() || t !== S.tac[me()]) return; const xi = t.xi.filter(Boolean); if (!xi.length) return; t.set = t.set || {};
-  const c = S.capt && [S.capt.c, S.capt.v].find(id => id && xi.includes(id)); const want = c || (t.set.capM && xi.includes(t.set.capM) ? t.set.capM : xi.includes(t.set.cap) ? t.set.cap : setPieces(me(), t.xi).cap);
+  const c = S.capt && [S.capt.c, S.capt.v].find(id => id && xi.includes(id)); const want = c || (t.set.capM && xi.includes(t.set.capM) ? t.set.capM : setPieces(me(), t.xi).cap);   // a stand-in is picked afresh each time, never left over from an old side
   if (want && t.set.cap !== want) t.set.cap = want; }
+/* who takes the armband when the captain and his vice are both out: a leader, with years and time at the club behind him.
+   A man who joined less than half a year ago, or one under 23, gets it only if there is nobody else */
+function capScore(p){ const jd = (S.joinD || {})[p.id], moved = S.moves && S.moves[p.id] !== undefined;
+  const days = jd ? daysBetween(jd, S.date) : p.jn && /^\d{4}-\d\d-\d\d/.test(p.jn) && !moved ? Math.max(0, daysBetween(p.jn, S.date)) : moved ? 0 : 1500;
+  return A(p, 'ld') + Math.min(p.age, 33) * .8 + Math.min(days, 1800) / 365 * 3 + ovrNow(p) / 8 - (days < 180 ? 15 : 0) - (p.age < 23 ? 12 : 0); }
 function setPieces(cid, xi){
   const L = xi.filter(Boolean).map(id => P.get(id)), best = k => (L.filter(p => p.prim !== 'GK').sort((a, b) => A(b, k) - A(a, k))[0] || {}).id;
   const cpt = cid === me() && S.capt ? [S.capt.c, S.capt.v].find(id => id && L.some(p => p.id === id)) : null;
-  const cap = cpt ? P.get(cpt) : L.slice().sort((a, b) => (b.age + ovrNow(b) / 4) - (a.age + ovrNow(a) / 4))[0];
+  const cap = cpt ? P.get(cpt) : L.slice().sort((a, b) => capScore(b) - capScore(a))[0];
   return { cap: cap && cap.id, pen: best('pk'), fk: best('pk'), cor: best('cu') };
 }
 /* other clubs' coaches are held to no list: each builds whatever shape suits his squad best. He starts from the best
@@ -11739,7 +11744,7 @@ function pressQs(kind, ctx){
     if (windowOpen()) ex('The window is open. Are you looking to strengthen?', [A("If the right player is there, yes.", 'Calm', { b: .5 }), A("I'm happy with what I have.", 'Backing', { t: 1.5, f: -.5 }), A("We need two or three more. The board know it.", 'Honest', { t: -1, b: -1, f: 1 })]);
     if (kind === 'pre' && ctx.opp){ const star = squadOf(ctx.opp).filter(p => p.prim !== 'GK' && !onLoan(p)).sort((a, b) => ovrNow(b) - ovrNow(a))[0];
       if (star) ex(`${star.n} is their danger man. How do you stop him?`, [A("We have a plan for him. You'll see on the day.", 'Confident', { t: 1, n: .004 }), A("We worry about ourselves, not about one player.", 'Calm', { t: 1 }), A("He's a great player, but so are mine.", 'Bold', { t: 2, n: .006, bold: 1 })]); }
-    const cap = (S.tac[me()] && S.tac[me()].set && S.tac[me()].set.cap) ? P.get(S.tac[me()].set.cap) : null;
+    const cap = S.capt && S.capt.c && P.get(S.capt.c) && P.get(S.capt.c).club === me() ? P.get(S.capt.c) : (S.tac[me()] && S.tac[me()].set && S.tac[me()].set.cap) ? P.get(S.tac[me()].set.cap) : null;   // the club captain; a stand-in only when there is none
     if (cap && cap.club === me()) ex(`What does ${cap.n} mean to this side as captain?`, [A("Everything. He leads by example.", 'Praise', { p: [cap.id, 4], t: .5 }), A("He's one voice among many leaders here.", 'Calm', { t: 1 }), A("He knows what I expect from him.", 'Demanding', { p: [cap.id, -1] })]);
     const fans = S.fans ?? 60;
     if (fans < 45) ex('The supporters have been critical lately. What do you say to them?', [A("They have every right. We'll give them something to cheer.", 'Humble', { f: 3, t: .5 }), A("We need them behind us, not against us.", 'Defiant', { f: -2, t: 1 }), A("I understand them. Judge us in May.", 'Calm', { f: 1 })]);

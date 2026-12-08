@@ -1450,3 +1450,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Same surnames: two men of one club with the same surname are told apart everywhere their surname is shown (scorers, match reports, commentary, the album): J. Martínez and L. Martínez, or the whole first name when the initials match too.
 
 - Player links: the names in the tactics list open the player (the rest of the row still picks and drags him), and on the match screens the substitutions in the key moments and the bench (both men of each change) are links too.
+
+- The armband when the captain and his vice are both out: it goes to a leader with years and time at the club behind him (leadership, age, time at the club), picked afresh for each side rather than left over from an old one. A man who joined less than half a year ago, or one under 23, gets it only when there is nobody else. The press ask about your club captain, and about a stand-in only when there is none.
