@@ -381,7 +381,7 @@ tr.me td{background:rgba(79,209,139,.10)}
 .mteams .t{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;font:600 22px/1.1 var(--display);text-transform:uppercase;border-radius:14px}
 .mteams .t b{font:700 34px/1 var(--display);background:rgba(0,0,0,.2);padding:2px 10px;border-radius:8px}
 @media(max-width:600px){.mteams .t{font-size:15px;padding:8px 10px}.mteams .t b{font-size:24px}}
-.msc{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;font-size:13px;min-height:20px}.msc.mtop{margin:8px 2px 6px;gap:20px}.msc .mgl,.msc .mevs{line-height:20px;min-height:20px}.msc .mgl+.mevs{margin-top:2px}.msc .mevs:first-child{margin-top:0}.msc .mevs{font-size:13px}.msc .h .mevs{justify-content:flex-end}
+.msc{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;font-size:13px;min-height:20px}.msc.mtop{margin:8px 2px 6px;gap:4px 20px}.msc .mrow{display:flex;flex-wrap:wrap;gap:2px 14px;line-height:20px;align-items:center}.msc .mrow.h{justify-content:flex-end}.msc .mrow.c,.msc .mrow.i{color:var(--muted)}.msc .ball{font-style:normal;font-size:12px;line-height:1}.msc .mgl,.msc .mevs{line-height:20px;min-height:20px}.msc .mgl+.mevs{margin-top:2px}.msc .mevs:first-child{margin-top:0}.msc .mevs{font-size:13px}.msc .h .mevs{justify-content:flex-end}
 .sg{white-space:nowrap}.mevs{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:3px;color:var(--muted);font-size:12.5px}.mev{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .cd{display:inline-block;width:9px;height:12px;border-radius:2px;flex:0 0 9px}.cd.y{background:#F2C94C}.cd.r{background:#E5484D}.cd.i{width:12px;height:12px;flex-basis:12px;border-radius:50%;background:#fff;color:#E5484D;font:900 11px/12px var(--body);text-align:center;font-style:normal}
 .mtabs{flex-wrap:nowrap}.mtabs button{min-width:0;flex:1 1 0;padding:7px 6px;font-size:13px}@media (max-width:560px){.mtabs{padding:3px;gap:1px}.mtabs button{padding:6px 2px;font-size:11px;letter-spacing:0}}
@@ -12217,7 +12217,7 @@ function viewMatch(){
     <div class="date" style="margin-top:6px"><span class="small"><span class="mh">Commentary </span>Speed</span></div>${SPEEDS.map(([, n], i) => `<button class="sb ${SPEED === i ? 'on' : ''}" data-spd="${i}" style="padding:5px 3px;font-size:11.5px">${n.replace('Very ', '<span class="mh">Very </span><i class="moi">V. </i>')}</button>`).join('')}`;
   mframe(side, `<div class="mteams"><div class="t ${fresh && last.cid === M.h ? 'gfl2' : ''}" style="background:${kh};color:${kh2}${fresh ? fd : ''}">${crest(M.h, 'mcr')}<span>${esc(club(M.h).name)}</span><b>${M.H.goals}</b></div><div class="t aw ${fresh && last.cid === M.a ? 'gfl2' : ''}" style="background:${ka};color:${ka2}${fresh ? fd : ''}"><b>${M.A.goals}</b><span>${esc(club(M.a).name)}</span>${crest(M.a, 'mcr')}</div></div>${aggLine(M)}
     ${M.so && M.so.n ? `<p class="c yel pso" style="margin:2px 0"><span>${M.so.log.filter(z => z[0] === 'h').map(z => z[1] ? '●' : '○').join(' ')}</span><b>Penalties: ${M.so.h}-${M.so.a}</b><span>${M.so.log.filter(z => z[0] === 'a').map(z => z[1] ? '●' : '○').join(' ')}</span></p>` : M.pens ? `<p class="c yel" style="margin:2px 0"><b>Penalties: ${M.pens[0]}-${M.pens[1]}</b></p>` : ''}
-    ${(() => { const ih = incLines(M, 'h'), ia = incLines(M, 'a'); return ih || ia ? `<div class="msc mtop"><div class="h">${ih}</div><div>${ia}</div></div>` : ''; })()}
+    ${incGrid(M)}
     <nav class="tabs mtabs">${tabs.map(([k, n]) => `<button data-mt="${k}" class="${MTAB === k ? 'on' : ''}">${n}</button>`).join('')}</nav>
     <section class="pane" id="mpanel">${panelBody}</section>`);
   const on = (id, f) => { const el = $('#' + id); if (el) el.addEventListener('click', f); };
@@ -12254,6 +12254,18 @@ function incLines(M, side){
   const ic = { yel: '<i class="cd y" title="Yellow card"></i>', red: '<i class="cd r" title="Red card"></i>', inj: '<i class="cd i" title="Injured">+</i>' };
   const ev = [...by.values()].map(x => `<span class="mev">${ic[x.k]}${x.id ? `<span class="lk" data-lp="${x.id}">${esc(surname(P.get(x.id) ? P.get(x.id).n : x.t))}</span>` : esc(x.t)} ${x.m.join(', ')}${/2nd yellow/.test(x.t) ? ' <span class="dim">(2nd yellow)</span>' : ''}</span>`);
   return `${g ? `<div class="mgl">${g}</div>` : ''}${ev.length ? `<div class="mevs">${ev.join('')}</div>` : ''}`;
+}
+/* under the scoreboard: the goals level with the goals (a ball each), the cards with the cards (a card in its colour), the
+   injuries with the injuries (a cross), the home side's on the left towards the middle, the away side's on the right; a row
+   only when there is something in it */
+function incGrid(M){
+  const goals = side => { const by = new Map(); for (const g of M.hs || []) if (g.side === side){ if (!by.has(g.id)) by.set(g.id, []); by.get(g.id).push(`${g.l}'${g.how === 'pen' ? ' (pen)' : g.how === 'og' ? ' (og)' : ''}`); }
+    return [...by].map(([id, m]) => { const p = P.get(id); return `<span class="mev"><i class="ball" title="Goal">⚽</i><span class="lk" data-lp="${id}">${esc(p ? surname(p.n) : '?')}</span> ${m.join(', ')}</span>`; }); };
+  const ic = { yel: '<i class="cd y" title="Yellow card"></i>', red: '<i class="cd r" title="Red card"></i>', inj: '<i class="cd i" title="Injured">+</i>' };
+  const evs = (side, kinds) => { const by = new Map(); for (const x of M.inc || []) if (x.side === side && kinds.includes(x.k)){ const key = x.k + (x.id || x.t); if (!by.has(key)) by.set(key, { ...x, m: [] }); by.get(key).m.push(`${x.l}'`); }
+    return [...by.values()].map(x => `<span class="mev">${ic[x.k]}${x.id ? `<span class="lk" data-lp="${x.id}">${esc(surname(P.get(x.id) ? P.get(x.id).n : x.t))}</span>` : esc(x.t)} ${x.m.join(', ')}${/2nd yellow/.test(x.t) ? ' <span class="dim">(2nd yellow)</span>' : ''}</span>`); };
+  const rows = [[goals('h'), goals('a'), 'g'], [evs('h', ['yel', 'red']), evs('a', ['yel', 'red']), 'c'], [evs('h', ['inj']), evs('a', ['inj']), 'i']].filter(([h, a]) => h.length || a.length);
+  return rows.length ? `<div class="msc mtop">${rows.map(([h, a, k]) => `<div class="h mrow ${k}">${h.join('')}</div><div class="mrow ${k}">${a.join('')}</div>`).join('')}</div>` : '';
 }
 function scorerLine(hs, side){
   const by = new Map(); for (const g of hs || []) if (g.side === side){ if (!by.has(g.id)) by.set(g.id, []); by.get(g.id).push(`${g.l}'${g.how === 'pen' ? ' (pen)' : g.how === 'og' ? ' (og)' : ''}`); }

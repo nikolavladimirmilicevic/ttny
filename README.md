@@ -1478,3 +1478,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Match screen: the away side's half of the scoreboard is mirrored (its score beside the home side's, its crest at the outer edge), and the scorers, cards and injuries stand right under it on every page of the match, above the tabs (no longer repeated in the full-time panel).
 
 - Match screen: the scorers and the cards under the scoreboard line up row by row, with a clear gap between the two sides.
+
+- Under the scoreboard each kind of event has its own row, level across the two sides: the goals (a ball each), then the cards (a card in its colour), then the injuries (a cross). A row shows only when there is something in it.
