@@ -1466,3 +1466,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Copa del Rey, DFB-Pokal and Coupe de France: before the quarter-finals the bigger clubs are drawn against the smaller ones, and the smaller club is at home, as in the real cups. From the quarter-finals the draw is open.
 
 - Supercoppa Italiana and Supercopa de España: a final four in January at a neutral ground, as in the real competitions: last season's champions, runners-up and the two cup finalists, the champions against the beaten cup finalists and the runners-up against the cup winners, on two days in a row, the final three days later, on dates clear of the four clubs' league games. England and the others keep their one match before the season.
+
+- Loans out: abroad only to a top flight of the big five, or to a second tier in the player's own country. A young man with no club at his level goes to one of the nearest clubs at home (an Inter youngster to Serie B, not to Ligue 2).
