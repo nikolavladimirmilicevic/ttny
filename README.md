@@ -1422,3 +1422,6 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Saves: attribute changes that round to nothing are no longer written.
 
 - Squad balance: the other clubs keep a minimum in every line (two keepers, three centre-backs, two full-backs, three central midfielders, two wide men, two forwards). No club takes a man that would leave the seller under it, academies bring youngsters through where a squad is short, and in a window a club under its minimum at centre-back, in central midfield, out wide or up front signs a squad player there. Your director of football keeps the same minimum when he sells.
+
+- Surplus sales: a club trimming its squad lets go the men it would keep least, weighing their value as well as their level, so a costly first-teamer is no longer sold off as surplus. The buyer must suit the player and be able to pay (no more internationals sold to third-tier sides for 40 million), and can be abroad. Academy players under 21 no longer count towards a full squad.
+- The Home screen keeps each paragraph of the match preview in one column.
