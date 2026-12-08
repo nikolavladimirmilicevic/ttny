@@ -1428,3 +1428,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 
 - Squad screen: a Coach Report view (beside Contracts) lists your whole squad with your assistant's grades for ability now and potential, the role he sees for each man in your side and his personality. The grades are the same as on each player's Coach Report, and both columns sort.
 - Data: a player listed with his names in the other order (Kim Ye-geon and Ye-geon Kim at Red Star, Wei Xiangxin and Xiangxin Wei in France) is one man again, with the API's record and Transfermarkt's facts. Transfermarkt's spellings of countries (Cote d'Ivoire, Bosnia-Herzegovina, DR Congo, Korea, South and others) become the game's in every league, so 300 players have the right nationality and flag.
+
+- Coach grades: no note beside the potential grade (past his peak) on the player's Coach Report or the squad's Coach Report view.
