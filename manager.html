@@ -2579,7 +2579,9 @@ function sideOf(cid, home){
   const on = t.xi.map((id, i) => id && P.get(id) ? { id, p: P.get(id), pos: slots[i][0], e: 100, st: A(P.get(id), 'st') } : null).filter(Boolean);
   // never fewer than eleven while the club has men: the empty places go to whoever is left (hurt or not), so a match always has two sides
   if (on.length < 11 && slots){ const inXI = new Set(on.map(x => x.id)), spare = squadOf(cid).filter(p => !inXI.has(p.id) && !t.bench.includes(p.id)).concat(t.bench.map(id => P.get(id)).filter(Boolean)).filter((p, i, L) => !inXI.has(p.id) && L.indexOf(p) === i);
-    slots.forEach((sl, i) => { if (on.length >= 11 || (t.xi[i] && P.get(t.xi[i]))) return; const p = spare.shift(); if (p){ on.push({ id: p.id, p, pos: sl[0], e: 100, st: A(p, 'st') }); t.bench = t.bench.filter(x => x !== p.id); } });
+    // each empty place to the man who suits it best: fit first, a keeper in goal and nowhere else, then his ability there
+    const pickFor = code => { let bi = -1, bv = -Infinity; spare.forEach((p, k) => { const v = (avail(p.id) ? 1e4 : 0) + ((code === 'GK') === (p.prim === 'GK') ? 5e3 : 0) + (fitTier(p, code) >= 0 ? 1e3 : 0) + (fitIn(p, code) || 0); if (v > bv){ bv = v; bi = k; } }); return bi >= 0 ? spare.splice(bi, 1)[0] : null; };
+    slots.forEach((sl, i) => { if (on.length >= 11 || (t.xi[i] && P.get(t.xi[i]))) return; const p = pickFor(sl[0]); if (p){ on.push({ id: p.id, p, pos: sl[0], e: 100, st: A(p, 'st') }); t.bench = t.bench.filter(x => x !== p.id); } });
     if (on.length < 7) try { (window.__thin = window.__thin || []).push(`${S.date} ${club(cid).name} ${on.length}/${squadOf(cid).length}`); } catch (e) {} }
   return { cid, home, t, on, bench: t.bench.slice(), subs: 0, goals: 0, sh: 0, sot: 0, xg: 0, poss: 0, pa: 0, pc: 0, fouls: 0, corners: 0, off: 0, yc: 0, rc: 0, ev: {}, rate: {}, subbed: [], inj: [] };
 }
