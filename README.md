@@ -1444,3 +1444,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Loans out: your men go on loan to a club in your own country (most often), in one of the big five leagues, or in their own country's league, never to a small league abroad they have no tie to (no Inter youngsters to the Serbian second tier). The same holds for your director of football, for your staff finding a club for a man listed for loan, and for the clubs that ask to take one.
 
 - Match preview with an empty side: the match itself filled the empty places in squad order (three keepers, then the centre-backs), so the preview showed keepers in the back four. Each empty place now goes to the man who suits it best (a keeper in goal and nowhere else). Continue still asks you to fill your side before kick-off.
+
+- Coppa Italia: last season's top eight in Serie A join in the round of 16, as in the real cup; the other Serie A clubs and Serie B play the first round and the round of 32. Before this the first round paired anyone with anyone (Inter against Juventus in August) and the top clubs then had a bye. A seeded club of yours is told when it comes in.

@@ -3427,7 +3427,21 @@ function teamOfSeason(L, avg){
   const mine = xi.flat().filter(x => x.c === me());
   news('match', `Team of the Season`, `<b>Shape:</b> ${sh}.<br><b>Goalkeeper:</b> ${line(xi[0])}.<br><b>Defence:</b> ${line(xi[1])}.<br><b>Midfield:</b> ${line(xi[2])}.<br><b>Attack:</b> ${line(xi[3])}.${mine.length ? `<br>${mine.length === 1 ? `<b>${esc(P.get(mine[0].id).n)}</b> of yours makes it.` : `${mine.length} of yours make it.`}` : ''}`, { xi: xiS, f: sh, tw: Object.fromEntries(xi.flat().filter(x => tw[x.id]).map(x => [x.id, tw[x.id]])) });
 }
+/* a cup whose best clubs come in late (the Coppa Italia: last season's top eight of Serie A join in the round of 16): the
+   seeds by last season's final table (the data's for the first season), then by strength */
+function cupSeeds(){ const R = (HL() || {}).cupSeeds; if (!R || !S.cup) return null;
+  if (!S.cup.seed){ const prev = (S.past || []).filter(x => x.s === S.season - 1 && x.table).slice(-1)[0], pos = new Map(prev ? prev.table.map((r, i) => [r[0], i + 1]) : []);
+    const rk = id => pos.get(id) || (((club(id).last || {}).pos) || 99);
+    S.cup.seed = D.clubs.map(c => c.id).sort((a, b) => rk(a) - rk(b) || (club(b).q || 0) - (club(a).q || 0)).slice(0, R.n); }
+  return { ids: S.cup.seed, stage: R.stage }; }
 function cupDraw(){
+  const sd = cupSeeds(), wait = sd && S.cup.stage < sd.stage ? S.cup.alive.filter(id => sd.ids.includes(id)) : [];
+  if (wait.length){   // the seeds sit the early rounds out: the rest are paired off, an odd one out goes through
+    const rest = S.cup.alive.filter(id => !wait.includes(id)), r1 = rng(`${S.seed}-cup-${S.season}-${S.cup.stage}`);
+    for (let i = rest.length - 1; i > 0; i--){ const j = Math.floor(r1() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+    const ties = [], bye = wait.slice(); if (rest.length % 2) bye.push(rest.pop());
+    for (let i = 0; i + 1 < rest.length; i += 2) ties.push({ h: rest[i], a: rest[i + 1] });
+    return { ties, bye }; }
   const alive = S.cup.alive.slice(), r0 = rng(`${S.seed}-cup-${S.season}-${S.cup.stage}`);
   for (let i = alive.length - 1; i > 0; i--){ const j = Math.floor(r0() * (i + 1)); [alive[i], alive[j]] = [alive[j], alive[i]]; }
   const ties = []; let bye = [];
@@ -4343,7 +4357,7 @@ let HOME = 'ENG';
 // qual: for each cup, the round each of the league's places starts in (D straight into the league phase; Q1, Q2, Q3, PO)
 const LG_RULES = { ENG: { shield: 'Community Shield', shieldAt: 'Wembley Stadium', lc: true, down: 3, quota: { ucl: 5, uel: 2, uecl: 1 }, qual: { uecl: ['PO'] } },
   FRA: { shield: 'Trophée des Champions', lc: false, down: 2, barrage: true, quota: { ucl: 4, uel: 1, uecl: 1 }, qual: { ucl: ['D', 'D', 'D', 'Q3'], uecl: ['PO'] } },
-  ITA: { shield: 'Supercoppa Italiana', lc: false, down: 3, po8: true, quota: { ucl: 4, uel: 1, uecl: 1 }, qual: { uecl: ['PO'] } },
+  ITA: { shield: 'Supercoppa Italiana', cupSeeds: { n: 8, stage: 2 }, lc: false, down: 3, po8: true, quota: { ucl: 4, uel: 1, uecl: 1 }, qual: { uecl: ['PO'] } },
   ESP: { shield: 'Supercopa de España', lc: false, down: 3, po2: true, quota: { ucl: 4, uel: 1, uecl: 1 }, qual: { uecl: ['PO'] } },
   GER: { shield: 'DFL-Supercup', lc: false, down: 2, barrage: true, bar3: true, quota: { ucl: 4, uel: 1, uecl: 1 }, qual: { uecl: ['PO'] } },
   // Serbia (FSS propositions 2026/27): no super cup; after the double round robin the table splits, the top six play each other
@@ -6818,8 +6832,8 @@ function cwcGroupsHTML(W){ return `<div class="cols2">${Object.keys(W.groups).ma
 const euDrawD = () => `${S.season}-08-28`, euDrawn = () => S.date >= euDrawD();
 // a cup round is drawn a few weeks before it is played: the news then, with your opponents
 function cupDrawTick(){ if (!me() || S.ntOnly) return; S.cupDN = S.cupDN || {}; const isM = x => x.h === me() || x.a === me();
-  try { if (S.cup.stage < CN() && S.cup.alive.includes(me())){ const d = S.cupDates[S.cup.stage], k = `c${S.season}-${S.cup.stage}`; if (d && daysBetween(S.date, d) <= 30 && !S.cupDN[k]){ S.cupDN[k] = 1; const dr = cupDraw(), t = dr.ties.find(isM);
-      news('comp', `${CUP} ${cupName(S.cup.stage)}: the draw`, t ? `${esc(club(me()).name)} will play ${t.h === me() ? `<b>${esc(club(t.a).name)}</b> at home` : `away at <b>${esc(club(t.h).name)}</b>`} on ${fmtDate(d, true)}.` : `${esc(club(me()).name)} have a bye into the next round.`); } } } catch (e) {}
+  try { if (S.cup.stage < CN() && S.cup.alive.includes(me())){ const d = S.cupDates[S.cup.stage], k = `c${S.season}-${S.cup.stage}`; if (d && daysBetween(S.date, d) <= 30 && !S.cupDN[k]){ S.cupDN[k] = 1; const dr = cupDraw(), t = dr.ties.find(isM), sdW = cupSeeds();
+      if (t || !(sdW && sdW.ids.includes(me()) && S.cup.stage > 0 && S.cup.stage < sdW.stage)) news('comp', `${CUP} ${cupName(S.cup.stage)}: the draw`, t ? `${esc(club(me()).name)} will play ${t.h === me() ? `<b>${esc(club(t.a).name)}</b> at home` : `away at <b>${esc(club(t.h).name)}</b>`} on ${fmtDate(d, true)}.` : (sd0 => sd0 && sd0.ids.includes(me()) && S.cup.stage < sd0.stage ? `As one of last season's top ${sd0.ids.length}, ${esc(club(me()).name)} join the ${CUP} in the ${cupName(sd0.stage)} (${fmtDate(S.cupDates[sd0.stage], true)}).` : `${esc(club(me()).name)} have a bye into the next round.`)(cupSeeds())); } } } catch (e) {}
   try { if (S.lc && S.lc.stage < S.lc.dates.length){ const d = S.lc.dates[S.lc.stage], k = `l${S.season}-${S.lc.stage}`, t = (lcDraw() || []).find(isM); if (t && d && daysBetween(S.date, d) <= 30 && !S.cupDN[k]){ S.cupDN[k] = 1;
       news('comp', `${LC} ${LC_NAMES[S.lc.stage]}: the draw`, `${esc(club(me()).name)} will play ${t.h === me() ? `<b>${esc(club(t.a).name)}</b> at home` : `away at <b>${esc(club(t.h).name)}</b>`} on ${fmtDate(d, true)}.`); } } } catch (e) {} }
 function euDrawTick(){ if (!S.eu || S.date < euDrawD() || S.euDrawN === S.season) return; const k = euMine && euMine(); if (!k || !S.eu.c[k]) return; S.euDrawN = S.season;
