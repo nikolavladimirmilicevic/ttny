@@ -2122,7 +2122,7 @@ function intlTick(){
       for (const p of D.players.filter(x => back.has(x.id))){ const q = ps(p.id); q.away = null;
         const r = rng(`intl-${p.id}-${a}`); q.cond = Math.max(55, q.cond - 6 - Math.round(r() * 10));
         if (r() < .02 * n / 2 && !q.injD){ q.injD = 7 + Math.floor(r() * 24); if (p.club === me()) hurt.push(p); } }
-      for (const p of hurt) news('injury', `${p.n} hurt on international duty`, `<b>${esc(p.n)}</b> picked up an injury with ${esc(p.nat)} and is out for about ${Math.ceil(ps(p.id).injD / 7)} week${ps(p.id).injD > 7 ? 's' : ''}.`);
+      for (const p of hurt) news('injury', `${p.n} hurt on international duty`, `<b>${esc(p.n)}</b> picked up an injury with ${esc(p.nat)} and is out for about ${Math.ceil(injEst(p) / 7)} week${ps(p.id).injD > 7 ? 's' : ''}.`);
     }
   }
 }
@@ -2310,7 +2310,7 @@ function newsMore(cat, title, body, a){
   const id = a && typeof a.id === 'number' && P.get(a.id) ? a.id : +((String(body).match(/data-lp="(\d+)"/) || [])[1] || 0), p = id && P.get(id), out = [];
   if (p){ const q = ps(p.id), sn = esc(surname(p.n));
     if (p.club === me()){ const f = recentRt(q), c = (S.con || {})[p.id];
-      if (cat === 'injury' && q.injD) out.push(`He should be back around ${fmtDate(day(S.date, Math.ceil(q.injD)))}.`);
+      if (cat === 'injury' && q.injD) out.push(`He should be back around ${fmtDate(day(S.date, injEst(p)))}.`);
       const signing = /\bsign(ed|s|ing)\b|\bjoins?\b/i.test(plain + ' ' + title);
       if (!/games|goals/.test(plain) && !signing && !justIn(p) && q.apps > 0) out.push(`${sn}'s season so far: ${q.apps} game${q.apps === 1 ? '' : 's'}${p.prim === 'GK' ? '' : `, ${q.g || 0} goal${q.g === 1 ? '' : 's'}`}${q.a ? `, ${q.a} assist${q.a === 1 ? '' : 's'}` : ''}${f != null ? `, recent rating ${f.toFixed(1)}` : ''}.`);
       if (c && !/contract|until 30\.6\./i.test(plain)) out.push(`His contract runs until 30.6.${String(c.y).slice(2)}. His morale is ${morWord(q.mor).toLowerCase()}.`); }
@@ -2359,7 +2359,8 @@ const PI = [
 /* your assistant's eye: he rates a man for a place as it is, give or take a few points (fewer the better his Judging
    Ability), the same all day. So his side is a good one, but rarely the very best: picking it yourself is worth it */
 function judge(){ const a = (S.staff || []).find(x => x.role === 'ass'), ju = a && Number.isFinite(a.ju) ? a.ju : 8, spread = 3 + (20 - ju) * .4, day = S.date.slice(0, 7);   // his view of a man holds for a month: no new side every morning on a whim
-  return (p, pos) => fitIn(p, pos) + (rng(`aj-${p.id}-${pos}-${day}`)() * 2 - 1) * spread; }
+  const g = staffBest('gk', 'cg'), gsp = g && Number.isFinite(g.cg) ? 2 + (20 - g.cg) * .35 : spread;   // the keepers: as your goalkeeping coach rates them
+  return (p, pos) => fitIn(p, pos) + (rng(`aj-${p.id}-${pos}-${day}`)() * 2 - 1) * (pos === 'GK' ? gsp : spread); }
 // what the assistant makes of an attribute: off by up to his judging error (the same through a day, smaller the better
 // he judges: about 10 points at 1/20, never under 3 at 20/20), so whatever he suggests is good, never perfect
 const assOf = () => (S.staff || []).find(x => x.role === 'ass') || null;
@@ -2388,7 +2389,9 @@ function capScore(p){ const jd = (S.joinD || {})[p.id], moved = S.moves && S.mov
   const days = jd ? daysBetween(jd, S.date) : p.jn && /^\d{4}-\d\d-\d\d/.test(p.jn) && !moved ? Math.max(0, daysBetween(p.jn, S.date)) : moved ? 0 : 1500;
   return A(p, 'ld') + Math.min(p.age, 33) * .8 + Math.min(days, 1800) / 365 * 3 + ovrNow(p) / 8 - (days < 180 ? 15 : 0) - (p.age < 23 ? 12 : 0); }
 function setPieces(cid, xi){
-  const L = xi.filter(Boolean).map(id => P.get(id)), best = k => (L.filter(p => p.prim !== 'GK').sort((a, b) => A(b, k) - A(a, k))[0] || {}).id;
+  const sx = cid === me() ? (staffBest('spc', 'co') || assOf()) : null, ssp = sx ? 1 + (20 - ((sx.role === 'spc' ? sx.co : sx.ju) || 8)) * .25 : 0;   // your set-piece coach (else the assistant) picks the takers by his eye
+  const seenK = (p, k) => A(p, k) + (ssp ? (rng(`spk-${p.id}-${k}-${S.date.slice(0, 7)}`)() * 2 - 1) * ssp : 0);
+  const L = xi.filter(Boolean).map(id => P.get(id)), best = k => (L.filter(p => p.prim !== 'GK').sort((a, b) => seenK(b, k) - seenK(a, k))[0] || {}).id;
   const cpt = cid === me() && S.capt ? [S.capt.c, S.capt.v].find(id => id && L.some(p => p.id === id)) : null;
   const cap = cpt ? P.get(cpt) : L.slice().sort((a, b) => capScore(b) - capScore(a))[0];
   return { cap: cap && cap.id, pen: best('pk'), fk: best('pk'), cor: best('cu') };
@@ -4311,7 +4314,7 @@ function afterMatchday(res, kind, stage){
     checkJob();
   }
   for (const p of squadOf(me())){ const q = ps(p.id);
-    if (q.injD && !q.told){ news('injury', `${p.n} injured`, `${esc(p.n)} is injured and will be out for about ${Math.max(1, Math.round(q.injD / 7))} week${q.injD > 10 ? 's' : ''}.`); q.told = 1; }
+    if (q.injD && !q.told){ news('injury', `${p.n} injured`, `${esc(p.n)} is injured and will be out for about ${Math.max(1, Math.round(injEst(p) / 7))} week${injEst(p) > 10 ? 's' : ''}.`); q.told = 1; }
     if (!q.injD) delete q.told;
     if (q.sus && !q.toldS){ news('discipline', `${p.n} suspended`, `${esc(p.n)} is banned for the next ${q.sus > 1 ? q.sus + ' league and cup matches' : 'league or cup match'}. He can still play in Europe.`, { go: [{ l: 'Injuries and bans', v: { s: 'player', id: p.id, tab: 'inj' } }] }); q.toldS = 1; }
     if (!q.sus) delete q.toldS;
@@ -5074,7 +5077,7 @@ function dayEvents(d, o){
       for (const p of sq) if (p.bd && p.bd.slice(5) === md && !onLoan(p)) add(dd, `🎂 ${esc(surname(p.n))} ${+dd.slice(0, 4) - +p.bd.slice(0, 4)}`, p.id);
       try { if (ntAllFx().some(f => f.d === dd) && !fixtureRowsCache().some(r => r.date === dd && r.m)) add(dd, '<span class="dim">International games</span>'); } catch (e) {}
       if (S.rounds && S.rounds.length){ if (dd === S.rounds[0].date) add(dd, '<b>Season starts</b>'); if (dd === S.rounds[S.rounds.length - 1].date) add(dd, '<b>Last league round</b>'); } }
-    for (const p of sq){ const q = ps(p.id); if (q.injD > 0 && q.injD <= 4 && !onLoan(p)) add(day(S.date, Math.ceil(q.injD)), `✚ ${esc(surname(p.n))} back`, p.id); }
+    for (const p of sq){ const q = ps(p.id); if (q.injD > 0 && injEst(p) <= 4 && !onLoan(p)) add(day(S.date, injEst(p)), `✚ ${esc(surname(p.n))} back`, p.id); }
     for (const x of S.prom || []) if (x.by && daysBetween(S.date, x.by) >= 0 && daysBetween(S.date, x.by) <= 3){ const p = P.get(x.id); if (p) add(x.by, `Promise due: ${esc(surname(p.n))}`, p.id); }
     if (S.press && !S.press.done){ const Pz = S.press, o = esc(pressOpp(Pz.ctx || {})), w = Pz.kind === 'intro' ? 'your first as manager' : Pz.kind === 'post' ? (o ? `after ${o}` : 'after the game') : o ? `before ${o}` : '';
       add(S.date, `<span class="yel">Press conference${w ? ` ${w}` : ''}</span>`); }
@@ -5658,7 +5661,7 @@ function scrClub(){
 }
 function playerFlags(p){
   const q = ps(p.id), out = [];
-  if (q.injD) out.push(`<span data-tp="${p.id}:inj" class="tag inj" title="Injured, about ${plz(Math.max(1, Math.ceil(q.injD / 7)), 'weeks')}">Inj</span>`); else if (q.light) out.push(`<span data-tp="${p.id}:inj" class="tag back" title="Fit again after an injury, not yet at full sharpness">Back</span>`);
+  if (q.injD) out.push(`<span data-tp="${p.id}:inj" class="tag inj" title="Injured, about ${plz(Math.max(1, Math.ceil(injEst(p) / 7)), 'weeks')}">Inj</span>`); else if (q.light) out.push(`<span data-tp="${p.id}:inj" class="tag back" title="Fit again after an injury, not yet at full sharpness">Back</span>`);
   { const ln = (S.loans || {})[p.id]; if (ln && ln.to === me() && p.club === me()) out.push(`<span class="tag lon" title="On loan from ${esc(club(ln.from).name)} until 30 June ${S.season + 1}">Loan</span>`); }
   if (q.sus || q.esus){ const now = banOf(q), k = nextBanKind(), t = [q.sus ? `${q.sus} league and cup game${q.sus > 1 ? 's' : ''}` : '', q.esus ? `${q.esus} European game${q.esus > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ');
     out.push(`<span data-tp="${p.id}:inj" class="tag ${now ? 'sus' : ''}" title="Banned for ${t}${now ? '' : `: free for the next game (${k === 'eu' ? 'in Europe' : 'at home'})`}">Sus${now ? '' : '*'}</span>`); } else if (q.yc === 4 || q.yc === 9) out.push(`<span data-tp="${p.id}:inj" class="tag" title="One booking from a ban">Yel</span>`);
@@ -5734,7 +5737,7 @@ function clubSquad(cid, o){
   let body;
   if (view_ === 'cards'){   // the album: each player a sticker, by line; the club's colour on the name band, his country's flag
     const kc = inkKit(kitOf(cid)), cap = t && t.set && t.set.cap, G4 = [['GK', 'Goalkeepers'], ['DEF', 'Defenders'], ['MID', 'Midfielders'], ['FWD', 'Forwards']];
-    const card = p => { const q = ps(p.id), out = !avail(p.id), why = q.injD ? `injured · ${Math.ceil(q.injD)} d` : banOf(q) ? `banned · ${banOf(q)}` : onLoan(p) ? 'on loan' : '';
+    const card = p => { const q = ps(p.id), out = !avail(p.id), why = q.injD ? `injured · ${injEst(p)} d` : banOf(q) ? `banned · ${banOf(q)}` : onLoan(p) ? 'on loan' : '';
       return `<div class="stk ${out ? 'out' : ''} ${p.id === cap ? 'cap' : ''}" data-pl="${p.id}" style="--kc:${kc}"><div class="stf">${flagOf(p.nat)}${crest(p.club, 'stcr')}</div>
         <div class="stkp"><b>${p.no || ''}</b><span>${p.prim}</span>${mine ? stPick(p) : ''}</div><div class="stn"><em class="${surname(p.n).length > 11 ? 'xl' : surname(p.n).length > 8 ? 'l' : ''}">${esc(surname(p.n)).toUpperCase()}</em></div>
         <div class="sti">${out && why ? `<span class="stw">${why}</span>` : p.id === cap ? 'captain' : `${p.bd ? p.bd.slice(0, 4) : p.age}${p.ht ? ` · ${(p.ht / 100).toFixed(1).replace('.', ',')} m` : ''}`}</div>
@@ -5951,7 +5954,7 @@ function oppBase(opp){
 }
 function oppReport(f){
   const opp = f.m.h === me() ? f.m.a : f.m.h, home = f.m.h === me(), B = oppBase(opp), T = B.M.get(opp), U = B.M.get(me()), pool = [...B.M.entries()].filter(([id]) => D.clubs.some(c => c.id === id)).map(([, v]) => v);
-  const a = (S.staff || []).find(x => x.role === 'ass'), ju = a ? a.ju || 10 : 8, seen = !S.mask || (S.seen || []).includes(opp);
+  const a = (S.staff || []).find(x => x.role === 'ass'), ju = Math.max(a ? a.ju || 10 : 8, anaV() || 0), seen = !S.mask || (S.seen || []).includes(opp);   // a data analyst reads them closer, if he is the better judge
   const pct = (k, v) => { const L = pool.map(x => x[k]); return 100 * L.filter(x => x < v).length / Math.max(1, L.length - 1); };
   // the ratings as your assistant reads them: never quite exact, even with the best
   const lvl = k => { const n = (rng(`or-${opp}-${S.date}-${k}`)() - .5) * ((20 - ju) * 3 + 8); return clamp(Math.floor((clamp(pct(k, T[k]) + n, 0, 99.9)) / 20), 0, 4); };
@@ -6091,7 +6094,7 @@ function clubOverview(cid, o){
     .map(([t, p, f, note]) => note ? `<tr><td colspan="3" class="small dim">${note}</td></tr>` : `<tr><td class="small dim">${t}</td><td>${p ? `<b class="lk" data-lp="${p.id}">${esc(cmName(p.n))}</b> <span class="small dim">${p.prim}</span>` : '<span class="dim">-</span>'}</td><td class="r yel" style="white-space:nowrap">${p ? f(p) : ''}</td></tr>`).join('');
   // the injured and the suspended one by one; the men away with their countries in one line (a break takes half the squad)
   const intlL = sq.filter(p => { const x = q(p); return !x.injD && !banOf(x) && x.away && S.date <= x.away; });
-  const out = sq.filter(p => { const x = q(p); return x.injD || x.sus || x.esus; }).map(p => { const x = q(p); return `<tr><td><b class="lk" data-lp="${p.id}">${esc(cmName(p.n))}</b></td><td class="r small">${x.injD ? `<span class="tag inj" data-tp="${p.id}:inj">Inj</span> ${Math.ceil(x.injD / 7)} wk` : `<span class="tag sus" data-tp="${p.id}:inj">Sus</span> ${[x.sus ? `${x.sus} league/cup` : "", x.esus ? `${x.esus} Europe` : ""].filter(Boolean).join(", ")}`}</td></tr>`; }).join('')
+  const out = sq.filter(p => { const x = q(p); return x.injD || x.sus || x.esus; }).map(p => { const x = q(p); return `<tr><td><b class="lk" data-lp="${p.id}">${esc(cmName(p.n))}</b></td><td class="r small">${x.injD ? `<span class="tag inj" data-tp="${p.id}:inj">Inj</span> ${Math.ceil(injEst(p) / 7)} wk` : `<span class="tag sus" data-tp="${p.id}:inj">Sus</span> ${[x.sus ? `${x.sus} league/cup` : "", x.esus ? `${x.esus} Europe` : ""].filter(Boolean).join(", ")}`}</td></tr>`; }).join('')
     + (intlL.length && !(mine && intlWindows(S.season).some(w => w[1] >= S.date)) ? `<tr><td colspan="2" class="small" style="white-space:normal"><span class="tag">Int</span> ${intlL.length} away with their national teams: ${intlL.map(p => `<span class="lk" data-lp="${p.id}">${esc(surname(p.n))}</span>`).join(', ')}</td></tr>` : '');
   const nm = c.name, since = `${S.season}-06-01`;
   // the game's own signings first, newest first; then the summer's real ones, all of them here before the game began
@@ -6731,7 +6734,7 @@ function scrPlayer(){
   let body;
   if (tab === 'profile') body = playerCard(p, q, con, born);
   if (tab === 'pos') body = `<div class="ptitle">Ability in every position</div><div class="tw"><table><thead><tr>${posList.map(x => `<th class="c">${cmPos([x])}</th>`).join('')}</tr></thead><tbody><tr>${posList.map(x => `<td class="c" style="font-weight:700;color:${({ Natural: 'var(--win)', Accomplished: '#8fd6a8', Competent: 'var(--gold)', Unconvincing: '#f2a65a', Awkward: 'var(--loss)' })[posWord(p, x)]};${p.pos.includes(x) ? 'outline:1px solid var(--yel)' : ''}">${posWord(p, x)}</td>`).join('')}</tr></tbody></table></div>${posTrainHTML(p)}`;
-  if (tab === 'inj') body = `<div class="ptitle">Injuries &amp; Bans</div><dl class="kv" style="max-width:480px;margin:0 auto"><dt>Fitness</dt><dd>${q.injD ? `<span style="color:var(--hot)">Injured, out about ${plz(Math.max(1, Math.ceil(q.injD / 7)), 'weeks')}</span>` : q.light ? 'Back from injury, not yet sharp' : 'Fit'}</dd><dt>Condition</dt><dd>${Math.round(q.cond)}%</dd><dt>Bookings</dt><dd>${q.yc} this season in the league and cups <span class="small dim">(a ban at five and ten)</span></dd><dt>Banned</dt><dd>${q.sus || q.esus ? [q.sus ? `${q.sus} league and cup match${q.sus > 1 ? 'es' : ''}` : '', q.esus ? `${q.esus} European match${q.esus > 1 ? 'es' : ''}` : ''].filter(Boolean).join(', ') : 'No'}</dd><dt>European bookings</dt><dd>${q.eyc || 0} this season <span class="small dim">(a ban after the third, then every second one)</span></dd><dt>Proneness</dt><dd>${p.inj ? ['Rarely injured', 'Average', 'Injury prone'][p.inj - 1] : 'Not known yet'}</dd></dl>`;
+  if (tab === 'inj') body = `<div class="ptitle">Injuries &amp; Bans</div><dl class="kv" style="max-width:480px;margin:0 auto"><dt>Fitness</dt><dd>${q.injD ? `<span style="color:var(--hot)">Injured, out about ${plz(Math.max(1, Math.ceil(injEst(p) / 7)), 'weeks')}</span>` : q.light ? 'Back from injury, not yet sharp' : 'Fit'}</dd><dt>Condition</dt><dd>${Math.round(q.cond)}%</dd><dt>Bookings</dt><dd>${q.yc} this season in the league and cups <span class="small dim">(a ban at five and ten)</span></dd><dt>Banned</dt><dd>${q.sus || q.esus ? [q.sus ? `${q.sus} league and cup match${q.sus > 1 ? 'es' : ''}` : '', q.esus ? `${q.esus} European match${q.esus > 1 ? 'es' : ''}` : ''].filter(Boolean).join(', ') : 'No'}</dd><dt>European bookings</dt><dd>${q.eyc || 0} this season <span class="small dim">(a ban after the third, then every second one)</span></dd><dt>Proneness</dt><dd>${p.inj ? ['Rarely injured', 'Average', 'Injury prone'][p.inj - 1] : 'Not known yet'}</dd></dl>`;
   if (tab === 'con' && FAP.has(p.id)) body = `<div class="ptitle">Contract</div><dl class="kv" style="max-width:480px;margin:0 auto"><dt>Club</dt><dd>None: a free agent</dd>${p.last ? `<dt>Last club</dt><dd>${esc(p.last)}</dd>` : ''}${p.since ? `<dt>Without a club since</dt><dd>${shortDate(p.since)}</dd>` : ''}<dt>Value</dt><dd>${valueOf(p)}</dd><dt>Would ask for</dt><dd>about ${wage(faWage(p))}</dd></dl><p class="c dim small">He can sign for any club at any time, for no fee. Make him an offer on his Transfer screen.</p>`;
   else if (tab === 'con'){ const mineP = p.club === me(), left = con.y - S.season, ren = (S.renew || {})[p.id];
     let neg = '';
@@ -8282,13 +8285,14 @@ function staffMonth(){
   if (S.hol || !me() || S.done || !S.club) return; const sq = squadOf(me()).filter(p => !onLoan(p)), mon = +S.date.slice(5, 7);
   // the coaches: who is coming on and who is not, and the men with nothing to work on
   { const gain = p => { const h = ps(p.id).ah || []; if (h.length < 2) return null; const K = Object.keys(ATTR_NAME), a = h[h.length - 1].a, b = h[h.length - 2].a, keys = (POS_KEYS[p.prim] || POS_KEYS.CMF); return keys.reduce((t, k) => { const i = K.indexOf(k); return t + ((a[i] ?? 0) - (b[i] ?? 0)); }, 0); };
-    const G = sq.map(p => [p, gain(p)]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]), L = [];
+    const co = staffBest('coach', 'ju') || assOf(), csp = 1 + (20 - ((co && co.ju) || 8)) * .15, gseen = p => { const g = gain(p); return g == null ? null : g + (rng(`cg-${p.id}-${S.date.slice(0, 7)}`)() * 2 - 1) * csp; };   // the coaches' eye: a gain of a point or two can pass them by
+    const G = sq.map(p => [p, gseen(p)]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]), L = [];
     if (G.length){ const up = G.filter(x => x[1] > 0).slice(0, 3), dn = G.filter(x => x[1] < 0).slice(-2); if (up.length) L.push(`Coming on: ${up.map(x => pl(x[0])).join(', ')}.`); if (dn.length) L.push(`Going backwards: ${dn.map(x => pl(x[0])).join(', ')}.`); }
     const idle = sq.filter(p => p.age <= 23 && !(S.ttr || {})[p.id] && !(itrOf(p.id) || {}).f).slice(0, 3); if (idle.length && nag('itr', 3)) L.push(`${idle.map(pl).join(', ')} ${idle.length === 1 ? 'has' : 'have'} no individual training or trait to work on.`);
     staffRep('coach', 'Training report', L, [{ l: 'Training', v: { s: 'club', cid: me(), tab: 'training' } }, ...(G[0] ? [{ l: `Development: ${esc(G[0][0].n)}`, v: { s: 'player', id: G[0][0].id, tab: 'dev' } }] : [])]); }
   // the medical men
   { const inj = sq.filter(p => ps(p.id).injD), risky = sq.filter(p => injRiskSeen(p)[2] === 2), L = [];
-    if (inj.length) L.push(`Injured: ${inj.map(p => `${pl(p)} (about ${Math.max(1, Math.round(ps(p.id).injD / 7))} week${Math.round(ps(p.id).injD / 7) > 1 ? 's' : ''})`).join(', ')}.`);
+    if (inj.length) L.push(`Injured: ${inj.map(p => `${pl(p)} (about ${Math.max(1, Math.round(injEst(p) / 7))} week${Math.round(injEst(p) / 7) > 1 ? 's' : ''})`).join(', ')}.`);
     if (risky.length) L.push(`High injury risk: ${risky.slice(0, 4).map(pl).join(', ')}. Rest, or lighter training, would help.`);
     staffRep(staffBy('doc') ? 'doc' : staffBy('sci') ? 'sci' : 'phys', 'Medical report', L, [{ l: 'Medical Centre', v: { s: 'club', cid: me(), tab: 'med' } }]); }
   // the scouts
@@ -10255,6 +10259,12 @@ function injRiskV(p, ahead){ const q = ps(p.id), recent = (q.md || []).filter(d 
   return (100 - cond) * .9 + clamp((100 - cond) / 20 + .35, .35, 1) * (Math.max(0, recent - 1) * 13 + Math.max(0, p.age - 29) * 3 + ((p.inj || 2) - 2) * 12 + (q.light ? 15 : 0) - ((S.fac || {}).medical || 0) * 8 - Math.max(0, sciV() - 6) * 1.2 + (calWeek().train - 3) * 3 + [-8, 0, 8][itrOf(p.id).i ?? 1]); }
 const injMul = p => { if (!S || p.club !== me()) return 1; const v = injRiskV(p); return v >= 45 ? 1.6 : v >= 28 ? 1.2 : .95; };   // a man at low risk a little safer than the average elsewhere, not a sixth
 const injSideMul = sd => sd.on.length ? sd.on.reduce((t, x) => t + injMul(x.p), 0) / sd.on.length : 1;
+/* how long your doctor and physios think a man will be out: never quite right (the better the best of them, the closer),
+   one reading for each injury that gets truer as he heals. Other clubs' men: what is reported */
+function injEst(p){ const q = ps(p.id); if (!q.injD){ delete q.ie; delete q.ieL; return 0; } if (p.club !== me()) return Math.ceil(q.injD);
+  if (q.ie == null || q.injD > (q.ieL || 0) + 1) q.ie = Math.round((rng(`ie-${p.id}-${S.date}`)() * 2 - 1) * 1000) / 1000; q.ieL = q.injD;
+  const m = [...(S.staff || []).filter(x => x.role === 'phys' || x.role === 'doc')].reduce((t, x) => Math.max(t, x.ph || 0), 0) || 6, sp = .08 + (20 - m) / 20 * .45;
+  return Math.max(1, Math.round(q.injD * (1 + q.ie * sp))); }
 const physioOf = () => (S.staff || []).filter(x => x.role === 'phys').sort((a, b) => b.ph - a.ph)[0] || null;
 const injRiskSeen = p => { const ph = physioOf(), e = 4 + (20 - (ph ? ph.ph : 8)) * 1.1, v0 = injRiskV(p) + (rng(`ir-${p.id}-${S.date}`)() * 2 - 1) * e, v = (ps(p.id).cond ?? 100) >= 95 ? Math.min(44, v0) : v0;
   return v >= 45 ? ['High', 'var(--loss)', 2] : v >= 28 ? ['Moderate', '#f2a65a', 1] : ['Low', 'var(--win)', 0]; };
@@ -10272,7 +10282,7 @@ function clubMedical(cid, o){
   const risk = sq.filter(p => !ps(p.id).injD && p.prim !== 'GK' || !ps(p.id).injD && ft.has(p.id)).map(p => ({ p, r: injRiskSeen(p) })).sort((a, b) => b.r[2] - a.r[2] || ps(a.p.id).cond - ps(b.p.id).cond);
   const pl = p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`, q = p => ps(p.id);
   o.body = `<p class="small dim">${ph ? `Head physio: <b>${esc(ph.n)}</b> (Physiotherapy ${S99(ph.ph)}).` : 'No physio on the staff.'} Medical centre: ${['basic', 'improved', 'top class'][Math.min(2, (S.fac || {}).medical || 0)]}. The risk is the physio's judgement: the better he is, the closer to the truth.</p>
-    ${(v => v ? `<div class="ptitle">Injured</div>${v}` : '')(inj.length ? `<div class="tw"><table><tbody>${inj.map(p => `<tr><td>${pl(p)}</td><td>${p.prim}</td><td class="r" style="color:var(--hot);white-space:nowrap">about ${plz(Math.max(1, Math.ceil(q(p).injD / 7)), 'weeks')}</td><td class="r small mh">back about ${shortDate(day(S.date, Math.ceil(q(p).injD / physioRate())))}</td></tr>`).join('')}</tbody></table></div>` : '')}
+    ${(v => v ? `<div class="ptitle">Injured</div>${v}` : '')(inj.length ? `<div class="tw"><table><tbody>${inj.map(p => `<tr><td>${pl(p)}</td><td>${p.prim}</td><td class="r" style="color:var(--hot);white-space:nowrap">about ${plz(Math.max(1, Math.ceil(injEst(p) / 7)), 'weeks')}</td><td class="r small mh">back about ${shortDate(day(S.date, Math.ceil(injEst(p) / physioRate())))}</td></tr>`).join('')}</tbody></table></div>` : '')}
     ${(() => { const rs = risk.filter(x => x.r[2] > 0 || q(x.p).light || q(x.p).cond < 85); return rs.length ? '' : `<div class="ptitle">Injury risk</div><p class="small">Everyone fit is at low risk: nobody's legs are tired enough to worry about.</p>`; })()}${risk.some(x => x.r[2] > 0 || q(x.p).light || q(x.p).cond < 85) ? `<div class="ptitle">Injury risk</div><p class="small dim">Only those at some risk: tired, just back or raised by the physio. Everyone else fit is at low risk.</p><table><thead><tr><th>Player</th><th>Pos</th><th class="r">Condition</th><th class="r">Games, last 14 days</th><th class="r">Risk</th></tr></thead><tbody>${risk.filter(x => x.r[2] > 0 || q(x.p).light || q(x.p).cond < 85).map(({ p, r }) => `<tr><td>${pl(p)}${q(p).light ? ' <span class="small dim">just back</span>' : ''}</td><td>${cmPos(p.pos, p)}</td><td class="r">${Math.round(q(p).cond)}%</td><td class="r">${(q(p).md || []).filter(d => daysBetween(d, S.date) <= 14).length}</td><td class="r" style="color:${r[1]};font-weight:700">${r[0]}</td></tr>`).join('')}</tbody></table>` : ''}
     <p class="small dim">Tired legs, a crowded fortnight, age, a body that breaks easily and a recent injury all add to it. A better medical centre (a board request) lowers it and speeds recovery.</p>`;
   frame(o);
