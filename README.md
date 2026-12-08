@@ -1488,3 +1488,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A player's History splits a season he spends at two clubs: his games, goals, assists and average rating at the club he left stay on their own line, and his new club's line holds only what he does there (until he plays for it, only the old line shows). Finished seasons keep the same split.
 
 - Day strip: each item of a day (the window opening, deadline day, a press conference, a birthday, a man due back) sits in its own small band, so the items read apart.
+
+- A player fined for a night out feels it even when all is going well: his morale drops to Good at best and takes weeks to come back, and he thinks less of you for a while. Standing by him in public pleases him more than before, and dealing with it quietly costs a little. How far one answer moves a player's view of you is capped.
