@@ -7727,7 +7727,8 @@ const ROLEMIN = { GK: 2, CB: 3, FB: 2, CM: 3, CF: 2, W: 2 };
 let RCC = null;
 const roleCnt = () => { const arr = D.pool || D.players, k = CLUBV + ':' + arr.length; if (RCC && RCC.k === k) return RCC.m;
   const m = new Map(); for (const p of arr){ if (!p.club) continue; let o = m.get(p.club); if (!o) m.set(p.club, o = {}); const r = ROLEK(p); o[r] = (o[r] || 0) + 1; } RCC = { k, m }; return m; };
-const gkSafe = p => !p.club || p.club === me() || ((roleCnt().get(p.club) || {})[ROLEK(p)] || 0) > ROLEMIN[ROLEK(p)];
+const preAgreed = id => (S.bids || []).some(b => b.id === id && b.st === 'pre') || !!((S.deal || {})[id] && S.deal[id].tk && S.deal[id].tk.ok);   // a man who has agreed to join you is no one else's
+const gkSafe = p => !preAgreed(p.id) && (!p.club || p.club === me() || ((roleCnt().get(p.club) || {})[ROLEK(p)] || 0) > ROLEMIN[ROLEK(p)]);
 /* a club left with fewer than two keepers (sold, released, retired, injured for good) signs one straight away: a free
    agent first, else a keeper a smaller club can spare (an emergency signing, allowed outside the windows too) */
 function aiGkFix(){
@@ -7736,7 +7737,7 @@ function aiGkFix(){
   for (const c of D.allClubs || D.clubs){ if (!c || c.id === me() || EU.has(c.id) || (n.get(c.id) || 0) >= 2) continue;
     const q = c.q || 70, have = n.get(c.id) || 0, cap = Math.max(3e6, (q - 60) * 3e6) * Math.sqrt(lgWealth(c.id)), top = have ? q - 4 : q + 2;
     const fa = (D.fa || []).filter(p => p.prim === 'GK' && p.age <= 36 && ovrNow(p) <= top);
-    const pool = (D.pool || []).filter(p => p.prim === 'GK' && p.club && p.club !== c.id && p.club !== me() && C.has(p.club) && !EU.has(p.club) && (n.get(p.club) || 0) > 2 && (club(p.club).q || 60) <= q && p.age >= 18 && p.age <= 34 && p.val * 1e6 <= cap && ovrNow(p) <= top && !onLoan(p) && !newSign(p) && !(S.loans || {})[p.id]);
+    const pool = (D.pool || []).filter(p => p.prim === 'GK' && !preAgreed(p.id) && p.club && p.club !== c.id && p.club !== me() && C.has(p.club) && !EU.has(p.club) && (n.get(p.club) || 0) > 2 && (club(p.club).q || 60) <= q && p.age >= 18 && p.age <= 34 && p.val * 1e6 <= cap && ovrNow(p) <= top && !onLoan(p) && !newSign(p) && !(S.loans || {})[p.id]);
     const best = L => L.sort((a, b) => ovrNow(b) - ovrNow(a))[0], f = best(fa), b = best(pool), p = f && (!b || ovrNow(f) >= ovrNow(b) - 3) ? f : b;
     if (!p) continue;
     const from = p.club; S.con[p.id] = { y: S.season + (p.age < 30 ? 2 : 1), w: from ? wageDemand(p) : faWage(p) };
@@ -7803,10 +7804,11 @@ function transferTick(){
   for (const b of S.bids){
     const p = P.get(b.id); if (!p) { b.st = 'off'; continue; }
     const nW = windowNext(), soonW = !open && !!nW;   // your staff's deal out of a window: its offers stand, the move waits for the window
-    if (['wait', 'counter', 'yes'].includes(b.st) && !open && !b.fa && !(soonW && b.ag && dealOf(b.id))){ b.st = 'off'; news('club', `Bid for ${p.n} lapses`, `The transfer window has closed before the deal for <b>${esc(p.n)}</b> could be done.`); continue; }
+    if (['wait', 'counter', 'yes'].includes(b.st) && !open && !b.fa && !soonW){ b.st = 'off'; news('club', `Bid for ${p.n} lapses`, `The transfer window has closed before the deal for <b>${esc(p.n)}</b> could be done.`); continue; }
     if (b.st !== 'wait' || daysBetween(b.d, S.date) < 1) continue;
     answerBid(b, p);
   }
+  try { preTick(); } catch (e) { console.warn(e); }
   try { dealTick(); } catch (e) { console.warn(e); }
   try { cdealTick(); } catch (e) { console.warn(e); }
   // other clubs' bids for your players, open a week
@@ -7885,18 +7887,19 @@ function feelHTML(p){
 function transferTab(p){
   if (p.club === me()) return feelHTML(p) + sellHTML(p);
   const open = windowOpen(), nx = windowNext();
-  const when = open ? `<b class="yel">The transfer window is open</b> until ${fmtDate(WINDOWS().find(([a, b]) => S.date >= a && S.date <= b)[1])}.` : nx ? `The transfer window is closed. It opens on ${fmtDate(nx[0])}.` : 'The transfer window is closed for this season.';
+  const when = open ? `<b class="yel">The transfer window is open</b> until ${fmtDate(WINDOWS().find(([a, b]) => S.date >= a && S.date <= b)[1])}.` : nx ? `The transfer window is closed. It opens on ${fmtDate(nx[0])}: a deal agreed now goes through that day.` : 'The transfer window is closed for this season.';
   const b = (S.bids || []).slice().reverse().find(x => x.id === p.id && !['off'].includes(x.st)), c = club(p.club);
   let act = '';
   const why = x => (x.why || []).length ? `<div class="small">${x.why.map(t => esc(t)).join('<br>')}</div>` : '';
   const trialB = trialOK(p) ? (onTrial(p.id) ? `<p class="small">He is with you on trial until ${shortDate(S.trials.find(x => x.id === p.id).until)}.</p>` : `<div class="tools" style="margin-top:6px"><button class="btn sm" id="trialgo" ${(S.trials || []).length >= 3 ? 'disabled title="Three on trial already"' : ''}>Invite him on trial (two weeks)</button></div>`) : '';
   if (S.embargo && !FAP.has(p.id)) act = '<p style="color:var(--loss)">The club are under a transfer embargo: no fees until the books balance. Free agents are still allowed.</p>';
   else if (FAP.has(p.id) && !(b && b.st === 'yes')) act = faOfferHTML(p);
-  else if (!open && !(b && b.fa)) act = '';
+  else if (!open && !nx && !(b && b.fa)) act = '';
+  else if (b && b.st === 'pre') act = `<p>${esc(p.n)} has agreed to join you: the move goes through the day the window opens, ${fmtDate(b.preD, true)}.</p>`;
   else if (!b || b.st === 'no' || b.st === 'done' || V.rebid) act = obHTML(p, b && b.st === 'no' && !V.rebid ? `<div class="negres"><b>${esc(c.name)} turned down your last ${b.loan ? 'loan offer' : 'offer'}.</b>${why(b)}</div>` : '');
   else if (b.st === 'wait') act = `<p>Your ${b.loan ? `loan offer${lnTxt(b)}` : `offer of <b class="yel">${cash(b.fee)}</b>${dealCl(b)}`} is with ${esc(c.name)}. They answer ${ddOn() ? 'within the hour: move the clock on in Deadline Day' : 'tomorrow'}.</p>${ddOn() ? `<div class="tools"><button class="btn sm" data-hv='${JSON.stringify({ s: 'deadline' })}'>Deadline Day</button></div>` : ''}<div class="tools"><button class="btn sm" id="bidoff">Withdraw</button></div>`;
   else if (b.st === 'counter') act = `<div class="negres"><div>${esc(c.name)} would sell for <b class="yel">${cash(b.ask)}</b>${dealCl(b.ct || b)}.</div>${why(b)}</div><div class="tools"><button class="btn sm y" id="bidask" ${b.ask * ((b.ct || b).up ?? 1) > S.fin.budget ? 'disabled' : ''}>Accept their terms</button><button class="btn sm" id="rebid">Make a new offer</button><button class="btn sm" id="bidoff">Walk away</button></div>`;
-  else if (b.st === 'yes' && b.loan) act = `<p>${esc(c.name)} agree to let him join on loan until the end of the season${lnTxt(b)}.</p><div class="tools"><button class="btn sm y" id="lndone" ${(b.lfee || 0) > S.fin.budget ? 'disabled' : ''}>Complete the loan</button><button class="btn sm" id="bidoff">Walk away</button></div>`;
+  else if (b.st === 'yes' && b.loan) act = `<p>${esc(c.name)} agree to let him join on loan until the end of the season${lnTxt(b)}.</p><div class="tools"><button class="btn sm y" id="lndone" ${(b.lfee || 0) > S.fin.budget || !open ? 'disabled' : ''} ${!open ? 'title="A loan is completed in a window"' : ''}>${open ? 'Complete the loan' : `Complete it from ${shortDate(nx ? nx[0] : S.date)}`}</button><button class="btn sm" id="bidoff">Walk away</button></div>`;
   else if (b.st === 'yes'){ const n = (S.cn || {})[p.id], live = n && n.s === S.season && n.ctx === 'sign' && !n.end;
     act = `<p>${b.fa ? 'No fee: he is a free agent.' : `${esc(c.name)} have accepted ${cash(b.fee)}${dealCl(b)}.`}</p><div class="ptitle">Contract Talks</div>${live ? cnHTML(p, 'sign', b) : `<p>Sit down with ${esc(agentOf(p).n)}, his agent, to agree his personal terms: wage, length, squad status, bonuses and the agent's own fee.</p><div class="tools"><button class="btn sm y" id="cnopen">Open talks</button><button class="btn sm" id="bidoff">Walk away</button></div>`}`; }
   return `<div class="ptitle">Transfer</div><p>${when}</p><dl class="kv" style="max-width:520px"><dt>Club</dt><dd>${crest(p.club)}${esc(fullName(p.club))}</dd><dt>Value</dt><dd>${known(p) ? valueOf(p) : 'about ' + cash(roundFee(p.val * 1e6))}</dd><dt>Contract</dt><dd>${S.con[p.id] ? 'until 30.6.' + String(S.con[p.id].y).slice(2) : '-'}</dd><dt>Status</dt><dd>${({ tl: 'Transfer listed', loan: 'Available for loan', free: 'Free agent' })[aiList(p)] || 'Not for sale'}</dd>${wpNeeded(p) ? `<dt>Work permit</dt><dd>${wpHTML(p)}</dd>` : ''}</dl>${FAP.has(p.id) ? '' : feelHTML(p)}${dealOf(p.id) ? '' : act}${dealHTML(p)}${trialB}`;
@@ -9337,6 +9340,9 @@ function cnOffer(p, o){
   const wl = o.w >= need ? 'The wage would do.' : ins ? `He calls the wage an insult: on these terms he wants ${wage(Math.ceil(need / 500) * 500)}.` : `On these terms he wants ${wage(Math.ceil(need / 500) * 500)}.`;
   return { ok: false, lines: [...viol, wl], ct };
 }
+/* a signing agreed out of a window: the deal stands, the move (and the money) the day the window opens */
+function preTick(){ if (!windowOpen()) return; for (const b of (S.bids || []).filter(x => x.st === 'pre' && x.preD <= S.date)){ const p = P.get(b.id); if (!p || p.club === me()){ b.st = 'off'; continue; }
+  b.st = 'yes'; if (!cnDone(p, 'sign', b, b.preO)){ b.st = 'off'; news('club', `${p.n}: the deal falls through`, `The move for <b>${esc(p.n)}</b> could not go through when the window opened: the money (fee, agent and signing-on) is no longer in the transfer budget.`, { id: p.id }); } } }
 function cnDone(p, ctx, b, o){
   const cl = clFrom(o.ix, o.w, p); if (o.loy) cl.loy = Math.round(o.loy * o.w / 100) * 100;
   const af = Math.max(0, o.af || 0), clx = Object.keys(cl).length ? { cl } : {}, n = S.cn[p.id];
@@ -9345,6 +9351,8 @@ function cnDone(p, ctx, b, o){
     (S.renew = S.renew || {})[p.id] = S.season; (S.role = S.role || {})[p.id] = o.role; if (S.neg) delete S.neg[p.id]; if (n) n.end = 1;
     const q = ps(p.id); q.mor = clamp(q.mor + 5, 15, 100); opAdd(p.id, 2);
     news('club', `${p.n} signs a new contract`, `${esc(p.n)} has signed until 30.6.${String(S.season + o.y).slice(2)} on ${wage(o.w)}, as a ${roleName(o.role).toLowerCase()}${af ? `. His agent takes ${cash(af)}` : ''}.`, { id: p.id }); return true; }
+  if (ctx === 'sign' && !b.fa && !windowOpen() && windowNext()){ b.st = 'pre'; b.preD = windowNext()[0]; b.preO = { ...o, ix: { ...(o.ix || {}) } }; if (n) n.end = 1;
+    news('club', `${p.n} agrees to join`, `<b>${esc(p.n)}</b> has agreed terms with you. He joins from ${esc(club(p.club).name)} the day the transfer window opens, ${fmtDate(b.preD, true)}: the fee and his wage start then.`, { id: p.id }); return true; }
   const from = p.club, def = b.fee && (b.up ?? 1) < 1 && b.inst ? roundFee(b.fee * (1 - b.up)) : 0, now = (b.fee || 0) - def + af + (cl.sign || 0);
   if (now > S.fin.budget){ toast('There is not enough in the transfer budget (with the agent\'s fee and the signing-on fee).'); return false; }
   const wg = wpGate(p);

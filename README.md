@@ -1460,3 +1460,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Full-time team talk: each man's reaction fits what you said. Criticism taken well reads Fired up or Accepts it (not Delighted), moving on reads Focused or Relieved, and the line under it says the players know it was not good enough.
 
 - Staff signings outside a window start at once: your man agrees the fee and the terms whenever you hand him the deal, and the player has his medical and signs the day the next window opens. A deal caught by a window shutting carries on to the next one, and no other club comes in for him while the window is shut.
+
+- Your own signings outside a window: you can bid, haggle and agree his terms at any time; the move (and the fee and his wage) goes through the day the next window opens. A loan is agreed the same way and completed in the window. A man who has agreed to join you is not signed by anyone else meanwhile.
