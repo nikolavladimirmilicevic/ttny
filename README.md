@@ -1417,3 +1417,6 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The big clubs strengthen more often in a window, and the way your director of football does: a man better than the weakest of their side, from a club below them.
 
 - The other clubs of your league renew their sides the way your director of football does: once a week in a window each looks at its side as picked, finds the weakest man, and (as often as its money allows) signs one clearly better for that place, young enough to last. Over three seasons City and Liverpool now keep pace with a delegated Arsenal (the gap in their best eleven shrank from about two points to half a point, and the title races got closer).
+
+- Goalkeepers: a club no longer sells or releases a keeper that would leave it with fewer than two, and a club short of keepers signs one at once (a free agent, or one a smaller club can spare). Before this, by the second season some clubs played an outfield man in goal and the league averaged 4 to 5 goals a game. Your director of football keeps two keepers too and shortlists one when needed, and your assistant warns you each month if you have fewer than two.
+- Saves: attribute changes that round to nothing are no longer written.
