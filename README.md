@@ -1464,3 +1464,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Your own signings outside a window: you can bid, haggle and agree his terms at any time; the move (and the fee and his wage) goes through the day the next window opens. A loan is agreed the same way and completed in the window. A man who has agreed to join you is not signed by anyone else meanwhile.
 
 - Copa del Rey, DFB-Pokal and Coupe de France: before the quarter-finals the bigger clubs are drawn against the smaller ones, and the smaller club is at home, as in the real cups. From the quarter-finals the draw is open.
+
+- Supercoppa Italiana and Supercopa de España: a final four in January at a neutral ground, as in the real competitions: last season's champions, runners-up and the two cup finalists, the champions against the beaten cup finalists and the runners-up against the cup winners, on two days in a row, the final three days later, on dates clear of the four clubs' league games. England and the others keep their one match before the season.
