@@ -1448,3 +1448,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Coppa Italia: last season's top eight in Serie A join in the round of 16, as in the real cup; the other Serie A clubs and Serie B play the first round and the round of 32. Before this the first round paired anyone with anyone (Inter against Juventus in August) and the top clubs then had a bye. A seeded club of yours is told when it comes in.
 
 - Same surnames: two men of one club with the same surname are told apart everywhere their surname is shown (scorers, match reports, commentary, the album): J. Martínez and L. Martínez, or the whole first name when the initials match too.
+
+- Player links: the names in the tactics list open the player (the rest of the row still picks and drags him), and on the match screens the substitutions in the key moments and the bench (both men of each change) are links too.
