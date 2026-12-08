@@ -1403,13 +1403,16 @@ const ntVal = n => { for (const L of Object.values(D.nations || {})) if (L[n] !=
 const NT_OUT = new Set(['Russia']);   // suspended
 // every nation of the game: UEFA's 54 and those Transfermarkt values elsewhere
 const ntWorld = () => Object.keys(NT_CONF()).filter(n => !NT_OUT.has(n));
+const NTQ_C = new Map();   // a nation's strength, worked out once a day
 ntQ = function(n){
+  const ck = (S && S.date) + ':' + CLUBV, c0 = NTQ_C.get(n); if (c0 && c0.k === ck) return c0.v; const v0 = ntQ0(n); NTQ_C.set(n, { k: ck, v: v0 }); return v0; };
+function ntQ0(n){
   const L = (NT_POOL().get(n) || []).map(p => ovrNow(p)).sort((a, b) => b - a), v = ntVal(n), lg = (S && S.nl2 && nlLeague2(n)) || nlLeague(n);
   const base = v ? 56.6 + 4.1 * Math.log(Math.max(.05, v)) : ({ A: 80.5, B: 73, C: 66, D: 60 }[lg] || 57);
   if (L.length < 11) return base;
   const top = L.slice(0, 11), pq = top.reduce((t, x) => t + x, 0) / top.length, w = Math.min(.5, L.length / 40);
   return w * pq + (1 - w) * base;
-};
+}
 // the national colours of the rest of the world, the ones the game has players of
 Object.assign(NT_KIT, { Argentina: ['#75AADB', '#FFFFFF'], Brazil: ['#FEDD00', '#009C3B'], Uruguay: ['#5CBFEB', '#111111'], Colombia: ['#FCD116', '#003893'], Ecuador: ['#FFDD00', '#034EA2'], Paraguay: ['#D52B1E', '#FFFFFF'], Chile: ['#D52B1E', '#FFFFFF'], Peru: ['#FFFFFF', '#D91023'], Venezuela: ['#7B1E2A', '#FFFFFF'], Bolivia: ['#007934', '#FFFFFF'],
   'United States': ['#FFFFFF', '#0A3161'], Mexico: ['#006847', '#FFFFFF'], Canada: ['#D80621', '#FFFFFF'], Morocco: ['#C1272D', '#006233'], Senegal: ['#FFFFFF', '#00853F'], "Côte d'Ivoire": ['#F77F00', '#009E60'], Nigeria: ['#008751', '#FFFFFF'], Algeria: ['#FFFFFF', '#006633'], Ghana: ['#FFFFFF', '#006B3F'], Egypt: ['#CE1126', '#FFFFFF'], Cameroon: ['#007A5E', '#CE1126'],
@@ -4816,8 +4819,9 @@ function lkResolve(el, v, text){
 // a row of a player or a club opens him already: his own name stays plain there
 // (now only a player's own profile header: in a row, his name is a link like any other, to the same place the row goes)
 const lkOwn = (n, v) => { const r = n.closest('[data-prof]'); if (!r) return false; return (r.dataset.pl && v === 'p:' + r.dataset.pl) || (r.dataset.prof && v === 'p:' + r.dataset.prof) || (r.dataset.cv && v === 'c:' + r.dataset.cv); };
+let LINK_C = null;   // the names to link, with the day's people added: built once a day (or when someone moves)
 function linkify(root){
-  if (!root || !D || !S || (LIVE && !LIVE.peek && LIVE.started && !LIVE.paused && !LIVE.M.over)) return; const I = linkIndex(), M = new Map(I.M), B = new Map(I.B); linkPeople(M, B);
+  if (!root || !D || !S || (LIVE && !LIVE.peek && LIVE.started && !LIVE.paused && !LIVE.M.over)) return; const I = linkIndex(), lk = (S.date || '') + ':' + CLUBV + ':' + (S.news || []).length; if (!LINK_C || LINK_C.k !== lk || LINK_C.I !== I){ const M0 = new Map(I.M), B0 = new Map(I.B); linkPeople(M0, B0); LINK_C = { k: lk, I, M: M0, B: B0 }; } const M = LINK_C.M, B = LINK_C.B;
   const scope = [...root.querySelectorAll('.main, .mdl')]; if (!scope.length) return;
   for (const sc of scope){
     sc.querySelectorAll('b, strong').forEach(el => { if (el.children.length || el.closest(LK_SKIP)) return; const v = B.get(el.textContent.trim()); if (!v || M.has(el.textContent.trim()) || lkOwn(el, v)) return;
