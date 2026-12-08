@@ -1458,3 +1458,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Staff signings outside a window: your man says when the window opens and that he will start talks a month before it; in that month he agrees the fee and the terms (a January deal agreed in December), and the player has his medical and signs the day the window opens.
 
 - Full-time team talk: each man's reaction fits what you said. Criticism taken well reads Fired up or Accepts it (not Delighted), moving on reads Focused or Relieved, and the line under it says the players know it was not good enough.
+
+- Staff signings outside a window start at once: your man agrees the fee and the terms whenever you hand him the deal, and the player has his medical and signs the day the next window opens. A deal caught by a window shutting carries on to the next one, and no other club comes in for him while the window is shut.
