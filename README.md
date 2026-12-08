@@ -1413,3 +1413,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The other Premier League clubs below the top now do their business in a window the way your director of football does: now and then one signs a man who walks into its side, at a price it can pay. A delegated Everton had bought three starters in the first weeks while its rivals stood still, and finished second.
 
 - Speed: a day passes about three times as fast. A burst of saves while you click through the days is written once, a moment after the last (and at once when the page is closed or hidden, or another game is loaded). The match engine reads each man's attributes once per match and the clubs' squads are remembered until someone moves, so a full round of matches abroad takes a third less time. The names linked in the news and a nation's strength are worked out once a day instead of on every screen.
+
+- The big clubs strengthen more often in a window, and the way your director of football does: a man better than the weakest of their side, from a club below them.
