@@ -1480,3 +1480,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Match screen: the scorers and the cards under the scoreboard line up row by row, with a clear gap between the two sides.
 
 - Under the scoreboard each kind of event has its own row, level across the two sides: the goals (a ball each), then the cards (a card in its colour), then the injuries (a cross). A row shows only when there is something in it.
+
+- Press conferences: many more subjects, each asked only when it fits (an unbeaten run or a losing one, a goal drought, clean sheets, home and away form, your top scorer and the scoring race, how a new signing has settled, a key man's contract, a bid for one of yours, an unhappy player, the coach you face, a return to your old club, the gap to the top or to the drop, halfway through the season, the cup, the European table, internationals back from duty), and the press remember: what the last three conferences asked comes last, after the subjects not asked lately. Serie A, Ligue 1 and LaLiga read without "the" in the text.
