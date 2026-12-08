@@ -1486,3 +1486,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Live pitch: a man sent off, or hurt and taken off with no change left, stays faded on his spot (a red card or a cross), and the rest of the side keep their places. A man hurt and waiting to be replaced is faded too. The match tactics show only the men still on. Staff notes that name a player by his surname alone (unhappy players, training, injury risk, contracts) link to him.
 
 - A player's History splits a season he spends at two clubs: his games, goals, assists and average rating at the club he left stay on their own line, and his new club's line holds only what he does there (until he plays for it, only the old line shows). Finished seasons keep the same split.
+
+- Day strip: each item of a day (the window opening, deadline day, a press conference, a birthday, a man due back) sits in its own small band, so the items read apart.
