@@ -1470,3 +1470,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Loans out: abroad only to a top flight of the big five, or to a second tier in the player's own country. A young man with no club at his level goes to one of the nearest clubs at home (an Inter youngster to Serie B, not to Ligue 2).
 
 - Each country plays its own football in its domestic games: Spain and Italy lower scoring with more draws, more bookings and more red cards, Germany more open, near the leagues' real averages (Spain about 2.7 goals a game, Italy 2.7, Germany 3.1). European ties and friendlies are as before.
+
+- The live league-phase table on the match screen is a full table (played, won, drawn, lost, for, against, goal difference, points), with the score and minute beside each club playing now. The league-phase table on the competition screen shows goals for and against too.
