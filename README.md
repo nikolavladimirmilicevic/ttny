@@ -1430,3 +1430,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Data: a player listed with his names in the other order (Kim Ye-geon and Ye-geon Kim at Red Star, Wei Xiangxin and Xiangxin Wei in France) is one man again, with the API's record and Transfermarkt's facts. Transfermarkt's spellings of countries (Cote d'Ivoire, Bosnia-Herzegovina, DR Congo, Korea, South and others) become the game's in every league, so 300 players have the right nationality and flag.
 
 - Coach grades: no note beside the potential grade (past his peak) on the player's Coach Report or the squad's Coach Report view.
+
+- Likes and dislikes: a player shows none at the start. What he feels about clubs, players, managers and you comes out only through the game (an interview, a game against a club he feels for, meeting an old team-mate, a row, turning you down, a talk with you, a scout's report). The Favoured tag in his career follows the same rule.

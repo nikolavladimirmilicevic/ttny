@@ -7868,7 +7868,7 @@ function favClubs(p){ const L = spells(p).filter(x => !x[3]); const out = []; if
 const isFav = (p, cid) => favClubs(p).some(n => carClub(n) === cid || n === club(cid).name);
 function careerHTML(p){ const L = spells(p); if (!L.length) return '';
   const yr = (x, i) => { const a = x[1] || '…', z = i === L.length - 1 ? '' : (x[2] || ''); return a === z ? a : `${a}–${z}`; };   // the last stint runs to today
-  return `<div class="ptitle">Career</div><table><tbody>${L.map((x, i) => `<tr><td class="small">${yr(x, i)}</td><td><b>${esc(tmName(x[0]))}</b>${x[3] ? ' <span class="small dim">(loan)</span>' : ''}${favClubs(p).includes(x[0]) ? ' <span class="tag" title="He holds this club dear">Favoured</span>' : ''}</td></tr>`).join('')}</tbody></table>`; }
+  return `<div class="ptitle">Career</div><table><tbody>${L.map((x, i) => `<tr><td class="small">${yr(x, i)}</td><td><b>${esc(tmName(x[0]))}</b>${x[3] ? ' <span class="small dim">(loan)</span>' : ''}${favClubs(p).includes(x[0]) && revHas(p, 'c+:' + carClub(x[0])) ? ' <span class="tag" title="He holds this club dear">Favoured</span>' : ''}</td></tr>`).join('')}</tbody></table>`; }
 /* ==== likes and dislikes: the people and clubs a player feels for beyond his own club, as a modern game lists them.
    Clubs: the one he supported as a boy (a club of his own country, the big ones more often; a great club abroad if his
    country has none here), the clubs where he spent years, and the other way, their bitter rivals and a club that let
@@ -7918,7 +7918,7 @@ function likesJoin(p){ const L = likesOf(p), sq = squadOf(me());
   const dp = L.dppl.find(id => sq.some(y => y.id === id)); if (dp && rng(`lkj-${p.id}-${S.season}`)() < .5 && revAdd(p, 'p-:' + dp) !== null) return { no: `${p.n} does not want to share a dressing room with ${P.get(dp).n}.` };
   if (L.you <= -5){ revAdd(p, 'y'); return { no: `${p.n} will not play for you.` }; }
   const lp = L.ppl.find(id => sq.some(y => y.id === id)), lc = L.cl.includes(me()); return lp || lc || L.you >= 5 ? { yes: 1 } : {}; }
-function likesHTML(p, frX, foX){ const L0 = likesOf(p), sh = (pre, A) => A.filter(x => revHas(p, pre + x) || pubKnown(p, pre + x)), L = { cl: sh('c+:', L0.cl), dcl: sh('c-:', L0.dcl), ppl: sh('p+:', L0.ppl), dppl: sh('p-:', L0.dppl), mg: sh('m+:', L0.mg), dmg: sh('m-:', L0.dmg), st: [], dst: [], you: L0.you }, cR = id => `${crest(id)}${esc(club(id).name)}`, pR = id => { const q = P.get(id); return `<span class="lk" data-lp="${q.id}">${esc(cmName(q.n))}</span>`; };
+function likesHTML(p, frX, foX){ const L0 = likesOf(p), sh = (pre, A) => A.filter(x => revHas(p, pre + x)), L = { cl: sh('c+:', L0.cl), dcl: sh('c-:', L0.dcl), ppl: sh('p+:', L0.ppl), dppl: sh('p-:', L0.dppl), mg: sh('m+:', L0.mg), dmg: sh('m-:', L0.dmg), st: [], dst: [], you: L0.you }, cR = id => `${crest(id)}${esc(club(id).name)}`, pR = id => { const q = P.get(id); return `<span class="lk" data-lp="${q.id}">${esc(cmName(q.n))}</span>`; };
   const az = (A, f) => A.slice().sort((a, b) => fold(f(a)).localeCompare(fold(f(b)))), cN = id => club(id).name, pN = id => cmName(P.get(id).n), me0 = S.manager ? cmName(S.manager) : 'You';
   // managers he likes or not: linked to their page; his team-mates he gets on with (or not) are among the players
   const people = (M, St, y) => az([...M.map(x => ({ x, m: 1 })), ...St.map(x => ({ x })), ...(y ? [{ x: me0, me: 1 }] : [])], o => cmName(o.x)).map(o => o.me ? `<span class="lk" data-lme="1">${esc(o.x)}</span>` : o.m ? `<span class="lk" data-lk="${esc(o.x)}">${esc(cmName(o.x))}</span>` : esc(cmName(o.x)));
@@ -7929,16 +7929,6 @@ function likesHTML(p, frX, foX){ const L0 = likesOf(p), sh = (pre, A) => A.filte
    on meeting an old team-mate, when a friend leaves, in a row, when he turns you down, in a talk with you, in a scout's
    report. Only what he has let slip is shown ==== */
 const revHas = (p, k) => ((S.rev || {})[p.id] || []).includes(k);
-// what everyone knows of a man's likes and dislikes: the famous have talked about them, and men in your country (or yours by
-// birth) are written about where you read; the rest only comes out over time (revHas). Fixed per man and fact.
-let LGC_MAP = null;
-function pubKnown(p, k){
-  if (!S || !me() || k === 'y') return false;
-  if (!LGC_MAP){ LGC_MAP = new Map(); for (const [lk, L] of Object.entries(D.lgs || {})) for (const c of L.clubs || []) LGC_MAP.set(c.id, lk); }
-  const cc = id => (club(id) || {}).ctry || LGC_MAP.get(id) || (LG.has(id) ? HOME : null), myC = cc(me()), pc = cc(p.club);
-  const v = p.val || 0, fame = v >= 60 ? .25 : v >= 30 ? .16 : v >= 12 ? .09 : v >= 4 ? .05 : .02;
-  const geo = (pc && pc === myC ? .1 : 0) + (p.nat && myC && D.lgs[myC] && ntName(p.nat) === D.lgs[myC].country ? .05 : 0);
-  return rng(`pub-${p.id}-${k}`)() < Math.min(.4, fame + geo); }
 function revAdd(p, k){ if (!p) return false; S.rev = S.rev || {}; const L = S.rev[p.id] = S.rev[p.id] || []; if (L.includes(k)) return false; L.push(k); if (L.length > 30) L.shift(); return true; }
 // the friends here he has been seen with, and the man he is at odds with: both ways
 function revPair(a, b, sign){ revAdd(a, `p${sign}:${b.id}`); revAdd(b, `p${sign}:${a.id}`); }
