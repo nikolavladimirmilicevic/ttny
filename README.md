@@ -1440,3 +1440,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Your side during an international break: a man away with his country who is back before your next game counts as there for it, so your assistant no longer fills the side with keepers and reserves out of position while the internationals are away, and your own picks are not taken out of the side.
 
 - Picking a side: a reading that is not a number (an assistant without a judging ability, from a save of a club the data gave no strength) no longer fills the places in list order, with keepers in the back four. Such staff abilities become an average 8, and a side left broken that way (two or more keepers out of goal, or an outfield man in it) is picked again by the assistant as the game loads.
+
+- Loans out: your men go on loan to a club in your own country (most often), in one of the big five leagues, or in their own country's league, never to a small league abroad they have no tie to (no Inter youngsters to the Serbian second tier). The same holds for your director of football, for your staff finding a club for a man listed for loan, and for the clubs that ask to take one.
