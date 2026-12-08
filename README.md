@@ -1446,3 +1446,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Match preview with an empty side: the match itself filled the empty places in squad order (three keepers, then the centre-backs), so the preview showed keepers in the back four. Each empty place now goes to the man who suits it best (a keeper in goal and nowhere else). Continue still asks you to fill your side before kick-off.
 
 - Coppa Italia: last season's top eight in Serie A join in the round of 16, as in the real cup; the other Serie A clubs and Serie B play the first round and the round of 32. Before this the first round paired anyone with anyone (Inter against Juventus in August) and the top clubs then had a bye. A seeded club of yours is told when it comes in.
+
+- Same surnames: two men of one club with the same surname are told apart everywhere their surname is shown (scorers, match reports, commentary, the album): J. Martínez and L. Martínez, or the whole first name when the initials match too.
