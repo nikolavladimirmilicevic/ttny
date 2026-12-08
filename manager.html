@@ -2759,6 +2759,8 @@ function aiPlan(sd, op){
   t.press = av(outf, ['st']) >= 78 && diff > -6; t.offside = av(defs, ['sp', 'da']) >= 78; t.counter = diff <= -3 && pace >= 78; t.mbb = diff <= -8;
   t.pi = {}; for (const x of sd.on) if (x.p) t.pi[x.id] = piFor(x.p, x.pos, k => A(x.p, k));   // and each man told what suits him
 }
+// goals (finishing) and cards (refereeing) by country, against England's: the leagues' own averages (2023-25)
+const LG_STYLE = { ESP: { g: .84, c: 1.38, r: 2.7 }, ITA: { g: .9, c: 1.17, r: 2.6 }, GER: { g: 1.16, c: 1.2, r: 1.3 }, FRA: { g: 1, c: .98, r: 2 }, SRB: { g: .95, c: 1.2, r: 1.8 } };
 function newMatch(h, a, opts = {}){
   const cond = opts.cond || matchConditions(h, a, opts.date || S.date);
   const M = { h, a, min: 0, add1: 1 + Math.floor(Math.random() * 3), add2: 2 + Math.floor(Math.random() * 4), half: 1, feed: [], over: false, live: !!opts.live, cup: opts.cup || null, noPens: !!opts.noPens, agg: opts.agg || null, neutral: !!opts.neutral, mom: null, hs: [], zones: [], inc: [], ...cond };
@@ -2767,6 +2769,8 @@ function newMatch(h, a, opts = {}){
   // a club friendly: everyone fit who is not in the eleven can come on (a bench of up to 12), so all eleven changes are possible
   if (subMax(M) > 6) for (const sd of [M.H, M.A]){ const used = new Set([...sd.on.map(x => x.id != null ? x.id : x), ...sd.bench]); const more = squadOf(sd.cid).filter(p => !used.has(p.id) && avail(p.id) && !onLoan(p)).map(p => p.id); sd.bench = [...sd.bench, ...more].slice(0, 12); }
   M.derby = derbyOf(h, a);
+  // the country's football: Spain and Italy tighter and more cards, Germany more open (a domestic match; Europe and friendlies as they come)
+  M.sty = !isEuComp(opts.cup) && !/friendly/i.test(String(opts.cup || '')) && typeof h === 'number' ? LG_STYLE[(club(h) || {}).ctry || 'ENG'] || null : null;
   return M;
 }
 const label = M => M.half === 1 && M.min > 45 ? `45+${M.min - 45}` : M.half === 2 && M.min > 90 ? `90+${M.min - 90}` : String(M.min);
@@ -2801,7 +2805,7 @@ function shot(M, S1, S2, u1, u2, kind, forced){
   const keep = gk ? u2.gk : 35;
   const base = { open: .186, head: .13, fk: .07, far: .049, pen: .76, counter: .22, offside: .34 }[kind];
   const q = kind === 'pen' ? base * (0.8 + 0.2 * A(x.p, 'pk') / 75) * (1.08 - 0.08 * keep / 75)
-    : base * Math.exp((skill * eff(S1, x) - keep) / 30) * (kind === 'open' ? (0.8 + 0.4 * logit((u1.cre - u2.def) / 24)) : 1) * (M.wk === 2 && kind !== 'head' ? .92 : 1);
+    : base * Math.exp((skill * eff(S1, x) - keep) / 30) * (kind === 'open' ? (0.8 + 0.4 * logit((u1.cre - u2.def) / 24)) : 1) * (M.wk === 2 && kind !== 'head' ? .92 : 1) * ((M.sty || {}).g || 1);
   const onT = kind === 'pen' ? .92 : Math.max(q + .05, Math.min(.55, .31 + .1 * (skill - 65) / 20));
   S1.sh++; evAdd(S1, x, 'sh'); S1.xg += q; S1.ev[x.id].xg = (S1.ev[x.id].xg || 0) + q;   // expected goals: the chance's worth before the finish
   const assist = ['open', 'head', 'counter'].includes(kind) ? (Math.random() < .78 ? who(S1, 'pass', kind === 'head' ? 'lf' : 'lp', x) : null) : null;
@@ -2827,10 +2831,10 @@ function corner(M, S1, S2, u1, u2){
   else if (M.live && Math.random() < .25) say(M, S1, 'minor', T([`${nm(taker)}'s corner is cleared.`, `${nm(taker)}'s corner is headed away.`, `The keeper comes and punches ${nm(taker)}'s corner clear.`, `${nm(taker)} overhits the corner and it goes out.`, `${nm(taker)}'s corner is short and comes to nothing.`]));
 }
 function foul(M, S1, S2){
-  const x = who(S1, 'foul', 'ag'), v = who(S2, 'dribble', 'dr'), strict = (M.ref ? M.ref.s : 10) / 10.5 * (M.derby ? 1.12 : 1);
+  const x = who(S1, 'foul', 'ag'), v = who(S2, 'dribble', 'dr'), strict = (M.ref ? M.ref.s : 10) / 10.5 * (M.derby ? 1.12 : 1) * ((M.sty || {}).c || 1), strR = (M.sty || {}).r || 1;
   S1.fouls++;
   const ag = A(x.p, 'ag'), r0 = Math.random(), hard = Math.min(2, piOf(S1.t, x.id, 'tack', S1.t.tack) + (S1.cid === me() && v && ((S.oi || {})[S2.cid] || {})[v.id] && S.oi[S2.cid][v.id].tack ? 1 : 0)), r = r0 / (S1.shout ? ({ fire: 1.4, calm: .6, focus: .9 })[S1.shout.k] || 1 : 1);   // a fired-up side picks up more cards
-  if (r < (.0006 + .0004 * (ag - 60) / 20) * strict * tmF(x) * [.6, 1, 1.6][hard]){ S1.rc++;   /* straight reds: about one game in twenty */ evAdd(S1, x, 'rc', M); S1.ev[x.id].straight = 1; rateAdd(S1, x, -1.5); say(M, S1, 'red', T([`RED CARD! ${nm(x)} is sent off for a reckless challenge on ${nm(v)}.`, `RED CARD! ${nm(x)} goes in two-footed on ${nm(v)} and is off.`, `RED CARD! ${nm(x)} denies ${nm(v)} a clear chance and is sent off.`])); M.inc.push({ l: label(M), side: sideKey(M, S1), k: 'red', id: x.p.id, t: surname(x.p.n) }); off(S1, x); return; }
+  if (r < (.0006 + .0004 * (ag - 60) / 20) * strict / ((M.sty || {}).c || 1) * strR * tmF(x) * [.6, 1, 1.6][hard]){ S1.rc++;   /* straight reds: about one game in twenty */ evAdd(S1, x, 'rc', M); S1.ev[x.id].straight = 1; rateAdd(S1, x, -1.5); say(M, S1, 'red', T([`RED CARD! ${nm(x)} is sent off for a reckless challenge on ${nm(v)}.`, `RED CARD! ${nm(x)} goes in two-footed on ${nm(v)} and is off.`, `RED CARD! ${nm(x)} denies ${nm(v)} a clear chance and is sent off.`])); M.inc.push({ l: label(M), side: sideKey(M, S1), k: 'red', id: x.p.id, t: surname(x.p.n) }); off(S1, x); return; }
   // a man already booked eases off: a second yellow is about a third as likely as a first (real football: one red in ten games, most of them second yellows)
   if (r < (.11 + .05 * (ag - 60) / 20) * strict * tmF(x) * [.7, 1, 1.4][hard] * ((S1.ev[x.id] || {}).yc ? .3 : 1)){
     const already = (S1.ev[x.id] || {}).yc;

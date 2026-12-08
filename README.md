@@ -1445,7 +1445,7 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 
 - Match preview with an empty side: the match itself filled the empty places in squad order (three keepers, then the centre-backs), so the preview showed keepers in the back four. Each empty place now goes to the man who suits it best (a keeper in goal and nowhere else). Continue still asks you to fill your side before kick-off.
 
-- Coppa Italia: last season's top eight in Serie A join in the round of 16, as in the real cup; the other Serie A clubs and Serie B play the first round and the round of 32. Before this the first round paired anyone with anyone (Inter against Juventus in August) and the top clubs then had a bye. A seeded club of yours is told when it comes in.
+- Coppa Italia: last season's top eight in Serie A join in the round of 16, as in the real cup. The other Serie A clubs and Serie B play the first round and the round of 32. Before this the first round paired anyone with anyone (Inter against Juventus in August) and the top clubs then had a bye. A seeded club of yours is told when it comes in.
 
 - Same surnames: two men of one club with the same surname are told apart everywhere their surname is shown (scorers, match reports, commentary, the album): J. Martínez and L. Martínez, or the whole first name when the initials match too.
 
@@ -1455,16 +1455,18 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 
 - Every judgement your staff make is now theirs, and so never quite exact (the better the man, the closer): how long an injured man will be out (your doctor and physios, one reading per injury that gets truer as he heals), who is coming on and who is going backwards in training (the coaches), how good each keeper is (the goalkeeping coach), who takes the penalties, free kicks and corners (the set-piece coach, else the assistant), and the opposition report (the data analyst, when he judges better than the assistant). The assistant, scouts, director of football, head of youth development and the physios' injury risk already read this way.
 
-- Staff signings outside a window: your man says when the window opens and that he will start talks a month before it; in that month he agrees the fee and the terms (a January deal agreed in December), and the player has his medical and signs the day the window opens.
+- Staff signings outside a window: your man says when the window opens and that he will start talks a month before it. In that month he agrees the fee and the terms (a January deal agreed in December), and the player has his medical and signs the day the window opens.
 
 - Full-time team talk: each man's reaction fits what you said. Criticism taken well reads Fired up or Accepts it (not Delighted), moving on reads Focused or Relieved, and the line under it says the players know it was not good enough.
 
 - Staff signings outside a window start at once: your man agrees the fee and the terms whenever you hand him the deal, and the player has his medical and signs the day the next window opens. A deal caught by a window shutting carries on to the next one, and no other club comes in for him while the window is shut.
 
-- Your own signings outside a window: you can bid, haggle and agree his terms at any time; the move (and the fee and his wage) goes through the day the next window opens. A loan is agreed the same way and completed in the window. A man who has agreed to join you is not signed by anyone else meanwhile.
+- Your own signings outside a window: you can bid, haggle and agree his terms at any time, and the move (with the fee and his wage) goes through the day the next window opens. A loan is agreed the same way and completed in the window. A man who has agreed to join you is not signed by anyone else meanwhile.
 
 - Copa del Rey, DFB-Pokal and Coupe de France: before the quarter-finals the bigger clubs are drawn against the smaller ones, and the smaller club is at home, as in the real cups. From the quarter-finals the draw is open.
 
 - Supercoppa Italiana and Supercopa de España: a final four in January at a neutral ground, as in the real competitions: last season's champions, runners-up and the two cup finalists, the champions against the beaten cup finalists and the runners-up against the cup winners, on two days in a row, the final three days later, on dates clear of the four clubs' league games. England and the others keep their one match before the season.
 
 - Loans out: abroad only to a top flight of the big five, or to a second tier in the player's own country. A young man with no club at his level goes to one of the nearest clubs at home (an Inter youngster to Serie B, not to Ligue 2).
+
+- Each country plays its own football in its domestic games: Spain and Italy lower scoring with more draws, more bookings and more red cards, Germany more open, near the leagues' real averages (Spain about 2.7 goals a game, Italy 2.7, Germany 3.1). European ties and friendlies are as before.
