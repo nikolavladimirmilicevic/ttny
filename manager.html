@@ -3240,6 +3240,7 @@ function pendingActs(){
   for (const o of S.offers || []) if (o.st === 'open' && mineP(o.id)){ const p = P.get(o.id);
     out.push({ txt: `${esc(club(o.from).name)} have bid ${cash(o.fee)} for <b>${esc(p.n)}</b>. Accept or reject it.`, btn: 'To his Transfer screen', v: { s: 'player', id: p.id, tab: 'tr' } }); }
   for (const b of S.bids || []) if (['counter', 'yes'].includes(b.st)){ const p = P.get(b.id); if (!p || p.club === me()){ b.st = 'off'; continue; }
+    if (b.ag && dealOf(b.id)) continue;   // your staff are on it
     out.push({ txt: b.fa && b.st === 'yes' ? `<b>${esc(p.n)}</b> (free agent) is waiting for your contract offer. Agree his terms or walk away.` : b.st === 'yes' ? `${esc(club(p.club).name)} have accepted your bid for <b>${esc(p.n)}</b>. Agree his terms or walk away.` : `${esc(club(p.club).name)} want ${cash(b.ask)} for <b>${esc(p.n)}</b>. Pay it or walk away.`, btn: 'To his Transfer screen', v: { s: 'player', id: p.id, tab: 'tr' } }); }
   if (S.press && !S.press.done) out.push({ txt: 'The press are waiting for you.', btn: 'To the press room', v: { s: 'press', id: 'press' } });
   if (S.evt) out.push({ txt: 'A matter in the dressing room needs your answer.', btn: 'Deal with it', v: { s: 'event', id: 'evt' } });
@@ -7569,7 +7570,12 @@ function dealStart(p, by, max, why){ S.deal = S.deal || {}; const x = (S.staff |
 function dealEnd(p, txt, fail, ttl){ const d = dealOf(p.id); if (!d) return; const x = dealMan(d); delete S.deal[p.id]; if (fail) (S.dealNo = S.dealNo || {})[p.id] = S.season; if (txt) news('club', ttl || `${x ? x.n : 'Your staff'}: the deal for ${p.n} is off`, txt, { id: p.id }); }
 // each day in a window: the next step of every deal
 function dealTick(){
-  if (!S.deal || !windowOpen()) return;
+  if (!S.deal) return;
+  if (!windowOpen()){   // the window has shut: a deal still in its talks falls through, the rest wait for the next window
+    for (const [id0, d] of Object.entries(S.deal)){ if (!d.tk) continue; const p = P.get(+id0); if (!p){ delete S.deal[id0]; continue; }
+      const b = (S.bids || []).slice().reverse().find(y => y.id === p.id && y.st === 'yes'); if (b) b.st = 'off';
+      dealEnd(p, `The window shut before the talks with <b>${esc(p.n)}</b> were done: the deal is off.`, 0, `No time left for ${p.n}`); }
+    return; }
   for (const [id0, d] of Object.entries(S.deal)){ const p = P.get(+id0), x = dealMan(d);
     if (!p || p.club === me()){ delete S.deal[id0]; continue; }
     if (!x){ dealEnd(p, `The deal for <b>${esc(p.n)}</b> has stopped: the man doing it has left the club.`); continue; }
@@ -7586,11 +7592,31 @@ function dealTick(){
     if (b.st === 'counter'){ if (b.ask <= d.max){ bid(b.ask); continue; } if (b.fee < d.max){ bid(d.max); continue; }
       dealEnd(p, `${cn} want ${cash(b.ask)} for <b>${esc(p.n)}</b>, more than the ${cash(d.max)} you allowed: ${nm} has stopped there. You can still try yourself.`, 1); b.st = 'off'; continue; }
     if (b.st === 'yes'){
-      const no = willJoin(p, b); if (no){ b.st = 'off'; dealEnd(p, `${cn} agreed a fee, but ${esc(no)}`, 1); continue; }
+      /* the fee agreed, the talks with the man and his agent take days (a hard agent longer), and may not run smoothly:
+         the agent ups his demands, the man wants time to think (and may say no), or another club comes in late. Then the medical */
+      const ag = agentOf(p), until = n => [day(S.date, n), winEnd()].sort()[0], pl = `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`;
+      if (!d.tk){ d.tk = { u: until(2 + Math.floor(Math.random() * 3) + (ag.hard ? 1 : 0)) }; d.note = `in talks with ${p.n} and his agent`;
+        news('club', `${x.n} in talks with ${p.n}`, `${cn} have accepted ${cash(b.fee)} for ${pl}. ${nm} is now talking terms with him and his agent, ${esc(ag.n)}. It should take a few days.`, { id: p.id }); continue; }
+      if (S.date < d.tk.u) continue;
+      if (!d.tk.ok){
+        const no = willJoin(p, b); if (no){ b.st = 'off'; dealEnd(p, `${cn} agreed a fee, but ${esc(no)}`, 1); continue; }
+        if (d.tk.doubt && Math.random() < .4){ b.st = 'off'; dealEnd(p, `${pl} has thought it over and decided to stay where he is. ${nm} could not change his mind.`, 1, `${p.n} turns the move down`); continue; }
+        if (!d.tk.k && S.date < winEnd() && Math.random() < .18 + (ag.hard ? .1 : 0) + (squadRank(p) < 4 ? .07 : 0)){ d.tk.k = 1; const roll = Math.random();
+          if (roll < .55){ d.tk.more = 1.08 + Math.random() * .14; d.tk.u = until(2 + Math.floor(Math.random() * 2)); d.note = `the talks with ${p.n} drag on`;
+            news('club', `The talks with ${p.n} drag on`, `${esc(ag.n)}, ${pl}'s agent, has raised his demands. ${nm} needs a few more days, and it will cost more in wages.`, { id: p.id }); continue; }
+          if (roll < .82){ d.tk.doubt = 1; d.tk.u = until(2 + Math.floor(Math.random() * 3)); d.note = `${p.n} is thinking it over`;
+            news('club', `${p.n} wants time to think`, `${pl} has asked for a few days to think about the move. Nothing is lost yet, but nothing is certain either.`, { id: p.id }); continue; }
+          const rv = (D.allClubs || D.clubs).filter(c => c.id !== me() && c.id !== p.club && !EU.has(c.id) && (c.q || 60) >= club(me()).q - 2 && aiCap(c) >= b.fee && seniorN(c.id) < 28).sort(() => Math.random() - .5)[0];
+          if (rv){ b.st = 'off'; S.con[p.id] = { y: S.season + 3 + Math.floor(Math.random() * 2), w: Math.round(wageDemand(p) * 1.1) }; moveP(p, rv.id, roundFee(b.fee * (1.03 + Math.random() * .1)));
+            dealEnd(p, `${esc(rv.name)} came in late with a better offer, and ${pl} chose them. He has signed for ${esc(rv.name)}.`, 1, `${p.n} joins ${rv.name} instead`); continue; } }
+        if ((b.fee || 0) * (b.up ?? 1) + agFee(p, b.fee || 0, 0) > S.fin.budget){ b.st = 'off'; dealEnd(p, `The money for <b>${esc(p.n)}</b> (fee and agent) is no longer in the transfer budget, so ${nm} has had to stop before the medical.`); continue; }
+        d.tk.ok = 1; d.tk.med = until(1); d.note = `${p.n} has his medical`;
+        news('club', `${p.n} agrees terms`, `${pl} has agreed personal terms with ${nm}. He has his medical ${d.tk.med > S.date ? 'tomorrow' : 'today'}.`, { id: p.id });
+        if (d.tk.med > S.date) continue; }
+      if (S.date < d.tk.med) continue;
       const n = cnOpen(p, 'sign', b), a = n.ask, o = { w: a.w, y: a.y, role: a.role, ix: { sign: a.sign, rel: a.rel }, loy: a.loy, af: a.af };
-      const need = cnNeed(p, n, o); o.w = Math.max(500, Math.ceil(need * (1 + Math.max(0, 14 - (x.mm || 10)) * .01) / 500) * 500);
-      const fromN = club(p.club).name;
-      if (cnDone(p, 'sign', b, o)){ dealEnd(p, `${nm} has signed <span class="lk" data-lp="${p.id}">${esc(p.n)}</span> from ${cn} for ${cash(b.fee)}, on ${wage(o.w)} until 30.6.${String(S.season + o.y).slice(2)}.`, 0, `${x.n} signs ${p.n} from ${fromN}`); }
+      const need = cnNeed(p, n, o); o.w = Math.max(500, Math.ceil(need * (d.tk.more || 1) * (1 + Math.max(0, 14 - (x.mm || 10)) * .01) / 500) * 500);
+      if (cnDone(p, 'sign', b, o)) dealEnd(p, '');   // the signing's own news says it
       else { b.st = 'off'; dealEnd(p, `The deal for <b>${esc(p.n)}</b> fell through at the last: the money (fee, agent and signing-on) is not in the budget.`); } } }
 }
 // who would improve the side: a man the staff know, better than the starters of his line, within the budget
@@ -8870,7 +8896,7 @@ function answerBid(b, p){
   if (sw && !swapOK(sw, c)){ b.why.push(`They have no interest in ${sw.n} as part of the deal.`); b.swap = 0; }
   if (squadOf(p.club).length <= 18 && !b.swap){ b.st = 'no'; b.why.push('Their squad is too thin as it is.'); news('club', `${c.name} reject your bid`, `${esc(c.name)} will not sell <b>${esc(p.n)}</b>: their squad is too thin as it is.`, { id: p.id }); return; }
   const w = bidWorth(b, p, c);
-  if (w >= ask){ b.st = 'yes'; b.w = wageDemand(p); news('club', `${c.name} accept your bid`, `${esc(c.name)} have accepted your offer of ${cash(b.fee)}${dealCl(b)} for <b>${esc(p.n)}</b>. ${b.ag ? 'Your staff are agreeing his contract.' : 'Sit down with his agent on his Transfer screen.'}`, { id: p.id }); return; }
+  if (w >= ask){ b.st = 'yes'; b.w = wageDemand(p); if (b.ag && dealOf(p.id)) return;   /* your staff's deal says it in its own news */ news('club', `${c.name} accept your bid`, `${esc(c.name)} have accepted your offer of ${cash(b.fee)}${dealCl(b)} for <b>${esc(p.n)}</b>. ${b.ag ? 'Your staff will now talk terms with him and his agent.' : 'Sit down with his agent on his Transfer screen.'}`, { id: p.id }); return; }
   if (b.inst >= 24 && (b.up ?? 1) <= .5) b.why.push('They would rather have more of the money up front.');
   if ((b.ao || b.aog) && ovrNow(p) < club(me()).q - 3) b.why.push('They doubt he will play enough for the add-ons to count for much.');
   if (b.so && p.age <= 23) b.why.push('The sell-on helps: he is young and could fetch a big fee one day.');

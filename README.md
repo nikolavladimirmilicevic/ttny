@@ -1434,3 +1434,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Likes and dislikes: a player shows none at the start. What he feels about clubs, players, managers and you comes out only through the game (an interview, a game against a club he feels for, meeting an old team-mate, a row, turning you down, a talk with you, a scout's report). The Favoured tag in his career follows the same rule.
 
 - Day strip: a press conference says what it is about (before the next opponent, after the game, or your first as manager).
+
+- Signings by your staff take time: once the club accepts the fee, your man talks terms with the player and his agent for a few days (longer with a hard agent), then the medical, then the signing. The talks can run into trouble: the agent ups his demands (more days, a higher wage), the player asks for time to think (and may turn the move down), or another club comes in late and takes him. A deal still in its talks when the window shuts is off. One news item for each step, no more doubled messages.
