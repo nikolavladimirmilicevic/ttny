@@ -882,8 +882,22 @@ def build(world, people, squads, cm, cm_fx, kits, alias, season, today, lastseen
     except Exception as e:   # the old way stays if this fails
         import traceback; traceback.print_exc()
     fill_nat(out)
+    tm_nat_names(out)
     apply_forms(out)
     return out
+
+
+def tm_nat_names(o):
+    # Transfermarkt's spelling of a country (Cote d'Ivoire, Korea, South) becomes the game's, wherever a player sits
+    if isinstance(o, dict):
+        for k in ('nat', 'nat2'):
+            if isinstance(o.get(k), str) and o[k] in TM_NAT and ('n' in o or 'name' in o):
+                o[k] = TM_NAT[o[k]]
+        for v in o.values():
+            tm_nat_names(v)
+    elif isinstance(o, list):
+        for v in o:
+            tm_nat_names(v)
 
 
 # ---- every player of the game modelled the same way: what the Premier League's players get (the Draft's overall where
@@ -1748,6 +1762,13 @@ def build_league(world, out_players, clubs, kits, alias, today, season, people, 
                          and _fold(nm).split()[-1:] == tw[-1:] and (not ini or not re.match(r'^\w\.', nm) or _fold(nm)[:1] == ini)]
                 if len(cands) == 1:
                     pid = cands[0]
+            if pid is None:   # the same names in the other order ("Kim Ye-geon" and "Ye-geon Kim"), a close age
+                ts = sorted(w2 for w2 in re.split(r'[ -]', _fold(t['n'])) if w2)
+                same = lambda nm: _fold(nm or '') != _fold(t['n']) and sorted(w2 for w2 in re.split(r'[ -]', _fold(nm or '')) if w2) == ts
+                pid = next((k for k, nm in (lun.get(c.get('id')) or {}).items() if k not in used and k not in have and same(nm)), None)
+                if pid is None:
+                    pid = next((int(kk) for kk, e in (people or {}).items() if int(kk) not in used and int(kk) not in have and (same(e.get('n')) or same(e.get('sq')))
+                                and (e.get('bd') == t['dob'] if e.get('bd') and t.get('dob') else not e.get('age') or abs(e['age'] - age) <= 2)), None)
             if pid is None:
                 pid = -(spec['id_base'] + int.from_bytes(f"{t['n']}|{t['dob']}".encode(), 'little') % 900000)
             if pid in have or pid in used:
@@ -1771,7 +1792,7 @@ def build_league(world, out_players, clubs, kits, alias, today, season, people, 
             a, r, style = make_attrs(pid, prim, pl, ovr, ht, wt, age, lambda m: 0.0, random.Random(f"cm-{pid}"))
             eur = t.get('eur')
             val = (round(eur / 1.17, 1) if eur >= 1.17 else round(max(.05, eur / 1.17), 2)) if eur else round(max(.3, 2 ** ((ovr - 70) / 4)), 1)
-            x = {'id': pid, 'n': t['n'], 'nat': t.get('nat'), 'age': age, 'bd': t['dob'], 'no': t.get('no'), 'club': cid, 'prim': prim, 'pos': pl,
+            x = {'id': pid, 'n': t['n'], 'nat': TM_NAT.get(t.get('nat'), t.get('nat')), 'age': age, 'bd': t['dob'], 'no': t.get('no'), 'club': cid, 'prim': prim, 'pos': pl,
                  'ht': ht or 180, 'wt': wt or 75, 'ovr': ovr, 'r': r, 'a': a, 'style': style, 'val': val,
                  **({'pc': _sh} if _sh else {}),
                  **({'nt': 1} if w and w.get('nt') else {}),
@@ -1891,7 +1912,7 @@ def build_europe(world, out_players, clubs, kits, alias, today, people=None, oth
             if pid in have or pid in used:
                 continue
             used.add(pid)
-            sq.append({'id': pid, 'name': t['n'], 'prim': CH_POS.get(t['pos'], 'CMF'), 'age': age, 'bd': t['dob'], 'nat': t.get('nat'), 'no': t.get('no'),
+            sq.append({'id': pid, 'name': t['n'], 'prim': CH_POS.get(t['pos'], 'CMF'), 'age': age, 'bd': t['dob'], 'nat': TM_NAT.get(t.get('nat'), t.get('nat')), 'no': t.get('no'),
                        'ht': t.get('ht'), 'ft': t.get('ft'), 'eur': t.get('eur'), 'cy': t.get('con'), 'tm': 1, 'w': hit if isw else None})
         return sq
     olg = {fold(k): v for k, v in (other_lg or {}).items()}
