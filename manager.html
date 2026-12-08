@@ -9473,7 +9473,7 @@ function makeReport(p, k){
   const sp = scSpread(k), r = rng(`rp-${p.id}-${S.date}-${k}`), nz = () => (r() * 2 - 1) * sp;
   const ab = ovrNow(p) + nz() * .6, pt = p.age < 24 ? Math.max(ab, projTo(ovrNow(p), 24 - p.age, potOf(p)) + nz()) : ab - Math.max(0, p.age - 29) * .9   /* from 24 he is what he is; past 30 only downhill */;
   const est = (POS_KEYS[p.prim] || POS_KEYS.CMF).filter(x => ATTR_NAME[x]).map(x => [x, A(p, x) + nz()]).sort((a, b) => b[1] - a[1]);
-  S.rpt = S.rpt || {}; S.rpt[p.id] = { d: S.date, k, ab: Math.round(ab), pt: Math.round(pt), pros: est.slice(0, 3).map(x => x[0]), cons: est.slice(-2).map(x => x[0]), fee: FAP.has(p.id) ? 0 : roundFee(askingPrice(p) * (1 + nz() / 40)), w: Math.round((FAP.has(p.id) ? faWage(p) : wageDemand(p)) * (1 + nz() / 50) / 500) * 500 };
+  S.rpt = S.rpt || {}; S.rpt[p.id] = { d: S.date, k, ab: Math.round(ab), pt: Math.round(pt), pros: est.slice(0, 3).map(x => x[0]), cons: est.slice(-2).map(x => x[0]), est: Object.fromEntries(est.map(([k, v]) => [k, clamp(Math.round(v), 1, 99)])), fee: FAP.has(p.id) ? 0 : roundFee(askingPrice(p) * (1 + nz() / 40)), w: Math.round((FAP.has(p.id) ? faWage(p) : wageDemand(p)) * (1 + nz() / 50) / 500) * 500 };
   (S.kn = S.kn || {})[p.id] = 1; if (r() < .5){ const q = revSlip(p, r); if (q) S.rpt[p.id].q = q; } return S.rpt[p.id]; }
 function repView(p){ const x = (S.rpt || {})[p.id]; if (!x) return null; const lv = myLevel(), ga = gradeOf(x.ab - lv), gp = gradeOf((p.age >= 24 ? x.ab : Math.max(x.pt, x.ab)) - lv), role = roleAt(p, rankHere(p, x.ab)), afford = FAP.has(p.id) || x.fee <= S.fin.budget * 1.1;
   const rec = ga === 'A' || ga === 'B' ? (afford ? ['Sign him', 'He would improve your side.', 3] : ['Beyond your means', 'Good enough for your side, but he would cost more than you have.', 1]) : p.age <= 21 && (gp === 'A' || gp === 'B') ? ['One for the future', 'Not ready yet, but he could grow into a first-team player here.', 2] : ga === 'C' ? ['A squad player', 'He would give you cover and some games.', 1] : ['Not for us', 'Not good enough for your side.', 0];
@@ -9497,6 +9497,21 @@ function scoutWeek(wk){
     if (best && (best[1] >= lv - 6 || best[0].age <= 21)){ makeReport(best[0], k); got.push(best[0]); } });
   if (got.length) news('scout', 'Scouting meeting', `Your scouts have filed ${got.length} new report${got.length > 1 ? 's' : ''} on your recruitment focus: ${got.map(p => { const v = repView(p); return `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span> (${cmPos(p.pos, p)}, ${p.age}, ${esc(club(p.club).name)}): ${v.rec[0].toLowerCase()}`; }).join('. ')}.`);
 }
+/* the scouted man against your best in his position: his key attributes as the scout saw them, your man's as you know them,
+   and the two grades (the scout's for him, your assistant's for your man) */
+function repVsHTML(p, v){
+  const pos = p.prim, mine = squadOf(me()).filter(x => !onLoan(x) && x.id !== p.id && (x.prim === pos || (x.pos || []).includes(pos) || ROLEK(x) === ROLEK(p))).sort((a, b) => fitIn(b, pos) - fitIn(a, pos))[0];   // his position, else the same line (a winger against your wide men)
+  if (!mine) return `<div class="ovc"><div class="ovh"><span>Against your squad</span></div><p class="small">You have nobody in his part of the pitch (${cmPos([pos])}): he would fill a gap.</p></div>`;
+  const g = coachGrades(mine), keys = (POS_KEYS[pos] || POS_KEYS.CMF).filter(k => ATTR_NAME[k]).slice(0, 6), est = v.est || null, d = v.ab - g.ab;
+  const verdict = d >= 2 ? `He would take ${esc(mine.n)}'s place.` : d > -2 ? `About the level of ${esc(mine.n)}.` : `${esc(mine.n)} is the better man now${(v.pt > g.pt + 1 || (p.age < mine.age - 3 && v.pt > g.ab)) ? ', but he could pass him in time' : ''}.`;
+  const cell = (a, b) => a == null ? '<td class="c dim">?</td>' : `<td class="c ${a > b ? 'win' : ''}" style="${a > b ? 'font-weight:700' : ''}">${a}</td>`;
+  const rows = est ? keys.map(k => { const a = est[k], b = A(mine, k); return `<tr><td class="small">${esc(TT(ATTR_NAME[k]))}</td>${cell(a, b)}${cell(b, a == null ? 0 : a)}</tr>`; }).join('') : '';
+  return `<div class="ovc"><div class="ovh"><span>Against your best ${esc(cmPos([pos]))}${mine.prim !== pos && !(mine.pos || []).includes(pos) ? ` <span class="small dim">(${esc(cmPos([mine.prim]))})</span>` : ''}</span></div><p class="small" style="margin:2px 0 6px"><b>${verdict}</b></p>
+    <table class="ltab"><thead><tr><th></th><th class="c">${esc(surname(p.n))}</th><th class="c"><span class="lk" data-lp="${mine.id}">${esc(surname(mine.n))}</span></th></tr></thead><tbody>
+    <tr><td class="small">Ability now</td><td class="c">${gradeH(v.ga)}</td><td class="c">${gradeH(g.ga)}</td></tr><tr><td class="small">Potential</td><td class="c">${gradeH(v.gp)}</td><td class="c">${gradeH(g.gp)}</td></tr>
+    <tr><td class="small">Age</td><td class="c">${p.age}</td><td class="c">${mine.age}</td></tr>${rows}</tbody></table>
+    ${est ? '' : '<p class="small dim">Scout him again for his attributes beside your man\'s.</p>'}</div>`;
+}
 function repHTML(p){
   if (p.club === me() && !FAP.has(p.id)) return coachRepHTML(p);
   const v = repView(p), q = (S.scQ || []).find(x => x.id === p.id), sc = scStaff(), kp = knowPct(p);
@@ -9507,6 +9522,7 @@ function repHTML(p){
   return `<div class="ptitle">Scout Report</div>${kn}<div class="ovgrid">
     <div class="ovc"><div class="ovh"><span>Verdict</span></div><p style="font-size:18px;margin:4px 0" class="yel"><b>${v.rec[0]}</b></p><p class="small">${v.rec[1]}</p><dl class="kv"><dt>Ability now</dt><dd>${gradeH(v.ga)}</dd><dt>Potential</dt><dd>${gradeH(v.gp)}</dd><dt>He would be here</dt><dd>${roleName(v.role)}</dd></dl><p class="small dim" style="margin:4px 0 0">Graded for ${esc(club(me()).name)}, against your best eleven: A better than your first-choice men, C about their level, E well below. The same man could be an E for a bigger club and an A for a smaller one.</p></div>
     <div class="ovc"><div class="ovh"><span>Strengths and weaknesses</span></div><p class="small dim" style="margin:2px 0">Strengths</p><ul class="hon">${v.pros.map(k => `<li style="color:var(--win)">${nm(k)}</li>`).join('')}</ul><p class="small dim" style="margin:2px 0">Weaknesses</p><ul class="hon">${v.cons.map(k => `<li style="color:var(--loss)">${nm(k)}</li>`).join('')}</ul></div>
+    ${repVsHTML(p, v)}
     <div class="ovc"><div class="ovh"><span>The deal</span></div><dl class="kv"><dt>Likely price</dt><dd>${v.fee ? cash(v.fee) : 'No fee'}</dd><dt>Wage he would want</dt><dd>${wage(v.w)}</dd><dt>Contract</dt><dd>${S.con[p.id] ? 'until 30.6.' + String(S.con[p.id].y).slice(2) : '-'}</dd><dt>Agent</dt><dd>${esc(agentOf(p).n)}</dd><dt>Would he come?</dt><dd>${keen}</dd></dl></div></div>
     ${relPlayerHTML(p)}${v.q ? `<p class="small">Your scout heard that he ${esc(v.q)}.</p>` : ''}<p class="small dim">Report by ${esc(sc[v.k].n)} (judging ability ${S99(sc[v.k].ju)}), ${fmtDate(v.d)}. The letters compare him with your side as it is now, from A (among your very best) to E (a regular is a B or a C). A scout's eye is never perfect: the better the judge, the closer he is.</p>${btn}`;
 }

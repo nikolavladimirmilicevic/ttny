@@ -1472,3 +1472,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Each country plays its own football in its domestic games: Spain and Italy lower scoring with more draws, more bookings and more red cards, Germany more open, near the leagues' real averages (Spain about 2.7 goals a game, Italy 2.7, Germany 3.1). European ties and friendlies are as before.
 
 - The live league-phase table on the match screen is a full table (played, won, drawn, lost, for, against, goal difference, points), with the score and minute beside each club playing now. The league-phase table on the competition screen shows goals for and against too.
+
+- Scout reports on other clubs' players compare him with your best man in his position (or in the same line when nobody plays it): the two grades, their ages and six key attributes side by side (his as the scout saw them, your man's as you know them), and whether he would take your man's place. Reports made before this show the grades only until he is scouted again.
