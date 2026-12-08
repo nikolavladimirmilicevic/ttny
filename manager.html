@@ -1059,7 +1059,8 @@ async function readSlot(key){ try { const t = localStorage.getItem(key); if (!t)
    written after it (a quick run of saves no longer piles up big strings and compressions in memory) */
 let SAVE_BUSY = false, SAVE_NEXT = null, SAVE_DONE = 0, SAVE_WANT = 0;
 // the page is being closed while a save waits or is still being written: the newest state goes in at once, quickly compressed
-function saveFlush(){ if (!S || !GZ || SAVE_DONE >= SAVE_WANT) return; try { const key = slotKey(S.slot), z = lzText(packS(S)); localStorage.setItem(key, z); SAVE_DONE = SAVE_WANT; SAVE_NEXT = null; } catch (e) {} }
+function saveFlush(){ if (S && SAVE_DIRTY){ SAVE_DIRTY = false; try { localStorage.setItem(slotKey(S.slot), GZ ? lzText(packS(S)) : packS(S)); localStorage.setItem('ttny.manager.last', S.slot); SAVE_DONE = ++SAVE_WANT; SAVE_NEXT = null; } catch (e) {} return; }
+  if (!S || !GZ || SAVE_DONE >= SAVE_WANT) return; try { const key = slotKey(S.slot), z = lzText(packS(S)); localStorage.setItem(key, z); SAVE_DONE = SAVE_WANT; SAVE_NEXT = null; } catch (e) {} }
 function storeSlot(key, str){ ++SAVE_SEQ;
   const plain = (k, x) => { try { localStorage.setItem(k, x); return true; } catch (e) { return false; } };
   if (!GZ){ if (!plain(key, str)) toast('This device could not save the game: there is no room left. Delete an old save.'); return; }
@@ -1070,7 +1071,13 @@ function storeSlot(key, str){ ++SAVE_SEQ;
       try { localStorage.setItem(k, z); SAVE_DONE = Math.max(SAVE_DONE, w); } catch (e) { toast('This device could not save the game: there is no room left. Delete an old save.'); } } }
     finally { SAVE_BUSY = false; } })();
 }
-const save = () => { if (!S) return; S.slot = S.slot || (typeof NEWG !== 'undefined' && NEWG.file) || 'Game in play';
+/* saving packs the whole game (a fifth of a second and more late in a career): a burst of saves while you click
+   through the days is written once, a moment after the last, and straight away when the page is closed or hidden */
+let SAVE_T = 0, SAVE_TM = null, SAVE_DIRTY = false;
+const save = () => { if (!S) return; const now = Date.now();
+  if (now - SAVE_T < 2500){ SAVE_DIRTY = true; if (!SAVE_TM) SAVE_TM = setTimeout(() => { SAVE_TM = null; if (SAVE_DIRTY) save(); }, 2600 - (now - SAVE_T)); return; }
+  SAVE_T = now; SAVE_DIRTY = false; saveNow(); };
+const saveNow = () => { if (!S) return; SAVE_DIRTY = false; S.slot = S.slot || (typeof NEWG !== 'undefined' && NEWG.file) || 'Game in play';
   try { storeSlot(slotKey(S.slot), packS(S)); localStorage.setItem('ttny.manager.last', S.slot); } catch (e) { toast('This device could not save the game: there is no room left. Delete an old save.'); return; }
   try { const L = slotList().filter(x => x.name !== S.slot); L.unshift({ name: S.slot, at: Date.now(), ...slotInfo(S) }); localStorage.setItem(SLOTS, JSON.stringify(L)); } catch (e) {} };
 // a player's attribute changes (d) and start-of-game shake (r) go into the save as plain lists in a fixed order, which
@@ -1166,7 +1173,13 @@ const ovrNow = p => { const q = S && S.pl[p.id]; if (!q || !q.d) return p.ovr; c
 const posLv = (p, code) => { if (!p) return 0; const i = p.pos.indexOf(code); return i < 0 ? (fitTier(p, code) >= 0 ? 2 : 4) : 1 + Math.min(2, fitTier(p, code)); };
 const fitIn = (p, pos) => { const b = (p.r && p.r[pos]) || p.ovr - 15, l = typeof posLearn === 'function' && S ? posLearn(p, pos) : 0; return b + (l ? l * Math.max(0, ((p.r && p.r[p.prim]) || p.ovr) - 1 - b) : 0) + (ovrNow(p) - p.ovr); };   // a position he is learning climbs toward his best
 let LG = new Set();   // the clubs in the league this season (the rest are in the Championship)
-const squadOf = cid => typeof cid === 'string' && cid.startsWith('nt:') ? ntSide(cid.slice(3)) : EU.has(cid) ? D.eu.players.filter(p => p.club === cid) : (LG.has(cid) ? D.players : D.pool || D.players).filter(p => p.club === cid);
+// a club's men, remembered until someone moves (CLUBV goes up with every change of club) or the lists change: the match engine
+// and the clubs' business ask for the same squads many times a day
+let CLUBV = 0; const SQC = new Map();
+const squadOf = cid => { if (typeof cid === 'string' && cid.startsWith('nt:')) return ntSide(cid.slice(3)); if (EU.has(cid)) return D.eu.players.filter(p => p.club === cid);
+  const arr = LG.has(cid) ? D.players : D.pool || D.players, k = CLUBV + ':' + arr.length, c = SQC.get(cid);
+  if (c && c.k === k && c.arr === arr) return c.v.slice();
+  const v = arr.filter(p => p.club === cid); SQC.set(cid, { k, arr, v }); return v.slice(); };
 
 /* =====================================================================================================================
    a new game: the schedule (the real fixture list where the data has it), the cup's dates, the board's expectations,
@@ -2213,7 +2226,7 @@ function refFor(h, a, r0){
   return R[Math.floor(r0() * R.length)];
 }
 function newGame(cid, manager){
-  S = null; setHome(club(cid).ctry || 'ENG'); rebuildPlayers(); setLeagues(null);
+  saveFlush(); S = null; setHome(club(cid).ctry || 'ENG'); rebuildPlayers(); setLeagues(null);
   const ids = D.clubs.map(c => c.id), seed = `${D.season}-${cid}-${Date.now()}`, r0 = rng(seed);
   const cn = cupStages(), { rounds, cupDates } = schedule(ids, seed, D.season, cn);
   const rank = expRank(cid), aim = aimFor(rank);
@@ -2563,7 +2576,8 @@ function sideOf(cid, home){
 }
 function eff(side, x){
   const q = ps(x.id);
-  let v = (fitIn(x.p, x.pos) / Math.max(40, ovrNow(x.p))) * (0.72 + 0.28 * x.e / 100) * (0.9 + 0.1 * q.cond / 100) * (0.98 + 0.04 * q.mor / 100);   // morale matters, but a run of results must not snowball
+  if (x._fp !== x.pos){ x._fp = x.pos; x._fr = fitIn(x.p, x.pos) / Math.max(40, ovrNow(x.p)); }   // read once per match and position
+  let v = x._fr * (0.72 + 0.28 * x.e / 100) * (0.9 + 0.1 * q.cond / 100) * (0.98 + 0.04 * q.mor / 100);   // morale matters, but a run of results must not snowball
   if (q.light) v *= .93;   // back from injury, not yet sharp
   if (x.cf == null) x.cf = (Math.random() - .5) * (21 - hid(x.p).con) * .005;   // his consistency: how far his game strays today
   v *= 1 + x.cf;
@@ -2579,6 +2593,8 @@ function eff(side, x){
   v *= 1 + (A(x.p, 'wr') - 70) / 1200;   // a hard worker covers more ground (and tires sooner: see the energy)
   return v;
 }
+// a man's attributes, read once per match (they do not change during it)
+const Ax = (x, k) => { const c = x._ac || (x._ac = {}); const v = c[k]; return v !== undefined ? v : (c[k] = A(x.p, k)); };
 function units(side, M){
   if (M && M.h != null && S && S.club) side.vsMe = (M.h === me() || M.a === me()) && side.cid !== me();
   const by = r => side.on.filter(x => r.includes(ROLE[x.pos]));
@@ -2588,12 +2604,12 @@ function units(side, M){
   const u = {
     // PES's attributes and CM's together: reading the game (anticipation, decisions), flair, creativity, marking and
     // the rest share each unit with the attributes they sit beside
-    att: avg(fw.length ? fw : mid, x => .25 * A(x.p, 'oa') + .2 * A(x.p, 'fi') + .14 * A(x.p, 'dr') + .1 * A(x.p, 'sp') + .1 * A(x.p, 'bc') + .08 * A(x.p, 'an') + .05 * A(x.p, 'fl') + .04 * A(x.p, 'de') + .04 * A(x.p, 'ay')),
-    cre: avg(mid, x => .3 * A(x.p, 'lp') + .14 * A(x.p, 'lf') + .16 * A(x.p, 'bc') + .14 * A(x.p, 'tp') + .14 * A(x.p, 'cv') + .07 * A(x.p, 'de') + .05 * A(x.p, 'fl')),
-    mid: avg(mid, x => .24 * A(x.p, 'lp') + .16 * A(x.p, 'bc') + .2 * A(x.p, 'st') + .18 * A(x.p, 'bw') + .1 * A(x.p, 'wr') + .07 * A(x.p, 'tw') + .05 * A(x.p, 'de')),
-    def: avg(df, x => .26 * A(x.p, 'da') + .22 * A(x.p, 'bw') + .12 * A(x.p, 'pc') + .1 * A(x.p, 'he') + .08 * A(x.p, 'sp') + .12 * A(x.p, 'mk') + .1 * A(x.p, 'an')),
-    gk: gk ? (.27 * A(gk.p, 'ga') + .33 * A(gk.p, 'gr') + .18 * A(gk.p, 'gc') + .14 * A(gk.p, 'gh') + .04 * A(gk.p, 'gl') + .04 * A(gk.p, 'de')) * eff(side, gk) : 40,
-    air: avg(fw.length ? fw : mid, x => .45 * A(x.p, 'he') + .25 * A(x.p, 'ju') + .15 * A(x.p, 'pc') + .15 * A(x.p, 'bv')),
+    att: avg(fw.length ? fw : mid, x => .25 * Ax(x, 'oa') + .2 * Ax(x, 'fi') + .14 * Ax(x, 'dr') + .1 * Ax(x, 'sp') + .1 * Ax(x, 'bc') + .08 * Ax(x, 'an') + .05 * Ax(x, 'fl') + .04 * Ax(x, 'de') + .04 * Ax(x, 'ay')),
+    cre: avg(mid, x => .3 * Ax(x, 'lp') + .14 * Ax(x, 'lf') + .16 * Ax(x, 'bc') + .14 * Ax(x, 'tp') + .14 * Ax(x, 'cv') + .07 * Ax(x, 'de') + .05 * Ax(x, 'fl')),
+    mid: avg(mid, x => .24 * Ax(x, 'lp') + .16 * Ax(x, 'bc') + .2 * Ax(x, 'st') + .18 * Ax(x, 'bw') + .1 * Ax(x, 'wr') + .07 * Ax(x, 'tw') + .05 * Ax(x, 'de')),
+    def: avg(df, x => .26 * Ax(x, 'da') + .22 * Ax(x, 'bw') + .12 * Ax(x, 'pc') + .1 * Ax(x, 'he') + .08 * Ax(x, 'sp') + .12 * Ax(x, 'mk') + .1 * Ax(x, 'an')),
+    gk: gk ? (.27 * Ax(gk, 'ga') + .33 * Ax(gk, 'gr') + .18 * Ax(gk, 'gc') + .14 * Ax(gk, 'gh') + .04 * Ax(gk, 'gl') + .04 * Ax(gk, 'de')) * eff(side, gk) : 40,
+    air: avg(fw.length ? fw : mid, x => .45 * Ax(x, 'he') + .25 * Ax(x, 'ju') + .15 * Ax(x, 'pc') + .15 * Ax(x, 'bv')),
   };
   u.att += men * 2.2; u.cre += men * .8; u.def -= men * 2;
   // passing: short needs good passers and a dry pitch; direct and long go round the midfield, and suffer in wind
@@ -2606,18 +2622,18 @@ function units(side, M){
   if (t.press) u.mid += 2;
   if (t.mbb){ u.def += 3; u.att -= 3; u.cre -= 1; }
   // in possession: width and tempo; out of possession: the defensive line (1 is the default for each)
-  const wide = by(['W', 'WM', 'FB']), wq = wide.length ? wide.reduce((s0, x) => s0 + A(x.p, 'cr') + A(x.p, 'sp'), 0) / wide.length / 2 : 65;
+  const wide = by(['W', 'WM', 'FB']), wq = wide.length ? wide.reduce((s0, x) => s0 + Ax(x, 'cr') + Ax(x, 'sp'), 0) / wide.length / 2 : 65;
   if (t.width === 2){ u.cre += .4 + (wq - 70) / 15; u.air += 1; u.mid -= .6; } else if (t.width === 0){ u.mid += 1; u.cre -= .4; u.def += .4; }
   if (t.tempo === 2){ u.att += 1; u.cre += .3; u.mid -= .8; } else if (t.tempo === 0){ u.mid += 1; u.att -= .8; }
-  if (t.line === 2){ const oth = M && M.H ? (side === M.H ? M.A : M.H) : null, fw0 = oth ? oth.on.filter(x => ['ST', 'W'].includes(ROLE[x.pos])) : [], osp = fw0.length ? fw0.reduce((s0, x) => s0 + A(x.p, 'sp'), 0) / fw0.length : 70;   // a high line against quick forwards is a risk
+  if (t.line === 2){ const oth = M && M.H ? (side === M.H ? M.A : M.H) : null, fw0 = oth ? oth.on.filter(x => ['ST', 'W'].includes(ROLE[x.pos])) : [], osp = fw0.length ? fw0.reduce((s0, x) => s0 + Ax(x, 'sp'), 0) / fw0.length : 70;   // a high line against quick forwards is a risk
     u.mid += 1.2; u.def -= 1 + Math.max(0, osp - 75) / 6; } else if (t.line === 0){ u.def += 1.1; u.mid -= 1; u.att -= .4; }
   if (side.cid === me() && M && M.h != null){ const opp = M.h === me() ? M.a : M.h, O = Object.values((S.oi || {})[opp] || {});   // marking and closing down men takes players out of shape
     u.def -= O.filter(o => o.mark).length * .12; u.mid -= O.filter(o => o.press === 2).length * .1; }
   if (side.cid === me()){ const cal = calWeek(); u.mid += cal.tac * .15; }   // tactics sessions in the week
   for (const x of side.on){ const run = piOf(t, x.id, 'runs', 1), tb = piOf(t, x.id, 'tb', 1), cl = piOf(t, x.id, 'close', t.press ? 2 : 1);
     u.att += (run - 1) * .35; u.def -= (run - 1) * .25 * (['CB', 'FB', 'DM'].includes(ROLE[x.pos]) ? 1.4 : .4);
-    if (piOf(t, x.id, 'free', 0)) u.cre += (A(x.p, 'lp') + A(x.p, 'oa') - 140) / 25;
-    if (piOf(t, x.id, 'mark', 0)) u.def += (A(x.p, 'mk') - 70) / 40;
+    if (piOf(t, x.id, 'free', 0)) u.cre += (Ax(x, 'lp') + Ax(x, 'oa') - 140) / 25;
+    if (piOf(t, x.id, 'mark', 0)) u.def += (Ax(x, 'mk') - 70) / 40;
     u.cre += (tb - 1) * .3; u.mid += (cl - 1) * .25; }
   if (wet) u.att -= wet * .6;
   const n = side.on.length; if (n < 11){ const k = (11 - n) * 3.2; u.att -= k; u.mid -= k; u.def -= k; }
@@ -2627,10 +2643,10 @@ function units(side, M){
   if (side.home){ u.att += HADV[0]; u.mid += HADV[1]; u.def += HADV[2]; }
   roleFx(side, u);   // the players' roles and duties
   // the captain's leadership and the side's teamwork lift every unit a little; determination counts when behind late on
-  { const capP = [(t.set || {}).cap, ...(S && S.capt && side.cid === me() ? [S.capt.c, S.capt.v] : [])].map(id => id && P.get(id)).find(p => p && side.on.some(x => x.id === p.id)), cap = capP ? A(capP, 'ld') : 65, tw = side.on.reduce((s0, x) => s0 + A(x.p, 'tw'), 0) / Math.max(1, side.on.length);
+  { const capP = [(t.set || {}).cap, ...(S && S.capt && side.cid === me() ? [S.capt.c, S.capt.v] : [])].map(id => id && P.get(id)).find(p => p && side.on.some(x => x.id === p.id)), cap = capP ? A(capP, 'ld') : 65, tw = side.on.reduce((s0, x) => s0 + Ax(x, 'tw'), 0) / Math.max(1, side.on.length);
     let k = (cap - 70) / 900 + (tw - 70) / 700;
     const oth = M && M.H ? (side === M.H ? M.A : M.H) : null;
-    if (oth && (M.min || 0) >= 60 && (side.goals || 0) < (oth.goals || 0)){ const dt = side.on.reduce((s0, x) => s0 + A(x.p, 'dt'), 0) / Math.max(1, side.on.length); k += (dt - 70) / 500; }
+    if (oth && (M.min || 0) >= 60 && (side.goals || 0) < (oth.goals || 0)){ const dt = side.on.reduce((s0, x) => s0 + Ax(x, 'dt'), 0) / Math.max(1, side.on.length); k += (dt - 70) / 500; }
     for (const key of ['att', 'cre', 'mid', 'def']) u[key] *= 1 + k; }
   return u;
 }
@@ -2844,6 +2860,7 @@ function aiManage(M, side){
   }
 }
 function minute(M){
+  BOND_T++;
   shoutTick(M);
   const H = M.H, Aw = M.A, uh = units(H, M), ua = units(Aw, M);
   // possession: the midfields; pressing hurts a short-passing side; men behind the ball give it away
@@ -3589,7 +3606,7 @@ function euYouth(c, sq, yrs){
         p._b = { age: 17 - y, ovr, a: { ...a }, r: { ...rr } }; G.set(id, p); }
       // his growth from the summer he came through (the same curve as every foreign player)
       let v = 0; for (let z = y; z < yrs; z++){ const ag = 17 + (z - y), x = rng(`eua-${id}-${z}`)(); let g = ag <= 20 ? 1.5 + x * 3 : ag <= 23 ? .5 + x * 2 : ag <= 28 ? -.5 + x : -1.5 + x; if (g > 0) g *= clamp((97 - p._b.ovr - v) / 16, .08, 1.2); v += g; }
-      p._dv = v; p.club = c.id; out.push(p); } }
+      p._dv = v; p.club = c.id; CLUBV++; out.push(p); } }
   return out;
 }
 function euApply(){
@@ -3649,7 +3666,7 @@ function faAttach(){
         style: t.style, inj: 1 + Math.floor(r() * 3), ...(f.ft ? { ft: { left: 'L', right: 'R', both: 'B' }[f.ft] } : {}), fa: 1, last: f.last || null, lg: f.lg || '', since: f.since || null, ...(f.outw ? { outw: f.outw } : {}) }; });
   }
   const out = new Set([...(S.faOut || []), ...(S.gen || []).map(x => x.id)]);
-  for (const p of D.faAll) if (!out.has(p.id)){ p.club = 0; D.fa.push(p); FAP.add(p.id); P.set(p.id, p);
+  for (const p of D.faAll) if (!out.has(p.id)){ p.club = 0; CLUBV++; D.fa.push(p); FAP.add(p.id); P.set(p.id, p);
     // injured when Transfermarkt listed him (free_agents outw), with no date of return given: out about five months from the start
     if (p.outw){ const q = ps(p.id); if (!q.faInj){ q.faInj = 1; q.injD = 150; } } }
 }
@@ -5295,10 +5312,10 @@ function rebuildPlayers(){
   applyMoves(); setLeagues(S && S.lg); faAttach();
 }
 function applyMoves(){ const yrs = S ? (S.season || D.season) - D.season : 0;
-  for (const p of D.pool || D.players){ p.club = p._c0 ?? p.club; p.no = p._n0 ?? p.no; if (p._a0 == null) p._a0 = p.age; p.age = p._a0 + yrs; if (p._st0 === undefined) p._st0 = p.style ?? null; p.style = p._st0; }
+  CLUBV++; for (const p of D.pool || D.players){ p.club = p._c0 ?? p.club; p.no = p._n0 ?? p.no; if (p._a0 == null) p._a0 = p.age; p.age = p._a0 + yrs; if (p._st0 === undefined) p._st0 = p.style ?? null; p.style = p._st0; }
   for (const [id, st] of Object.entries((S && S.styOv) || {})){ const p = P.get(+id); if (p) p.style = st; }
   for (const p of D.pool || D.players){ if (p._lo0 === undefined) p._lo0 = p.lo ?? null; if (p._lo0) p.lo = p._lo0; }
-  for (const [id, cid] of Object.entries((S && S.moves) || {})){ const p = P.get(+id); if (p && (C.has(cid) || cid === 0)) p.club = cid; }   // 0: released, a free agent
+  for (const [id, cid] of Object.entries((S && S.moves) || {})){ const p = P.get(+id); if (p && (C.has(cid) || cid === 0)) { p.club = cid; CLUBV++; }; }   // 0: released, a free agent
   for (const id of Object.keys((S && S.loLive) || {})){ const p = P.get(+id); if (p && S.season === D.season) delete p.lo; }   // out on loan at a club of the game: he plays there
   for (const [id, n] of Object.entries((S && S.nos) || {})){ const p = P.get(+id); if (p) p.no = n; }
   if (D.pool && D.pl0) setLeagues(S && S.lg);
@@ -5310,6 +5327,7 @@ function loansLive(){ if (S.loLive) return; S.loLive = {}; const f = s => String
   for (const p of D.pool || []){ if (!p.lo || p.club == null) continue; const k = f(p.lo); let to = by.get(k); if (to == null) for (const [n, id] of by) if (n.length >= 5 && (k.startsWith(n + ' ') || k.endsWith(' ' + n) || k === n)){ to = id; break; }
     if (to == null || to === p.club) continue; (S.loans = S.loans || {})[p.id] = { from: p.club, to, pre: 1 }; (S.moves = S.moves || {})[p.id] = to; p.club = to; S.loLive[p.id] = 1; delete p.lo; } }
 function adopt(s){
+  if (S && S !== s) saveFlush();   // the game in play first, if a save of it was still waiting
   setHome(s && s.v === 2 && s.home || 'ENG');
   if (s && s.v === 2) setLeagues(s.lg);
   if (!(s && s.v === 2 && C.has(s.club) && Object.keys(s.table).length === D.clubs.length && Object.keys(s.table).every(id => LG.has(+id)))){ setHome((S && S.home) || 'ENG'); setLeagues(S && S.lg); return false; }
@@ -6963,7 +6981,7 @@ function scrOptions(){
   $('#sgo').addEventListener('click', () => { if (saveAs($('#sname').value)) toast('Game saved.'); view(); });
   const open = k => { SETUP_OPEN = true; SETUP = k; FILE = ''; view(); scrollTo(0, 0); };
   $('#o-restore').addEventListener('click', () => open('restore')); $('#o-del').addEventListener('click', () => open('del'));
-  $('#o-new').addEventListener('click', () => open('league')); $('#o-hall').addEventListener('click', () => open('hall')); $('#o-exp').addEventListener('click', () => { save(); exportSlot(S.slot); });
+  $('#o-new').addEventListener('click', () => open('league')); $('#o-hall').addEventListener('click', () => open('hall')); $('#o-exp').addEventListener('click', () => { saveNow(); exportSlot(S.slot); });
   $('#o-imp').addEventListener('click', () => $('#o-impin').click()); $('#o-impin').addEventListener('change', e => { const f = e.target.files[0]; if (f) importFile(f, n => { save(); toast(`Imported as "${n}". Open it from Restore Saved Game.`); view(); }); });
 }
 
@@ -7364,7 +7382,7 @@ function moveP(p, to, fee, note){
   if (S.club && from === me() && to !== me() && !(S.loans || {})[p.id] || S.club && from === me() && note === 'Loan') dynLeave(p);
   try { if (S.club && note !== 'Loan' && (to === me() || from === me()) && from !== to){ socMove(p, from, to, fee); identMove(p, from, to, fee); } } catch (e) {}
   try { if (S.club && from === me() && fee > 0 && (fanFav() || {}).id === p.id) fanAdd(-6, `Sold their favourite, ${p.n}`); else if (S.club && to === me() && fee >= 25e6) fanAdd(3, `Signed ${p.n}`); } catch (e) {}
-  p.club = to; S.moves = S.moves || {}; S.moves[p.id] = to;
+  p.club = to; S.moves = S.moves || {}; S.moves[p.id] = to; CLUBV++;
   if (S.club && from !== to) (S.joinD = S.joinD || {})[p.id] = S.date;   // when he came: no rumours or bids for him straight away
   // across the divisions: a player going to the Championship leaves the league's list, one coming up joins it
   const ix = D.players.indexOf(p); if (LG.has(to) && ix < 0) D.players.push(p); else if (!LG.has(to) && ix >= 0) D.players.splice(ix, 1);
@@ -7906,7 +7924,7 @@ function releaseP(p, how){
   for (const t of Object.values(S.tac)){ t.xi = t.xi.map(x => x === p.id ? null : x); t.bench = t.bench.filter(x => x !== p.id); }
   delete S.con[p.id]; if (S.tl) delete S.tl[p.id]; if (S.role) delete S.role[p.id]; S.prom = (S.prom || []).filter(x => x.id !== p.id); S.ment = (S.ment || []).filter(x => x.m !== p.id && x.y !== p.id);
   const ix = D.players.indexOf(p); if (ix >= 0) D.players.splice(ix, 1);
-  p.club = 0; p.last = from; (S.moves = S.moves || {})[p.id] = 0; (S.relFA = S.relFA || {})[p.id] = { d: S.date }; FAP.add(p.id); D.fa = D.fa || []; if (!D.fa.includes(p)) D.fa.push(p);
+  p.club = 0; p.last = from; CLUBV++; (S.moves = S.moves || {})[p.id] = 0; (S.relFA = S.relFA || {})[p.id] = { d: S.date }; FAP.add(p.id); D.fa = D.fa || []; if (!D.fa.includes(p)) D.fa.push(p);
   (S.transfers = S.transfers || []).push({ d: S.date, n: p.n, from, to: 'Free agent', fee: 'Released', id: p.id });
   news('club', `${p.n} released`, `<b>${esc(p.n)}</b> has left the club ${how === 'mut' ? 'by mutual consent' : 'with his contract paid up'}: ${pay ? cash(pay) : 'nothing'} to settle the rest of his deal. He is a free agent.`);
   return true; }
@@ -7960,7 +7978,8 @@ function pastClubs(p){ const L0 = [...new Set(spells(p).map(x => tmName(x[0])))]
 function pastLine(p){ let L = []; try { L = pastClubs(p).filter(n => n && !/^(free agent|without club|unknown|retired|career break|ohne verein)$/i.test(String(n).trim())); } catch (e) {} const nt = (p.nt || (capOf(p.id)[0] || 0) > 0) && p.nat ? ntName(p.nat) : null; const A = [...L.map(esc), ...(nt ? [esc(nt)] : [])];
   return A.length ? `Has also played for ${A.length > 1 ? A.slice(0, -1).join(', ') + ' and ' + A[A.length - 1] : A[0]}.` : ''; }
 // on the pitch: friends together a little better, men at odds a little worse (every side, so it evens out)
-function bondMul(side, x){ const on = side.on.filter(y => !y.off), key = on.map(y => y.id).join(',');
+let BOND_T = 0;   // goes up every minute of every match: the dressing-room bonds are worked out once a minute at most
+function bondMul(side, x){ if (side._bt === BOND_T && side._bm) return side._bm[x.id] || 1; side._bt = BOND_T; let key = ''; for (const y of side.on) if (!y.off) key += y.id + ','; if (side._bk === key) return side._bm[x.id] || 1; const on = side.on.filter(y => !y.off);
   if (side._bk !== key){ side._bk = key; side._bm = {}; for (const a of on){ let f = 0, e = 0; for (const b of on){ if (a === b) continue; const v = ppOf(a.p, b.p); if (v >= 4) f++; else if (v <= -3) e++; } side._bm[a.id] = 1 + clamp(Math.min(f, 3) * .004 - e * .008, -.02, .012); } }
   return side._bm[x.id] || 1; }
 // each month: opinions drift with the football and the mood, old quarrels cool, mentors and pupils grow close, and now and then a row
@@ -11848,7 +11867,7 @@ function liveLoad(){
   toast(L.M.over ? 'The match you left is over: the result is waiting.' : `The match picks up where it stopped: ${label(L.M)}'.`);
   return true;
 }
-addEventListener('pagehide', () => { liveSave(true); saveFlush(); }); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') liveSave(true); });
+addEventListener('pagehide', () => { liveSave(true); saveFlush(); }); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden'){ liveSave(true); saveFlush(); } });
 // an incident's text, the player in it a link when it is one man (a goal, a card, an injury)
 const incT = x => typeof x.id === 'number' && P.get(x.id) && x.k !== 'sub' ? `<span class="lk" data-lp="${x.id}">${esc(x.t)}</span>` : esc(x.t);
 const icon = k => ({ goal: '⚽ ', red: '🟥 ', yel: '🟨 ', inj: '✚ ', sub: '⇄ ' })[k] || '';
