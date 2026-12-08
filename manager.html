@@ -3451,26 +3451,33 @@ function cupSeeds(){ const R = (HL() || {}).cupSeeds; if (!R || !S.cup) return n
     const rk = id => pos.get(id) || (((club(id).last || {}).pos) || 99);
     S.cup.seed = D.clubs.map(c => c.id).sort((a, b) => rk(a) - rk(b) || (club(b).q || 0) - (club(a).q || 0)).slice(0, R.n); }
   return { ids: S.cup.seed, stage: R.stage }; }
+/* the early rounds of the Copa del Rey, the DFB-Pokal and the Coupe de France: the bigger clubs are drawn against the smaller
+   ones (two pots by strength), and the smaller club is at home; elsewhere (and from the quarter-finals) an open draw */
+function cupPair(list, r, ties){ const pots = (HL() || {}).cupPots && S.cup.stage < CN() - 3 && list.length >= 4;
+  if (!pots){ for (let i = 0; i + 1 < list.length; i += 2) ties.push({ h: list[i], a: list[i + 1] }); return; }
+  const srt = list.slice().sort((a, b) => (club(b).q || 0) - (club(a).q || 0)), half = srt.length / 2, top = srt.slice(0, half), bot = srt.slice(half);
+  for (const L of [top, bot]) for (let i = L.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
+  for (let i = 0; i < half; i++) ties.push({ h: bot[i], a: top[i] }); }
 function cupDraw(){
   const sd = cupSeeds(), wait = sd && S.cup.stage < sd.stage ? S.cup.alive.filter(id => sd.ids.includes(id)) : [];
   if (wait.length){   // the seeds sit the early rounds out: the rest are paired off, an odd one out goes through
     const rest = S.cup.alive.filter(id => !wait.includes(id)), r1 = rng(`${S.seed}-cup-${S.season}-${S.cup.stage}`);
     for (let i = rest.length - 1; i > 0; i--){ const j = Math.floor(r1() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
     const ties = [], bye = wait.slice(); if (rest.length % 2) bye.push(rest.pop());
-    for (let i = 0; i + 1 < rest.length; i += 2) ties.push({ h: rest[i], a: rest[i + 1] });
+    cupPair(rest, r1, ties);
     return { ties, bye }; }
   const alive = S.cup.alive.slice(), r0 = rng(`${S.seed}-cup-${S.season}-${S.cup.stage}`);
   for (let i = alive.length - 1; i > 0; i--){ const j = Math.floor(r0() * (i + 1)); [alive[i], alive[j]] = [alive[j], alive[i]]; }
   const ties = []; let bye = [];
   const n = CN(), target = 2 ** (n - S.cup.stage - 1);
   if (n === 6 && S.cup.stage === 0){   // the third round: everyone plays; an odd one out goes straight through
-    for (let i = 0; i + 1 < alive.length; i += 2) ties.push({ h: alive[i], a: alive[i + 1] }); if (alive.length % 2) bye = [alive[alive.length - 1]]; }
+    if (alive.length % 2) bye = [alive.pop()]; cupPair(alive, r0, ties); }
   else if (alive.length > target && alive.length < target * 2){   // down to the round's size: the weakest play, the rest wait
     const play = alive.slice().sort((a, b) => club(a).q - club(b).q).slice(0, (alive.length - target) * 2); bye = alive.filter(x => !play.includes(x));
     for (let i = play.length - 1; i > 0; i--){ const j = Math.floor(r0() * (i + 1)); [play[i], play[j]] = [play[j], play[i]]; }
-    for (let i = 0; i < play.length; i += 2) ties.push({ h: play[i], a: play[i + 1] }); }
+    cupPair(play, r0, ties); }
   else { if (alive.length % 2) bye = [alive.pop()];   // an odd number left (Serbia's 30 down to 15): one goes through without playing
-    for (let i = 0; i + 1 < alive.length; i += 2) ties.push({ h: alive[i], a: alive[i + 1] }); }
+    cupPair(alive, r0, ties); }
   return { ties, bye };
 }
 /* the league's Team of the Week after each round: the best match ratings, each man where he played that day, in
@@ -4373,10 +4380,10 @@ const sortTbl = T => Object.entries(T || {}).map(([id, t]) => ({ id: +id, ...t, 
 let HOME = 'ENG';
 // qual: for each cup, the round each of the league's places starts in (D straight into the league phase; Q1, Q2, Q3, PO)
 const LG_RULES = { ENG: { shield: 'Community Shield', shieldAt: 'Wembley Stadium', lc: true, down: 3, quota: { ucl: 5, uel: 2, uecl: 1 }, qual: { uecl: ['PO'] } },
-  FRA: { shield: 'Trophée des Champions', lc: false, down: 2, barrage: true, quota: { ucl: 4, uel: 1, uecl: 1 }, qual: { ucl: ['D', 'D', 'D', 'Q3'], uecl: ['PO'] } },
+  FRA: { shield: 'Trophée des Champions', cupPots: true, lc: false, down: 2, barrage: true, quota: { ucl: 4, uel: 1, uecl: 1 }, qual: { ucl: ['D', 'D', 'D', 'Q3'], uecl: ['PO'] } },
   ITA: { shield: 'Supercoppa Italiana', cupSeeds: { n: 8, stage: 2 }, lc: false, down: 3, po8: true, quota: { ucl: 4, uel: 1, uecl: 1 }, qual: { uecl: ['PO'] } },
-  ESP: { shield: 'Supercopa de España', lc: false, down: 3, po2: true, quota: { ucl: 4, uel: 1, uecl: 1 }, qual: { uecl: ['PO'] } },
-  GER: { shield: 'DFL-Supercup', lc: false, down: 2, barrage: true, bar3: true, quota: { ucl: 4, uel: 1, uecl: 1 }, qual: { uecl: ['PO'] } },
+  ESP: { shield: 'Supercopa de España', cupPots: true, lc: false, down: 3, po2: true, quota: { ucl: 4, uel: 1, uecl: 1 }, qual: { uecl: ['PO'] } },
+  GER: { shield: 'DFL-Supercup', cupPots: true, lc: false, down: 2, barrage: true, bar3: true, quota: { ucl: 4, uel: 1, uecl: 1 }, qual: { uecl: ['PO'] } },
   // Serbia (FSS propositions 2026/27): no super cup; after the double round robin the table splits, the top six play each other
   // once (the play-off, rounds 27 to 31), the other eight likewise (the play-out, rounds 27 to 33), points carried over; the
   // champions to the Champions League, the cup winners and the runners-up to the Europa League, the third to the Conference

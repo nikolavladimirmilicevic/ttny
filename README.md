@@ -1462,3 +1462,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Staff signings outside a window start at once: your man agrees the fee and the terms whenever you hand him the deal, and the player has his medical and signs the day the next window opens. A deal caught by a window shutting carries on to the next one, and no other club comes in for him while the window is shut.
 
 - Your own signings outside a window: you can bid, haggle and agree his terms at any time; the move (and the fee and his wage) goes through the day the next window opens. A loan is agreed the same way and completed in the window. A man who has agreed to join you is not signed by anyone else meanwhile.
+
+- Copa del Rey, DFB-Pokal and Coupe de France: before the quarter-finals the bigger clubs are drawn against the smaller ones, and the smaller club is at home, as in the real cups. From the quarter-finals the draw is open.
