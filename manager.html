@@ -7611,10 +7611,15 @@ function dealEnd(p, txt, fail, ttl){ const d = dealOf(p.id); if (!d) return; con
 // each day in a window: the next step of every deal
 function dealTick(){
   if (!S.deal) return;
-  if (!windowOpen()){   // the window has shut: a deal still in its talks falls through, the rest wait for the next window
-    for (const [id0, d] of Object.entries(S.deal)){ if (!d.tk) continue; const p = P.get(+id0); if (!p){ delete S.deal[id0]; continue; }
-      const b = (S.bids || []).slice().reverse().find(y => y.id === p.id && y.st === 'yes'); if (b) b.st = 'off';
-      dealEnd(p, `The window shut before the talks with <b>${esc(p.n)}</b> were done: the deal is off.`, 0, `No time left for ${p.n}`); }
+  /* out of a window: in the month before one opens your man already talks to the club and the player (a January deal is
+     agreed in December) and the move goes through the day it opens; further off, he waits and says when he will start */
+  const nxW = windowNext(), opensOn = !windowOpen() && nxW ? nxW[0] : null, soon = opensOn && daysBetween(S.date, opensOn) <= 30;
+  if (!windowOpen() && !soon){
+    for (const [id0, d] of Object.entries(S.deal)){ const p = P.get(+id0); if (!p){ delete S.deal[id0]; continue; }
+      if (d.tk){ const b = (S.bids || []).slice().reverse().find(y => y.id === p.id && y.st === 'yes'); if (b) b.st = 'off';
+        dealEnd(p, `The window shut before the talks with <b>${esc(p.n)}</b> were done: the deal is off.`, 0, `No time left for ${p.n}`); continue; }
+      const x = dealMan(d); if (opensOn && d.waitW !== opensOn && x){ d.waitW = opensOn; d.note = `waiting for the window (${shortDate(opensOn)})`;
+        news('club', `${x.n} waits for the window`, `The transfer window is shut until ${fmtDate(opensOn, true)}. ${esc(x.n)} will start talks with ${esc(club(p.club).name)} about <span class="lk" data-lp="${p.id}">${esc(p.n)}</span> a month before it opens, so that he can sign the day it does.`, { id: p.id }); } }
     return; }
   for (const [id0, d] of Object.entries(S.deal)){ const p = P.get(+id0), x = dealMan(d);
     if (!p || p.club === me()){ delete S.deal[id0]; continue; }
@@ -7650,8 +7655,8 @@ function dealTick(){
           if (rv){ b.st = 'off'; S.con[p.id] = { y: S.season + 3 + Math.floor(Math.random() * 2), w: Math.round(wageDemand(p) * 1.1) }; moveP(p, rv.id, roundFee(b.fee * (1.03 + Math.random() * .1)));
             dealEnd(p, `${esc(rv.name)} came in late with a better offer, and ${pl} chose them. He has signed for ${esc(rv.name)}.`, 1, `${p.n} joins ${rv.name} instead`); continue; } }
         if ((b.fee || 0) * (b.up ?? 1) + agFee(p, b.fee || 0, 0) > S.fin.budget){ b.st = 'off'; dealEnd(p, `The money for <b>${esc(p.n)}</b> (fee and agent) is no longer in the transfer budget, so ${nm} has had to stop before the medical.`); continue; }
-        d.tk.ok = 1; d.tk.med = until(1); d.note = `${p.n} has his medical`;
-        news('club', `${p.n} agrees terms`, `${pl} has agreed personal terms with ${nm}. He has his medical ${d.tk.med > S.date ? 'tomorrow' : 'today'}.`, { id: p.id });
+        d.tk.ok = 1; d.tk.med = opensOn ? [until(1), opensOn].sort()[1] : until(1); d.note = opensOn ? `${p.n} signs when the window opens` : `${p.n} has his medical`;
+        news('club', `${p.n} agrees terms`, `${pl} has agreed personal terms with ${nm}. ${opensOn ? `He will have his medical and sign the day the window opens, ${fmtDate(d.tk.med, true)}.` : `He has his medical ${d.tk.med > S.date ? 'tomorrow' : 'today'}.`}`, { id: p.id });
         if (d.tk.med > S.date) continue; }
       if (S.date < d.tk.med) continue;
       const n = cnOpen(p, 'sign', b), a = n.ask, o = { w: a.w, y: a.y, role: a.role, ix: { sign: a.sign, rel: a.rel }, loy: a.loy, af: a.af };
@@ -7796,7 +7801,8 @@ function transferTick(){
   // your bids: the selling club answers a day later
   for (const b of S.bids){
     const p = P.get(b.id); if (!p) { b.st = 'off'; continue; }
-    if (['wait', 'counter', 'yes'].includes(b.st) && !open && !b.fa){ b.st = 'off'; news('club', `Bid for ${p.n} lapses`, `The transfer window has closed before the deal for <b>${esc(p.n)}</b> could be done.`); continue; }
+    const nW = windowNext(), soonW = !open && nW && daysBetween(S.date, nW[0]) <= 30;   // your staff's deal in the month before a window: its offers stand
+    if (['wait', 'counter', 'yes'].includes(b.st) && !open && !b.fa && !(soonW && b.ag && dealOf(b.id))){ b.st = 'off'; news('club', `Bid for ${p.n} lapses`, `The transfer window has closed before the deal for <b>${esc(p.n)}</b> could be done.`); continue; }
     if (b.st !== 'wait' || daysBetween(b.d, S.date) < 1) continue;
     answerBid(b, p);
   }
