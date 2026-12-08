@@ -1432,3 +1432,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Coach grades: no note beside the potential grade (past his peak) on the player's Coach Report or the squad's Coach Report view.
 
 - Likes and dislikes: a player shows none at the start. What he feels about clubs, players, managers and you comes out only through the game (an interview, a game against a club he feels for, meeting an old team-mate, a row, turning you down, a talk with you, a scout's report). The Favoured tag in his career follows the same rule.
+
+- Day strip: a press conference says what it is about (before the next opponent, after the game, or your first as manager).
