@@ -990,6 +990,7 @@ function hungarian(cost){   // rows <= cols, minimise; returns the column of eac
 // the best placement of these players in these slots; q: how good he is there (breaks ties only)
 function placeXI(slots, players, q = (p, code) => fitIn(p, code)){
   const pl = players.filter(Boolean).slice(); if (!pl.length) return slots.map(() => null);
+  const q0 = q; q = (p, code) => { const v = q0(p, code); return Number.isFinite(v) ? v : fitTier(p, code) >= 0 ? 40 : 0; };
   while (pl.length < slots.length) pl.push(null);
   const cost = slots.map(s => pl.map(p => !p ? FIT_OUT * 2 : fitTier(p, s[0]) < 0 ? FIT_OUT - q(p, s[0]) / 1000 : FIT_BIG - fitWeight(p, s[0], q(p, s[0]))));
   return hungarian(cost).map(j => j >= 0 && pl[j] ? pl[j].id : null);
@@ -1001,7 +1002,8 @@ const pickBonus = (p, code) => { const k = fitTier(p, code); return k < 0 ? null
 function pickXI(slots, players, q = (p, code) => fitIn(p, code)){
   const pl = players.filter(Boolean).slice(); if (!pl.length) return { xi: slots.map(() => null), v: -1e9 };
   while (pl.length < slots.length) pl.push(null);
-  const cost = slots.map(s => pl.map(p => { if (!p) return 1e7; const b = pickBonus(p, s[0]); return b == null ? 1e5 - q(p, s[0]) : 1000 - q(p, s[0]) - b; }));
+  const q0 = q; q = (p, code) => { const v = q0(p, code); return Number.isFinite(v) ? v : fitTier(p, code) >= 0 ? 40 : 0; };   // a reading that is not a number never decides a side (it used to fill the places in list order)
+  const cost = slots.map(s => pl.map(p => { if (!p) return 1e7; const b = pickBonus(p, s[0]); return b == null ? 1e5 - q(p, s[0]) : 1000 - q(p, s[0]) - (Number.isFinite(b) ? b : 0); }));
   const col = hungarian(cost), chosen = col.map(j => pl[j]).filter(Boolean);
   const v = col.reduce((t, j, i) => t - cost[i][j], 0);
   return { xi: placeXI(slots, chosen, q), v };
@@ -1362,7 +1364,7 @@ function nlStage(){
 }
 // every day: the matches due are played, the stages move on
 function ntTick(){
-  capMigrate(); try { numFix(); staffNatFix(); mgMigrate(); staffPayFix(); } catch (e) {} nlInit(); if (!S.nl) return; eqInit(); e28Init(); try { ntFriendlies(); } catch (e) {}
+  capMigrate(); try { numFix(); staffNatFix(); mgMigrate(); staffPayFix(); staffNumFix(); xiFix(); } catch (e) {} nlInit(); if (!S.nl) return; eqInit(); e28Init(); try { ntFriendlies(); } catch (e) {}
   // your nation's match of the day waits for you (it is played live); one already past is played for you
   for (let i = 0; i < 9; i++){ for (const f of ntAllFx()) if (!f.s && f.d <= S.date && !(ntMineF(f) && f.d === S.date && !S.hol)){ ntPlay(f); if (ntMineF(f)) ntAfter(f); } nlStage(); eqStage(); eqInit(); e28Init(); e28Stage(); nl2Init(); nl2Stage(); wqInit(); wqStage(); wcInit(); wcStage(); }
   try { ntDayReport(); } catch (e) { console.warn(e); }
@@ -2347,12 +2349,12 @@ const PI = [
 ];
 /* your assistant's eye: he rates a man for a place as it is, give or take a few points (fewer the better his Judging
    Ability), the same all day. So his side is a good one, but rarely the very best: picking it yourself is worth it */
-function judge(){ const a = (S.staff || []).find(x => x.role === 'ass'), ju = a ? a.ju : 8, spread = 3 + (20 - ju) * .4, day = S.date.slice(0, 7);   // his view of a man holds for a month: no new side every morning on a whim
+function judge(){ const a = (S.staff || []).find(x => x.role === 'ass'), ju = a && Number.isFinite(a.ju) ? a.ju : 8, spread = 3 + (20 - ju) * .4, day = S.date.slice(0, 7);   // his view of a man holds for a month: no new side every morning on a whim
   return (p, pos) => fitIn(p, pos) + (rng(`aj-${p.id}-${pos}-${day}`)() * 2 - 1) * spread; }
 // what the assistant makes of an attribute: off by up to his judging error (the same through a day, smaller the better
 // he judges: about 10 points at 1/20, never under 3 at 20/20), so whatever he suggests is good, never perfect
 const assOf = () => (S.staff || []).find(x => x.role === 'ass') || null;
-const assSpread = () => { const a = assOf(), ju = a ? a.ju : 8, an = typeof anaV === 'function' && S ? anaV() : 0; return (3 + (20 - ju) * .4) * (an ? 1 - Math.max(0, an - 5) * .015 : 1); };   // a data analyst gives him a closer read
+const assSpread = () => { const a = assOf(), ju = a && Number.isFinite(a.ju) ? a.ju : 8, an = typeof anaV === 'function' && S ? anaV() : 0; return (3 + (20 - ju) * .4) * (an ? 1 - Math.max(0, an - 5) * .015 : 1); };   // a data analyst gives him a closer read
 const assA = (p, k) => A(p, k) + (rng(`aa-${p.id}-${k}-${S.date}`)() * 2 - 1) * assSpread();
 function bestXI(cid, form, rest, jq, sl){
   const own = S.tac[cid] && form === S.tac[cid].form && (cid === me() || S.tac[cid].shape);
@@ -5374,6 +5376,7 @@ function adopt(s){
   euApply(); if (S.eu === undefined && D.eu){ euSetup(); euCatchUp(); }
   if (S.fic === undefined && D.cwc) ficSetup();
   longInjured();
+  try { staffNumFix(); xiFix(); } catch (e) {}   // a save left with a broken side (see xiFix) is put right as it loads
   if (!S.slot){ S.slot = 'Game in play'; save(); try { localStorage.removeItem(STORE); } catch (e) {} }
   return true;
 }
@@ -9465,6 +9468,12 @@ function staffNatFix(){ if (S.stNat || !S.staff) return; S.stNat = 1; const r = 
 const STAFF_PAYR = { dof: 4, ass: 2.5, coach: 1.3, gk: 1.2, hoy: 1.3, spc: 1.1, fit: 1, sci: 1, ana: 1, phys: 1, doc: 1.1, scout: .8, ysc: .9 };
 const clubPayF = cid => clamp(.4 + (((club(cid) || {}).q || 70) - 65) * .052, .25, 2);
 const staffPay = (role, main) => Math.round((600 + (main ** 2) * 18) * (STAFF_PAYR[role] || 1) * clubPayF(me()) / 50) * 50;
+// a side left broken by that (keepers in the back four, an outfield man in goal): the assistant picks it again, once
+function xiFix(){ const t = S.tac && me() && S.tac[me()]; if (!t || !t.xi) return; const sl = slotsOf(t); if (!sl) return;
+  const bad = t.xi.filter((id, i) => { const p = id && P.get(id); return p && sl[i] && (p.prim === 'GK') !== (sl[i][0] === 'GK'); }).length;
+  if (bad < 2) return; const f = bestXI(me(), t.form, true, judge(), sl); if (f.xi.filter(Boolean).length >= 10){ t.xi = f.xi; t.bench = f.bench; t.out = {}; } }
+// a staff member's ability that is not a number (a save from a club without a strength in the data) becomes an average 8
+function staffNumFix(){ for (const x of [...(S.staff || []), ...((S.spool || {}).L || []), ...(S.exPro || [])]) for (const k of ['co', 'cg', 'ju', 'mm', 'ph', 'jp']) if (k in x && !Number.isFinite(x[k])) x[k] = 8; }
 function staffPayFix(){ if (S.stPay || !S.staff) return; S.stPay = 1; const f = clubPayF(me());
   for (const x of [...S.staff, ...((S.spool || {}).L || [])]) if (x.w) x.w = Math.round(x.w * (STAFF_PAYR[x.role] || 1) * f / 50) * 50; }
 function makeStaff(role, lvl, r){
@@ -9478,7 +9487,7 @@ function makeStaff(role, lvl, r){
 }
 function ensureStaff(){
   if (S.staff) return; S.stPay = 1;
-  const r = rng(`staff-${S.seed}`), lvl = clamp(6 + (club(me()).q - 72) * .5, 5, 15);
+  const r = rng(`staff-${S.seed}`), lvl = clamp(6 + ((club(me()).q || 72) - 72) * .5, 5, 15);
   // the club's real backroom staff by name (Transfermarkt's staff page); their abilities stay the game's own. A club whose page
   // lists no coaches has its assistants do the coaching: no invented coaches beside them
   const real = (club(me()).staff || []).slice(), noCo = real.length && !real.some(y => y.r === 'coach') && real.filter(y => y.r === 'ass').length >= 2;
