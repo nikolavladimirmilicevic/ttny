@@ -1568,3 +1568,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Press: no "can you go all the way" once the title is decided (champions are asked what is left to play for), and a late-season or title-won draw gets its own question. A player with a grievance (games, wage, a turned-down move) stays below Very Good morale until it is settled.
 - Position training shows bars only (training and games on the step he is on), not how many weeks and games it takes. Likes and dislikes on one line, clubs then people. A title target reads without "1st or better".
 - Last summer's friendlies no longer show in the new season's fixtures and friendlies lists, and are dropped at the turn of the season.
+- Form carries over from last season: a player's last five games of any kind (league, cups, Europe, friendlies and internationals) stay with him across the summer.

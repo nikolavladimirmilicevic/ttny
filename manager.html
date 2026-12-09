@@ -4863,6 +4863,7 @@ function newSeason(){
   for (const id in S.pl){ const q = S.pl[id], p = P.get(+id);
     if (q.apps) for (const x of seasonSpells(q, p ? p.club : null)) if (x.apps > 0) (q.hs = q.hs || []).push({ s: was, c: x.c, apps: x.apps, g: x.g, a: x.a, lg: x.lg || 0, la: x.la || 0, rt: x.rt });   // a season split between clubs: a line for each
     delete q.spl;
+    if ((q.rt || []).length){ q.rtc = [...(q.rtc || []), ...q.rt].slice(-5); q.rtmc = [...(q.rtmc || []), ...(q.rtm || []).slice(-q.rt.length)].slice(-5); }   // form runs on from last season: his last five games stay with him
     Object.assign(q, { apps: 0, lap: 0, sub: 0, g: 0, a: 0, lg: 0, la: 0, rt: [], rtm: [], mom: 0, yc: 0, eyc: 0, rc: 0, cs: 0, cond: 100, sh: 0, xg: 0, miss: 0, min: 0 }); }
   // loans end: everyone goes back to his club
   try { loanOptEnd(); } catch (e) { console.warn(e); }
@@ -5896,7 +5897,7 @@ function clubSquad(cid, o){
   if (cid === me()){ try { capSync(S.tac[me()]); } catch (e) {} sqTrack(); }
   const mine = cid === me(), t = S.tac[cid] || (S.tac[cid] = autoTactic(cid)), slots = slotsOf(t), view_ = V.view && V.view !== 'gen0' && V.view !== 'pos' && (V.view !== 'rep' || mine) ? V.view : 'gen', filt = V.filt || 'all';
   const ord = { GK: 0, DEF: 1, MID: 2, FWD: 3 }, POSO = ['GK', 'CB', 'LB', 'RB', 'DMF', 'CMF', 'LMF', 'RMF', 'AMF', 'LWF', 'RWF', 'SS', 'CF'];
-  const last5 = q => q.rt.slice(-5), form = q => { const L = last5(q); return L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0; };
+  const last5 = q => formL(q), form = q => { const L = last5(q); return L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0; };
   // by position (posKey), then the shirt number
   const CG = new Map(), lv0 = mine ? myLevel() : 0, cg = p => CG.get(p.id) || (CG.set(p.id, coachGrades(p, lv0)), CG.get(p.id));   // the coach's grades, once per man
   const keyf = { pos: p => posKey(p) + String(p.no || 999).padStart(3, '0'), num: p => p.no || 999, name: p => surname(p.n), age: p => p.age, ovr: p => -ovrNow(p),
@@ -5919,7 +5920,7 @@ function clubSquad(cid, o){
   const rc = rtColor, rcT = v => v >= 7 ? '#1E8A52' : v >= 6.3 ? '#A07800' : '#C0392B';   // the same colours as the form bars on his profile
   const condC = c => `<span class="sqc" style="--w:${Math.round(c)}%;--c:${c >= 95 ? 'var(--win)' : c >= 75 ? 'var(--amber)' : 'var(--loss)'}"><i></i></span><span class="small">${Math.round(c)}%</span>`;
   const morC = m => `<span class="sqm" style="--c:${m >= 70 ? 'var(--win)' : m >= 45 ? 'var(--amber)' : 'var(--loss)'}"></span>${morWord(m)}`;
-  const formC = q => { const L5 = last5(q); return L5.length ? `<span class="sqf">${(() => { const Mt = (q.rtm || []).slice(-(q.rt || []).length).slice(-5), off = L5.length - Mt.length; return L5.map((v, i) => { const m = Mt[i - off], t = m ? `${shortDate(m.d)}: ${m.h ? 'v' : 'at'} ${m.n != null ? m.n : club(m.o) ? club(m.o).name : '?'}, ${m.h ? m.s[0] : m.s[1]}-${m.h ? m.s[1] : m.s[0]} · ` : ''; return `<i style="background:${rc(v)}" title="${esc(t)}${v.toFixed(1)}"></i>`; }).join(''); })()}</span><b style="color:${rcT(form(q))}">${form(q).toFixed(1)}</b>` : '<span class="dim">-</span>'; };
+  const formC = q => { const L5 = last5(q); return L5.length ? `<span class="sqf">${(() => { const Mt = formM(q), off = L5.length - Mt.length; return L5.map((v, i) => { const m = Mt[i - off], t = m ? `${shortDate(m.d)}: ${m.h ? 'v' : 'at'} ${m.n != null ? m.n : club(m.o) ? club(m.o).name : '?'}, ${m.h ? m.s[0] : m.s[1]}-${m.h ? m.s[1] : m.s[0]} · ` : ''; return `<i style="background:${rc(v)}" title="${esc(t)}${v.toFixed(1)}"></i>`; }).join(''); })()}</span><b style="color:${rcT(form(q))}">${form(q).toFixed(1)}</b>` : '<span class="dim">-</span>'; };
   const avrC = q => q.rt && q.rt.length ? `<b style="color:${rcT(+avgRt(q))}">${avgRt(q)}</b>` : '<span class="dim">-</span>';
   const nameTd = p => `<td class="sqn ${nameCls(p)}">${p.no ? `<span class="no">${p.no}</span>` : '<span class="no"></span>'}${flag(p.nat)}<b>${esc(cmName(p.n))}</b>${playerFlags(p)}</td>`;
   // the attributes in groups of three to six, so that the table fits the screen without scrolling sideways
@@ -6731,7 +6732,7 @@ function boardHTML(B){
   const pitch = `<div class="tbpitch" style="--k1:${kitOf(me())[0]};--k2:${kitOf(me())[1]}"><div class="pitch" data-drop="pitch" id="tbp"><div class="bx t"></div><div class="bx"></div>${B.places.map(token).join('')}</div>
     <div class="tbleg small dim"><span>drag a player anywhere: the position follows the spot</span><span><i class="lgp f1"></i>main</span><span><i class="lgp f2"></i>regular</span><span><i class="lgp f3"></i>occasional</span><span><i class="lgp f4"></i>not his position</span><span>${B.live ? 'bar: energy' : 'bar: condition'}</span>${B.live ? '' : ``}</div></div>`;
   const row = (id, where) => { const p = P.get(id); if (!p) return ''; const q = ps(id), e = B.live ? 100 : q.cond, out = !avail(id);
-    const L5 = q.rt.slice(-5), fm = L5.length ? L5.reduce((a, b) => a + b, 0) / L5.length : 0, fc = rtColor(fm); void e;
+    const L5 = formL(q), fm = L5.length ? L5.reduce((a, b) => a + b, 0) / L5.length : 0, fc = rtColor(fm); void e;
     return `<div class="tbrow ${sel === 'p:' + id ? 'sel' : ''} ${out ? 'c-out' : ''}" data-drag="p:${id}" data-drop="${where}"><span class="nm"><b class="${nameCls(p)} lk" data-lp="${id}">${esc(cmName(p.n))}</b>${playerFlags(p)}<span class="tpq"> ${cmPosC(p)}</span></span><span class="rt2" title="Average match rating this season">${(() => { const v = avgRt(q); return v === '-' ? '<span class="dim">-</span>' : `<b style="color:${rtColor(+v)}">${(+v).toFixed(1)}</b>`; })()}</span><span class="fm2" title="Form: average of the last five">${fm ? `<b style="color:${fc}">${fm.toFixed(1)}</b>` : '<span class="dim">-</span>'}</span><span class="cnd" title="Condition">${condCell(p, q, 1)}</span><button class="ib" data-prof="${id}" title="Profile">i</button></div>`; };
   const rowHead = `<div class="tbrow hd"><span>Name</span><span class="rt2" title="Average match rating this season">Av R</span><span class="fm2" title="Form: average of the last five">Form</span><span title="Condition">Cond</span><span></span></div>`;
   const anyR = [...B.bench, ...B.rest].some(id => P.get(id) && ps(id).rt.length);   // pre-season: no ratings yet, so no rating columns
@@ -10277,7 +10278,10 @@ const roleName = k => (ROLES.find(r => r[0] === k) || [, '-'])[1];
 const roleExp = p => { const r = squadRank(p); return p.age <= 20 && r >= 11 ? 'young' : r < 4 ? 'key' : r < 11 ? 'first' : r < 17 ? 'rot' : 'back'; };
 const roleOf = p => (S.role || {})[p.id] || null;
 const demandW = p => { const c = S.con[p.id] || { w: 0 }; return Math.round(Math.max(c.w * 1.15, p.val * 1500 * wageMul(me())) / 500) * 500; };
-const recentRt = q => { const L = (q.rt || []).slice(-5); return L.length >= 2 ? L.reduce((a, b) => a + b, 0) / L.length : null; };
+// form: his last five games of any kind (league, cups, Europe, friendlies, internationals), carried over from last season
+const formL = q => [...((q && q.rtc) || []), ...((q && q.rt) || [])].slice(-5);
+const formM = q => { const n = formL(q).length, M = [...((q && q.rtmc) || []), ...((q && q.rtm) || [])]; return M.slice(-n); };
+const recentRt = q => { const L = formL(q); return L.length >= 2 ? L.reduce((a, b) => a + b, 0) / L.length : null; };
 const promOf = p => (S.prom || []).filter(x => x.id === p.id);
 /* promises: what you can promise a player, how long you have, how it is measured, and what it is worth to him.
    A soft promise (more chances over the season, a contract by the summer) lifts him less and gives you longer */
@@ -12108,7 +12112,7 @@ const sLk = p => p ? `<span class="lk" data-lp="${p.id}">${esc(surname(p.n))}</s
 // a question's subject, for the press's memory: the words without the names and numbers in it
 const pressKey = t => String(t).replace(/<[^>]+>/g, '').replace(/\d+/g, '#').split(/\s+/).filter((w, i) => i === 0 || !/^\p{Lu}/u.test(w)).join(' ').toLowerCase().slice(0, 60);
 function pressQs(kind, ctx){
-  const r = rng(`press-${S.seed}-${ctx.d}-${kind}`), sq = pressSquad(ctx), q = p => S.pl[p.id] || {}, avgR = p => { const L = (q(p).rt || []).slice(-5); return L.length >= 3 ? L.reduce((a, b) => a + b, 0) / L.length : 0; };
+  const r = rng(`press-${S.seed}-${ctx.d}-${kind}`), sq = pressSquad(ctx), q = p => S.pl[p.id] || {}, avgR = p => { const L = formL(q(p)); return L.length >= 3 ? L.reduce((a, b) => a + b, 0) / L.length : 0; };
   const oc = pressOpp(ctx), myF = ctx.nt ? ntForm(S.ntJob.n) : pressForm(me()), opF = ctx.nt ? ntForm(ctx.on) : ctx.opp ? pressForm(ctx.opp) : [], st = standings(), pos = ctx.nt ? 0 : st.findIndex(x => x.id === me()) + 1, aim = AIMS[S.aim] || { pos: 10 };
   const Q = [], add = (q2, a) => Q.push({ q: q2, a });
   const A = (t, tone, fx) => ({ t, tone, fx });
