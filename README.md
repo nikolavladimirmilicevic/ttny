@@ -1492,3 +1492,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A player fined for a night out feels it even when all is going well: his morale drops to Good at best and takes weeks to come back, and he thinks less of you for a while. Standing by him in public pleases him more than before, and dealing with it quietly costs a little. How far one answer moves a player's view of you is capped.
 
 - Names: "Martínez, J" no longer reads "J. Martínez, J", and the album card no longer reads "J. J. Martínez" (the initial added for team-mates who share a surname is not doubled).
+
+- Match tactics: a man hurt and waiting to be replaced is faded on the board too (you can still drag a substitute onto him).
