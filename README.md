@@ -1518,3 +1518,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The squad Pos column shows each position as a small box in its colour.
 
 - Tactics list: the position chip shows his current main position and his positions are coloured boxes.
+
+- In a match, a player who came on has a small green arrow by his name on the pitch.
