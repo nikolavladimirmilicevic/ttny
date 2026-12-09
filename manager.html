@@ -12083,6 +12083,7 @@ function pressQs(kind, ctx){
   }
   if (kind === 'pre' && !ctx.nt){
     if (ctx.derby) add(`It's the ${ctx.derby} against ${oc}. What does this one mean to you?`, [A('It means everything to our supporters, and to us.', 'Passionate', { t: 2, n: .01 }), A("It's three points like any other.", 'Calm', { t: 0, n: .004 }), A(`${oc} should be worried.`, 'Bold', { t: 2, n: .012, bold: 1, b: 0 }), A("I'm not getting drawn into that.", 'Evasive', { m: -1 })]);
+    if (ctx.clinch) add(`${ctx.clinch}. How do you approach it?`, [A("Like any other game. If we do our job, the rest takes care of itself.", 'Calm', { t: 1, n: .005 }), A("We want to finish it tomorrow.", 'Confident', { t: 2, n: .008 }), A("Nothing is done yet. Anyone who thinks it is will be on the bench.", 'Demanding', { t: 0, n: .01 }), A("I'm not getting into the maths.", 'Evasive', { m: -1 })]);
     if (ctx.big) add(`${ctx.big}. How big is this for the club?`, [A("It's the kind of night we work for. We're ready.", 'Confident', { t: 2, n: .008 }), A("We'll respect the occasion and play our game.", 'Calm', { t: 1, n: .005 }), A("We're going there to win it, simple as that.", 'Bold', { t: 2, n: .012, bold: 1 })]);
     if (ctx.opp && opF.length >= 3) add(pressPts(opF) >= 10 ? `${oc} have won ${opF.filter(x => x === 'W').length} of their last ${opF.length}. Are you worried?` : `${oc} have struggled lately. Is this a game you expect to win?`,
       pressPts(opF) >= 10 ? [A("We respect them, but we look at ourselves.", 'Calm', { t: 1, n: .005 }), A("Form goes out of the window on the day.", 'Confident', { t: 1, n: .006 }), A("They'll have to be at their best to beat us.", 'Bold', { t: 2, n: .01, bold: 1 }), A('No comment.', 'Evasive', { m: -1 })]
@@ -12186,10 +12187,44 @@ function pressExpire(force){ const Pz = S && S.press; if (!Pz || Pz.done) return
   if (!late) return; Pz.done = true; const a = assOf(), line = `You did not make it to the press room, so ${a ? esc(a.n) : 'your assistant'} faced the press for you and kept it simple.`;
   const it = S.news.find(n => n.d === Pz.d && /^(Press conference|Post-match press conference|Your first press conference)/.test(n.t));   // the invitation itself says how it went, rather than another message
   if (it){ it.b = `<p>${line}</p>`; delete it.a; delete it.go; delete it.do; } }
+/* what the next game can settle: the title, a European place, safety, a top-8 or top-24 place in a league phase. A place is
+   secured when too few others can still reach our points even if we lose every game after this one (level on points counts
+   against us, to be safe). For each target not yet secured: is a draw enough, a win, or a win if a rival drops points */
+function clinchInfo(nx){
+  if (!nx || !nx.m || nx.rr) return null; const cid = me(), opp = nx.m.h === cid ? nx.m.a : nx.m.h, comp = String(nx.comp || '').replace(/<[^>]+>/g, '');
+  let T = null, left = null, targets = [], where = '';
+  if (nx.comp === 'League' && LG.has(cid)){ const st = standings(), R = LG_RULES[HOME] || LG_RULES.ENG, n = st.length, q = R.quota || { ucl: 4, uel: 1, uecl: 1 };
+    T = st; left = id => S.rounds.slice(S.round).reduce((t, r) => t + r.m.filter(m => !m.p && (m.h === id || m.a === id)).length, 0); where = theLg(D.league);
+    targets = [[1, 'the title'], [q.ucl, 'a Champions League place'], [q.ucl + (q.uel || 0) + (q.uecl || 0), 'a European place'], [n - (R.down || 3), 'safety']]; }
+  else if (/matchday/i.test(comp)){ const k = euCompOf(cid), c = k && S.eu.c[k]; if (!c || c.ko) return null; const n = c.mds || 8; T = euTable(c); left = id => { const r = T.find(x => x.id === id); return r ? n - r.p : 0; }; where = `the ${EU_NAME[k]}`;
+    targets = [[8, 'a top-8 place and a straight route to the round of 16'], [24, 'a place in the knockout play-offs']]; }
+  if (!T) return null; const me0 = T.find(r => r.id === cid); if (!me0) return null;
+  const rivMax = (r, res) => r.pts + 3 * left(r.id) - (r.id === opp ? (res === 3 ? 3 : res === 1 ? 2 : 0) : 0);
+  const threats = (k, res) => { const mn = me0.pts + res; return T.filter(r => r.id !== cid && rivMax(r, res) >= mn); };
+  const out = [];
+  for (const [k, what] of targets){ if (!k || k >= T.length) continue;
+    if (threats(k, 0).length <= k - 1) continue;   // already ours
+    if (threats(k, 1).length <= k - 1){ out.push({ k, what, need: 'draw', line: `A draw is enough to secure ${what}` }); continue; }
+    if (threats(k, 3).length <= k - 1){ out.push({ k, what, need: 'win', line: `A win secures ${what}, whatever happens elsewhere` }); continue; }
+    const th = threats(k, 3), ex = th.length - (k - 1), mn = me0.pts + 3, can = th.filter(r => r.id !== opp && rivMax(r, 3) - 2 < mn);   // if they fail to win their next game
+    if (ex === 1 && can.length && can.length <= 3) out.push({ k, what, need: 'win+', line: `A win secures ${what} if ${can.map(r => club(r.id).name).join(can.length === 2 ? ' or ' : ', ')}${can.length > 2 ? ' (any of them)' : ''} fail to win their next game` });
+    else if (ex === 2 && can.length === 2) out.push({ k, what, need: 'win+', line: `A win secures ${what} if both ${club(can[0].id).name} and ${club(can[1].id).name} fail to win their next game` }); }
+  if (!out.length) return null;
+  // the biggest prize first; a smaller one only when it asks less of us
+  const top = out[0], more = out.slice(1).filter(x => (x.need === 'draw') && top.need !== 'draw').slice(0, 1);
+  return { opp, where, items: [top, ...more], head: `${top.need === 'draw' ? 'A draw' : 'A win'} against ${club(opp).name} ${top.need === 'win+' ? 'could secure' : 'secures'} ${top.what}` };
+}
+function clinchTick(){ if (!me() || !S || S.done || S.hol) return null; let nx = null; try { nx = fixtureRows(me()).find(x => x.m && !x.rr && x.date > S.date && x.comp !== 'Friendly'); } catch (e) { return null; }
+  if (!nx || daysBetween(S.date, nx.date) !== 1) return null; const key = `${nx.date}|${nx.m.h}|${nx.m.a}`; S.clinchK = S.clinchK || {}; if (S.clinchK[key]) return S.clinchK[key] === 1 ? null : S.clinchK[key];
+  let ci = null; try { ci = clinchInfo(nx); } catch (e) { console.warn(e); } if (!ci){ S.clinchK[key] = 1; return null; }
+  const a = assOf();
+  news('staff', `What we need against ${club(ci.opp).name}`, `${a ? esc(a.n) + ', your assistant,' : 'Your assistant'} has done the sums in ${esc(ci.where)} before tomorrow's game.<ul>${ci.items.map(x => `<li><b>${esc(x.line)}</b>.</li>`).join('')}</ul>${ci.items.some(x => x.need === 'win+') ? '<p class="small dim">Level on points counts against us here, to be safe.</p>' : ''}`);
+  S.clinchK[key] = ci.head; return ci.head; }
 function pressTick(){
   try { pressExpire(); } catch (e) {}
   // an old post-match conference never blocks the next pre-match one: on the eve of a game your assistant covers the old one
   try { if (S && S.press && !S.press.done && S.press.kind === 'post' && S.press.d < S.date && me()){ const nx0 = fixtureRows(me()).find(x => x.m && !x.rr && x.date > S.date && x.comp !== 'Friendly'); if (nx0 && daysBetween(S.date, nx0.date) === 1){ pressExpire(true); } } } catch (e) {}
+  if (S && S.press && !S.press.done) try { clinchTick(); } catch (e) {}   // the sums arrive even when another press conference is still open
   if (!S || S.done || S.hol || (S.press && !S.press.done)) return;
   const J = S.ntJob, nf = J ? ntEvents()[0] : null;
   if (nf && daysBetween(S.date, nf.date) === 1 && nf.f.comp !== 'Friendly'){ const f = nf.f, key = `nt|${f.d}|${f.h}|${f.a}`; S.pressK = S.pressK || {};
@@ -12198,11 +12233,12 @@ function pressTick(){
   if (!me()) return;
   const rows = fixtureRows(me()), nx = rows.find(x => x.m && !x.rr && x.date > S.date && x.comp !== 'Friendly');
   if (!nx || daysBetween(S.date, nx.date) !== 1) return;
+  const clinch = clinchTick();   // the assistant's sums: what the game can settle
   const key = `pre|${nx.date}|${nx.m.h}|${nx.m.a}`; S.pressK = S.pressK || {}; if (S.pressK[key]) return; S.pressK[key] = 1;
   const opp = nx.m.h === me() ? nx.m.a : nx.m.h, derby = derbyOf(nx.m.h, nx.m.a), comp = String(nx.comp).replace(/<[^>]+>/g, ''), top = standings().slice(0, 4).some(x => x.id === opp);
   const big = /Final|Semi/.test(comp) ? `It's ${/Semi/.test(comp) ? 'a semi-final' : 'a final'}` : /Champions League|Europa|Conference/.test(comp) && !/matchday [2-7]\b/.test(comp) ? `A European night` : top ? `${club(opp).name} are one of the best sides in the league` : null;
-  if (!derby && !big && rng(`prt-${S.seed}-${key}`)() > .6) return;   // most games: the press want a word before more than half of them
-  pressOpen('pre', { d: nx.date, opp, derby, big, comp, key });
+  if (!derby && !big && !clinch && rng(`prt-${S.seed}-${key}`)() > .6) return;   // most games: the press want a word before more than half of them (always when something is at stake)
+  pressOpen('pre', { d: nx.date, opp, derby, big, comp, key, clinch });
 }
 function pressOpen(kind, ctx){
   if (respAss('press') && kind !== 'intro') return;   // the assistant has the press for you: nothing to tell (two lines a game only pushed the real news out)
