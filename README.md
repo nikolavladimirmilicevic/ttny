@@ -1551,3 +1551,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Career: a stint whose start the data lacks reads until the year it ended.
 - Other clubs' players: what is known of their likes and dislikes shows on the Report tab even before a scout reports, and a scout's report finds out two to four of them, more the better he judges.
 - Position training: games at a position count again from the second season on (the season minutes start from zero and the count did not), and every game there counts as one whatever his age.
+- Squad lists on the tactics board and in a match: every position a player has shows, on a second line when the name leaves no room.
