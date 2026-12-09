@@ -1548,3 +1548,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Career: back-to-back spells at the same club are one stint, whatever name the data gives the club (Inter and Internazionale).
 - Career: a stint whose start the data lacks shows the first year we know of, and the stint at his present club, with no move since, runs to now.
 - Career: every club gets a badge, its crest from any club the data knows or its initials in a ring, club names open the club, loans and the present club carry small tags, and a move shows its fee or Loan, Free or Youth.
+- Career: a stint whose start the data lacks reads until the year it ended.
