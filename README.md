@@ -1549,3 +1549,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Career: a stint whose start the data lacks shows the first year we know of, and the stint at his present club, with no move since, runs to now.
 - Career: every club gets a badge, its crest from any club the data knows or its initials in a ring, club names open the club, loans and the present club carry small tags, and a move shows its fee or Loan, Free or Youth.
 - Career: a stint whose start the data lacks reads until the year it ended.
+- Other clubs' players: what is known of their likes and dislikes shows on the Report tab even before a scout reports, and a scout's report finds out two to four of them, more the better he judges.

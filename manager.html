@@ -9689,7 +9689,10 @@ function makeReport(p, k){
   const ab = ovrNow(p) + nz() * .6, pt = p.age < 24 ? Math.max(ab, projTo(ovrNow(p), 24 - p.age, potOf(p)) + nz()) : ab - Math.max(0, p.age - 29) * .9   /* from 24 he is what he is; past 30 only downhill */;
   const est = (POS_KEYS[p.prim] || POS_KEYS.CMF).filter(x => ATTR_NAME[x]).map(x => [x, A(p, x) + nz()]).sort((a, b) => b[1] - a[1]);
   S.rpt = S.rpt || {}; S.rpt[p.id] = { d: S.date, k, ab: Math.round(ab), pt: Math.round(pt), pros: est.slice(0, 3).map(x => x[0]), cons: est.slice(-2).map(x => x[0]), est: Object.fromEntries(est.map(([k, v]) => [k, clamp(Math.round(v), 1, 99)])), fee: FAP.has(p.id) ? 0 : roundFee(askingPrice(p) * (1 + nz() / 40)), w: Math.round((FAP.has(p.id) ? faWage(p) : wageDemand(p)) * (1 + nz() / 50) / 500) * 500 };
-  (S.kn = S.kn || {})[p.id] = 1; if (r() < .5){ const q = revSlip(p, r); if (q) S.rpt[p.id].q = q; } return S.rpt[p.id]; }
+  (S.kn = S.kn || {})[p.id] = 1;
+  // a scout asks around: the clubs and the people he feels for, more of them the better the judge
+  { const ju = ((scStaff()[k] || {}).ju) || 10, n = 2 + (ju >= 13 ? 1 : 0) + (ju >= 17 ? 1 : 0);   /* judging on its 1-20 scale */ for (let i = 0; i < n; i++){ const q = revSlip(p, r); if (q && !S.rpt[p.id].q) S.rpt[p.id].q = q; } }
+  return S.rpt[p.id]; }
 function repView(p){ const x = (S.rpt || {})[p.id]; if (!x) return null; const lv = myLevel(), ga = gradeOf(x.ab - lv), gp = gradeOf((p.age >= 24 ? x.ab : Math.max(x.pt, x.ab)) - lv), role = roleAt(p, rankHere(p, x.ab)), afford = FAP.has(p.id) || x.fee <= S.fin.budget * 1.1;
   const rec = ga === 'A' || ga === 'B' ? (afford ? ['Sign him', 'He would improve your side.', 3] : ['Beyond your means', 'Good enough for your side, but he would cost more than you have.', 1]) : p.age <= 21 && (gp === 'A' || gp === 'B') ? ['One for the future', 'Not ready yet, but he could grow into a first-team player here.', 2] : ga === 'C' ? ['A squad player', 'He would give you cover and some games.', 1] : ['Not for us', 'Not good enough for your side.', 0];
   return { ...x, ga, gp, role, rec }; }
@@ -9732,7 +9735,7 @@ function repHTML(p){
   const v = repView(p), q = (S.scQ || []).find(x => x.id === p.id), sc = scStaff(), kp = knowPct(p);
   const kn = `<div class="knb"><span class="small dim">Knowledge</span><div class="meter" style="flex:1"><i style="width:${kp}%;background:${kp >= 100 ? 'var(--ok)' : kp >= 50 ? 'var(--warn)' : 'var(--hot)'}"></i></div><b>${kp}%</b></div>`;
   const btn = q ? `<p>${esc(sc[q.k].n)} is watching him: his report is due ${fmtDate(q.due)}.</p>` : `<div class="tools"><button class="btn sm y" id="scpl">${v ? 'Scout him again' : 'Scout him'}</button></div>`;
-  if (!v) return `<div class="ptitle">Scout Report</div>${kn}<p class="dim">No scout has reported on him yet.</p>${btn}`;
+  if (!v) return `<div class="ptitle">Scout Report</div>${kn}<p class="dim">No scout has reported on him yet. A report also finds out which clubs and people he likes or dislikes.</p>${btn}${relPlayerHTML(p)}`;
   const nm = k => esc(TT(ATTR_NAME[k] || k)), step = club(p.club).q - club(me()).q, keen = FAP.has(p.id) ? 'He is looking for a club' : step > 5 ? 'Doubtful: your club is a step down for him' : step > 1 ? 'He would need convincing' : 'He would be open to it';
   return `<div class="ptitle">Scout Report</div>${kn}<div class="ovgrid">
     <div class="ovc"><div class="ovh"><span>Verdict</span></div><p style="font-size:18px;margin:4px 0" class="yel"><b>${v.rec[0]}</b></p><p class="small">${v.rec[1]}</p><dl class="kv"><dt>Ability now</dt><dd>${gradeH(v.ga)}</dd><dt>Potential</dt><dd>${gradeH(v.gp)}</dd><dt>He would be here</dt><dd>${roleName(v.role)}</dd></dl><p class="small dim" style="margin:4px 0 0">Graded for ${esc(club(me()).name)}, against your best eleven: A better than your first-choice men, C about their level, E well below. The same man could be an E for a bigger club and an A for a smaller one.</p></div>
