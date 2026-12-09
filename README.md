@@ -1520,3 +1520,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Tactics list: the position chip shows his current main position and his positions are coloured boxes.
 
 - In a match, a player who came on has a small green arrow by his name on the pitch.
+
+- Positions: from regular to main takes both training and games there (about twenty full games). Training alone stops at regular, games alone take him to regular, not to main.
