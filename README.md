@@ -1546,3 +1546,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Player history: one career table, newest first. Each season in this game at each club with apps, goals, assists and average rating, the moves between them with date and fee, a total, and below it the clubs before the game began.
 - Press after a game: the questions know a two-legged tie. A first leg is half-time, a second leg asks about going through or going out (on aggregate or on penalties), and a draw in a league phase or a one-off game is not asked about points dropped.
 - Career: back-to-back spells at the same club are one stint, whatever name the data gives the club (Inter and Internazionale).
+- Career: a stint whose start the data lacks shows the first year we know of, and the stint at his present club, with no move since, runs to now.
