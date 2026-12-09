@@ -1498,3 +1498,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A manager sacked: the news of the sacking comes first, then what his players say about him.
 
 - Squad, tactics and training lists: an injured player shows how long he is out instead of a full condition bar.
+
+- Small dialogs (such as Are you sure before a match): Space or Enter takes the first choice, Esc cancels.
