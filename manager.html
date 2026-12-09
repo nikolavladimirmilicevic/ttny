@@ -1166,11 +1166,15 @@ function plPack(q, eup){ const D0 = PL_DEF(), o = {};
     if (['d', 'r', 'dn', 'dp'].includes(k) && typeof v === 'object' && !Array.isArray(v)){ const K = PACK_KEYS(), t = Object.entries(v).map(([a, x]) => [a, k === 'd' ? Math.round(x * 10) / 10 : Math.round(x * 100) / 100]).filter(([a, x]) => x && K.indexOf(a) >= 0).map(([a, x]) => `${K.indexOf(a).toString(36)}:${x}`).join(','); if (t) o[k] = { s: t }; continue; }
     o[k] = v; }
   return Object.keys(o).length ? o : null; }
+// a player who is now at a club only in the European data (not yours, not in a league of the game): his save line keeps only
+// the stats the game simulates for him. By where he plays now, not where he came from (a man you bought from Bayern is yours),
+// and never by his id against the clubs' ids (a player whose number matched a European club lost his condition and positions)
+const euOnlyP = (id, s) => { const pc = (P.get(id) || {}).club; return pc != null && pc !== s.club && EU.has(pc) && !LG.has(pc); };
 const packS = s => JSON.stringify(s, function (k, v){
-  if (this === s && k === 'pl' && v){ const o = {}; for (const id in v){ const gone = !P.has(+id), e = EUP.has(+id) || EU.has(+id), x = plPack(gone ? plGone(v[id]) : (P.get(+id) || {}).club === s.club ? { ...v[id], __mine: 1 } : v[id], e); if (x) o[id] = x; } return o; }
+  if (this === s && k === 'pl' && v){ const o = {}; for (const id in v){ const gone = !P.has(+id), e = euOnlyP(+id, s), x = plPack(gone ? plGone(v[id]) : (P.get(+id) || {}).club === s.club ? { ...v[id], __mine: 1 } : v[id], e); if (x) o[id] = x; } return o; }
   if (this === s && k === 'gen' && Array.isArray(v)) return v.map(genPack);
   if (this === s && k === 'tac' && v){ const o = {}; for (const id in v) if (LG.has(+id) || +id === s.club) o[id] = v[id]; return o; }
-  if (this === s && k === 'con' && v && (EU.size || EUP.size)){ const o = {}; for (const id in v) if (!EUP.has(+id) && !EU.has(+id)) o[id] = v[id]; return o; }
+  if (this === s && k === 'con' && v && (EU.size || EUP.size)){ const o = {}; for (const id in v) if (!euOnlyP(+id, s)) o[id] = v[id]; return o; }
   return v; });
 const unpackPl = s => { const K = PACK_KEYS(); for (const [id, q] of Object.entries(s.pl || {})){ for (const f of ['d', 'r', 'dn', 'dp']){ if (q[f] && Array.isArray(q[f]._)){ const o = {}; q[f]._.forEach((v, i) => { if (v) o[K[i]] = v; }); q[f] = o; }
     else if (q[f] && typeof q[f].s === 'string'){ const o = {}; for (const it of q[f].s.split(',')){ const [i, v] = it.split(':'); if (K[parseInt(i, 36)] != null) o[K[parseInt(i, 36)]] = +v; } q[f] = o; } }
