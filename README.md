@@ -1572,3 +1572,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A renewal your staff agree is one piece of news (it says who did the deal), not two.
 - Back from injury: a friendly or an international gives back the sharpness too, not only an official game.
 - The day strip's odds stay inside their day on a narrow window (the 1 X 2 labels drop first).
+- Rooms: a talk with a player is a conversation of its own (he asks for a word or you call him in, he answers, and a bad reaction can be met with an apology or a firm line). Bids for a player are made at a negotiating table where the club answers on the spot (their price, accept it, offer again, or walk away). Press conferences can follow up an answer (bold words, a dodge, criticism, praise of one man). A director of football in charge of sales lists the men a line can do without each month of a window and sells them at a fair price.
