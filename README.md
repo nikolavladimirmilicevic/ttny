@@ -1525,3 +1525,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 
 - Positions: every step takes training and games there (to occasional 6 weeks and 3 games, to regular 10 and 8, to main 14 and 18, quicker for the young, a neighbouring position or a good coach). A position that is not his main needs games there to hold: 2 in half a season for an occasional one, 5 for a regular one, or training it. Short of that for about half a season he drops a step.
 - A kept promise of games: from then on only the games since count, so he no longer asks for more football straight after.
+
+- European cups: while the knockout play-offs are on, the knockout screen already shows the round of 16, each top-eight club against the winner of its play-off tie. The news at the end of the league phase tells a top-eight side whom it meets and on which dates.
