@@ -799,7 +799,11 @@ span.flag{display:inline-flex;align-items:center;vertical-align:middle;line-heig
 .ctl tr.ctot td{font-weight:700;border-top:2px solid var(--text)}
 .ctl tr.csep td{padding-top:16px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
 .ctl tr.cpre td{color:var(--muted)}
-.ctl .crsp{display:inline-block}
+.ctl .cmono{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;border:1.5px solid var(--line);border-radius:50%;font-size:8px;font-weight:800;letter-spacing:-.02em;color:var(--muted);vertical-align:middle;position:relative;top:-1px;background:var(--panel-2)}
+.ctl .ctag{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:1px 5px;border-radius:3px;border:1px solid var(--line);color:var(--muted);margin-left:6px;vertical-align:1px}
+.ctl .ctag.cnow{border-color:var(--gold);color:var(--gold)}
+.ctl .carr{display:inline-block;width:20px;margin-right:7px;text-align:center;color:var(--muted)}
+.ctl td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap}
 .ctl tr.ctot td.dim{font-weight:400}
 </style>
 </head><body>
@@ -11762,8 +11766,14 @@ function scrManagers(){
    loan or a free) and every move he has made in this game since */
 /* the whole career in one table, newest first: each season of this game at each club with his numbers, the moves
    between them (date, from where, the fee), then the clubs before the game started, from the data */
+// a club's badge in the career table: its crest when we have one (any club the API knows), else its initials in a ring
+const cInit = n => { const W = String(n || '').replace(/\(.*?\)/g, '').split(/[\s.\-]+/).filter(w => w && !/^(FC|AC|AS|SC|CF|CD|SV|FK|NK|SK|AFC|CA|RC|SS|US|1\.|VfB|VfL|TSG|SL|PFC|KV|KRC|RSC|HNK|GNK|de|del|la|di|the)$/i.test(w));
+  return (W.length > 1 ? W[0][0] + W[1][0] : String(W[0] || n || '?').slice(0, 3)).toUpperCase(); };   // two words: their initials, one word: its first three letters, as a scoreboard
+function cBadge(id, n){ const ini = esc(cInit(n));
+  if (id == null) return `<span class="cr cmono" title="${esc(n)}">${ini}</span>`;
+  return `<img class="cr" src="${crestURL(id)}" alt="${ini}" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${crestAPI(id)}'}else{this.replaceWith(Object.assign(document.createElement('span'),{className:'cr cmono',textContent:this.alt}))}">`; }
 function careerTimeline(p, q){
-  const sn = y => `${y}/${String((y + 1) % 100).padStart(2, '0')}`, cn = c => c && C.has(c) ? `${crest(c)}<b>${esc(club(c).name)}</b>` : '<span class="dim">-</span>';
+  const sn = y => `${y}/${String((y + 1) % 100).padStart(2, '0')}`, cn = c => c && C.has(c) ? `${crest(c)}<b class="lk" data-lc="${c}">${esc(club(c).name)}</b>` : '<span class="dim">-</span>';
   const ev = [];
   // the moves: the summer move from Transfermarkt, then every move in this game
   const mv = [];
@@ -11778,8 +11788,8 @@ function careerTimeline(p, q){
   const tot = rows.filter(h => h.apps), T = k => tot.reduce((t, h) => t + (h[k] || 0), 0), rts = tot.filter(h => h.rt != null && h.rt > 0), avR = rts.length ? (rts.reduce((t, h) => t + h.rt * h.apps, 0) / rts.reduce((t, h) => t + h.apps, 0)).toFixed(1) : '-';
   const kind = f => /loan/i.test(f || '') ? 'On loan from' : /released/i.test(f || '') ? 'Released by' : /youth/i.test(f || '') ? 'Up from' : /free/i.test(f || '') ? 'Free transfer from' : 'Signed from';
   const body = ev.map(e => e.k === 'mv'
-    ? `<tr class="cmv"><td><span class="pill">${shortDate(e.m.d)}</span></td><td colspan="4" class="small">${/released/i.test(e.m.fee || '') ? `Released by <b>${esc(e.m.from || '')}</b>` : `${e.m.from ? `${kind(e.m.fee)} <b>${esc(e.m.from)}</b> ` : ''}<span class="dim">to</span> <b>${esc(e.m.to)}</b>`}</td><td class="r yel small">${/^(Loan|Free|Released|From the youth side)$/.test(e.m.fee || '') ? '' : esc(e.m.fee || '')}</td></tr>`
-    : `<tr class="${e.h.now ? 'me' : ''}"><td>${sn(e.h.s)}</td><td>${cn(e.h.c)}${e.h.now ? ' <span class="small dim">now</span>' : ''}</td><td class="r">${e.h.apps}</td><td class="r">${e.h.g}</td><td class="r">${e.h.a}</td><td class="r">${e.h.apps && e.h.rt != null && e.h.rt > 0 ? (+e.h.rt).toFixed(1) : '-'}</td></tr>`).join('');
+    ? `<tr class="cmv"><td><span class="pill">${shortDate(e.m.d)}</span></td><td colspan="4" class="small"><span class="carr">↑</span>${/released/i.test(e.m.fee || '') ? `Released by <b>${esc(e.m.from || '')}</b>` : `${e.m.from ? `${kind(e.m.fee)} <b>${esc(e.m.from)}</b> ` : ''}<span class="dim">to</span> <b>${esc(e.m.to)}</b>`}</td><td class="r small">${/^(Loan|Free|Released|From the youth side)$/.test(e.m.fee || '') ? `<span class="dim">${/youth/i.test(e.m.fee) ? 'Youth' : esc(e.m.fee)}</span>` : e.m.fee ? `<b class="yel">${esc(e.m.fee)}</b>` : ''}</td></tr>`
+    : `<tr class="${e.h.now ? 'me' : ''}"><td>${sn(e.h.s)}</td><td>${cn(e.h.c)}${e.h.now ? ' <span class="ctag cnow">now</span>' : ''}</td><td class="r">${e.h.apps}</td><td class="r">${e.h.g}</td><td class="r">${e.h.a}</td><td class="r">${e.h.apps && e.h.rt != null && e.h.rt > 0 ? (+e.h.rt).toFixed(1) : '-'}</td></tr>`).join('');
   // before this game: the clubs from the data, up to the summer it starts
   // one stint for back-to-back spells at the same club, whatever the data calls it (Inter, Internazionale)
   const L = [], ckey = x => { const id = carClub(x[0]); return (id != null ? 'i' + id : 'n' + fold(tmName(x[0]))) + (x[3] ? 'L' : ''); };
@@ -11790,7 +11800,7 @@ function careerTimeline(p, q){
   if (!mv.length && L.length && carClub(L[L.length - 1][0]) === p.club && !onLoan(p) && L[L.length - 1][3]){ L[L.length - 1] = L[L.length - 1].slice(); L[L.length - 1][3] = 0; }   // a loan made permanent: the data still calls it a loan
   const stayNow = stay || (!mv.length && L.length && carClub(L[L.length - 1][0]) === p.club && !L[L.length - 1][3]);
   const pre = L.slice().reverse().map((x, i) => { const z = Math.min(x[2] || D.season, D.season), a = x[1] || z, id = carClub(x[0]), yrs = i === 0 && stayNow ? `${a}–now` : a === z ? a : `${a}–${z}`;   // a start the data lacks: the first year we know of
-    return `<tr class="cpre"><td class="small">${yrs}</td><td colspan="5">${id != null && C.has(id) ? crest(id) : '<span class="cr crsp"></span>'}${esc(tmName(x[0]))}${x[3] ? ' <span class="small dim">(loan)</span>' : ''}${fav.includes(x[0]) && revHas(p, 'c+:' + id) ? ' <span class="tag" title="He holds this club dear">Favoured</span>' : ''}</td></tr>`; }).join('');
+    return `<tr class="cpre"><td class="small">${yrs}</td><td colspan="5">${cBadge(id != null && C.has(id) ? id : CARC[x[0]] ?? id, tmName(x[0]))}${id != null && C.has(id) ? `<span class="lk" data-lc="${id}">${esc(tmName(x[0]))}</span>` : esc(tmName(x[0]))}${x[3] ? ' <span class="ctag">loan</span>' : ''}${fav.includes(x[0]) && revHas(p, 'c+:' + id) ? ' <span class="tag" title="He holds this club dear">Favoured</span>' : ''}</td></tr>`; }).join('');
   if (!body && !pre) return pastLine(p) ? `<div class="ptitle">Career</div><p class="small dim">${pastLine(p)}</p>` : '<p class="empty">No career to show yet.</p>';
   return `<div class="ptitle">Career</div><div class="tw"><table class="ctl"><thead><tr><th>Season</th><th>Club</th><th class="r">Apps</th><th class="r">Gls</th><th class="r">Asts</th><th class="r">Av R</th></tr></thead><tbody>${body}
     ${tot.length > 1 ? `<tr class="ctot"><td>Total</td><td class="dim small">${sn(D.season)} on</td><td class="r">${T('apps')}</td><td class="r">${T('g')}</td><td class="r">${T('a')}</td><td class="r">${avR}</td></tr>` : ''}
