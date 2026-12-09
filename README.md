@@ -1569,3 +1569,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Position training shows bars only (training and games on the step he is on), not how many weeks and games it takes. Likes and dislikes on one line, clubs then people. A title target reads without "1st or better".
 - Last summer's friendlies no longer show in the new season's fixtures and friendlies lists, and are dropped at the turn of the season.
 - Form carries over from last season: a player's last five games of any kind (league, cups, Europe, friendlies and internationals) stay with him across the summer.
+- A renewal your staff agree is one piece of news (it says who did the deal), not two.
