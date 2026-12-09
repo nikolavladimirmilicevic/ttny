@@ -1555,3 +1555,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - This season: the range of places counts only the games still to play (a save from before games were marked one by one showed every place as possible).
 - This season: a card for each competition with a big mark (the place, the round, Won or Out), and for a table a strip of every place with the ones still in reach shaded and where you stand now.
 - Squad lists on the tactics board and in a match: no separate position column, every position on one line next to the name, a long name gives way.
+- One booking from a ban: a small tilted yellow card by the name instead of a Yel box, so it is not taken for a position.
