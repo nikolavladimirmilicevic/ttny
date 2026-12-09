@@ -820,9 +820,9 @@ span.flag{display:inline-flex;align-items:center;vertical-align:middle;line-heig
 .ctl tr.ctot td.dim{font-weight:400}
 .ssn{display:grid;gap:8px}
 .ssr{display:grid;grid-template-columns:62px minmax(0,1fr);gap:12px;align-items:start;padding:8px 10px;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:6px}
-.ssr.s-live{border-left-color:var(--amber)}.ssr.s-win{border-left-color:var(--win)}.ssr.s-out{opacity:.7}
+.ssr.s-live{border-left-color:var(--amber)}.ssr.s-win{border-left-color:var(--win);background:color-mix(in srgb,var(--win) 7%,transparent)}.ssr.s-out{border-left-color:var(--loss);background:color-mix(in srgb,var(--loss) 6%,transparent)}.ssr.s-done{border-left-color:var(--text)}
 .ssb{font:700 22px/1.05 var(--display);text-transform:uppercase;text-align:center;padding-top:2px}
-.ssr.s-win .ssb{color:var(--win)}.ssr.s-out .ssb{color:var(--muted)}
+.ssr.s-win .ssb{color:var(--win)}.ssr.s-out .ssb{color:var(--loss)}.ssr.s-live .ssb{color:var(--amber)}
 .sst{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .ssl{font-weight:600;margin:1px 0 4px}
 .ssbar{display:flex;gap:2px;margin:6px 0 2px}.ssbar i{flex:1;height:9px;border-radius:2px;background:var(--line);opacity:.5}
@@ -3652,7 +3652,7 @@ function finishLeague(myM, others, dIn){
     const done = myM && m.h === myM.h && m.a === myM.a ? myM : (others || []).find(x => x.h === m.h && x.a === m.a); const M = done ? playOut(done) : playOut(newMatch(m.h, m.a, { date: D0 }));
     apply(M, 'league'); const sm = { ...summary(M), d: D0 }; res.push(sm); r.res.push(sm); m.p = 1; (LG_MS[i] = LG_MS[i] || []).push(M); }
   if (res.some(x => x.h === me() || x.a === me())) afterMatchday(res, 'league');
-  roundFin();
+  roundFin(); try { clinchCheck(); } catch (e) { console.warn(e); }
   save();
 }
 // the days already gone: the games of the league that were due on them (none of them yours) are played, in order
@@ -3661,7 +3661,25 @@ function leagueCatch(){ if (!S || !S.rounds) return; let n = 0;
     const due = r.m.filter(m => !m.p && mD(r, m) < S.date && m.h !== me() && m.a !== me()); if (!due.length) break;
     const D0 = due.reduce((a, m) => mD(r, m) < a ? mD(r, m) : a, mD(r, due[0])), res = []; r.res = r.res || [];
     for (const m of r.m){ if (m.p || mD(r, m) !== D0 || m.h === me() || m.a === me()) continue; const M = playOut(newMatch(m.h, m.a, { date: D0 })); apply(M, 'league'); const sm = { ...summary(M), d: D0 }; res.push(sm); r.res.push(sm); m.p = 1; (LG_MS[S.round] = LG_MS[S.round] || []).push(M); }
-    roundFin(); } }
+    roundFin(); try { clinchCheck(); } catch (e) { console.warn(e); } } }
+/* where a club can still finish: its place now, the best and the worst still possible (level on points counts against it) */
+function lgRange(cid, st){ st = st || standings(); const i = st.findIndex(r => r.id === cid); if (i < 0) return null; const me0 = st[i], n = st.length;
+  const left = id => S.rounds.slice(S.round).reduce((t, r) => t + r.m.filter(m => !m.p && (m.h === id || m.a === id)).length, 0);   // the rounds already over count as played, whatever their games say
+  const L = left(cid), best = 1 + st.filter(r => r.id !== cid && r.pts > me0.pts + 3 * L).length, worst = Math.min(n, 1 + st.filter(r => r.id !== cid && r.pts + 3 * left(r.id) >= me0.pts).length);
+  return { pos: i + 1, best, worst, L, n, pts: me0.pts, p: me0.p }; }
+/* the moment a place is settled in the maths, not only at the end: the title (yours or a rival's), a Champions League or a
+   European place, safety, or going down. Once each, with the news on the day */
+function clinchCheck(){ if (!S || !S.rounds || !S.rounds.length || S.done) return; const st = standings(), n = st.length, R = LG_RULES[HOME] || LG_RULES.ENG, q = R.quota || { ucl: 4, uel: 1, uecl: 1 }, dn = R.down || 3;
+  S.clz = S.clz && S.clz.s === S.season ? S.clz : { s: S.season }; const Z = S.clz, lg = esc(theLg(D.league, 1));
+  const lead = lgRange(st[0].id, st); if (lead && lead.worst === 1 && !Z.champ){ Z.champ = st[0].id; const g = lead.L;
+    if (st[0].id === me()){ S.conf = Math.min(100, (S.conf || 50) + 4); news('club', `Champions of ${D.league}!`, `<b>${esc(club(me()).name)} are champions.</b> Nobody can catch you now${g ? `, with ${g} game${g === 1 ? '' : 's'} still to play` : ''}. The players, the board and the supporters are celebrating. The trophy is presented after the last game.`); }
+    else news('comp', `${club(st[0].id).name} are champions`, `${esc(club(st[0].id).name)} have won ${lg}${g ? ` with ${g} game${g === 1 ? '' : 's'} to spare` : ''}. Nobody can catch them now.`); }
+  if (!LG.has(me())) return; const m = lgRange(me(), st); if (!m) return;
+  const done = (key, k, title, body) => { if (Z[key] || m.worst > k) return; Z[key] = 1; news('club', title, body); };
+  if (Z.champ !== me()){ done('ucl', q.ucl, 'Champions League football secured', `${esc(club(me()).name)} will finish in the top ${q.ucl}${m.L ? ', whatever happens in the games left' : ''}: Champions League football next season.`);
+    if (!Z.ucl) done('eur', q.ucl + (q.uel || 0) + (q.uecl || 0), 'European football secured', `${esc(club(me()).name)} will finish high enough for a European place next season.`); }
+  if (!Z.ucl && !Z.eur && m.pos > n / 2) done('safe', n - dn, 'Safe', `${esc(club(me()).name)} cannot go down now: ${lg} football next season is secured.`);
+  if (!Z.down && m.best > n - dn){ Z.down = 1; news('club', 'Relegated', `${esc(club(me()).name)} can no longer climb out of the bottom ${dn}. The club will go down at the end of the season.`); } }
 function roundFin(){
   while (S.round < S.rounds.length){ const r = S.rounds[S.round]; if (!r.m.length || r.m.some(m => !m.p)) break;
     const res = r.res || [], i = S.round; delete r.res;
@@ -6262,11 +6280,11 @@ function seasonSnap(cid){ const rows = [], nm = id => esc(club(id).name);
   const shortSt = st => { const x = String(st || ''); if (/play-?off/i.test(x)) return 'PO'; if (/round of (\d+)/i.test(x)) return 'R' + x.match(/round of (\d+)/i)[1]; if (/quarter/i.test(x)) return 'QF'; if (/semi/i.test(x)) return 'SF'; if (/final/i.test(x)) return 'Final'; const m = x.match(/(\w+) round/i); return m && ORD[m[1].toLowerCase()] ? 'R' + ORD[m[1].toLowerCase()] : x.slice(0, 5); };
   const bar = (pos, best, worst, n, zones) => `<div class="ssbar" title="Every place in the table: shaded, the ones still within reach">${Array.from({ length: n }, (_, k) => { const p = k + 1; return `<i class="${p >= best && p <= worst ? 'in' : ''} ${p === pos ? 'cur' : ''} ${zones && zones.includes(p) ? 'zl' : ''}"></i>`; }).join('')}</div><div class="ssax"><span>1st</span><span>${ordinal(n)}</span></div>`;
   try { if (LG.has(cid) && S.rounds.length){ const st = standings(), i = st.findIndex(r => r.id === cid), me0 = st[i], n = st.length;
-      const left = id => S.rounds.slice(S.round).reduce((t, r) => t + r.m.filter(m => !m.p && (m.h === id || m.a === id)).length, 0);   // the rounds already over count as played, whatever their games say (a save from before games were marked one by one)
-      const L = left(cid), mx = me0.pts + 3 * L;
-      if (!L && S.round >= S.rounds.length) rows.push({ t: D.league, big: ordinal(i + 1), tone: i === 0 ? 'win' : 'done', line: `Finished with ${me0.pts} points` });
-      else { const best = 1 + st.filter(r => r.id !== cid && r.pts > mx).length, worst = Math.min(n, 1 + st.filter(r => r.id !== cid && r.pts + 3 * left(r.id) >= me0.pts).length);
-        rows.push({ t: D.league, big: ordinal(i + 1), tone: 'live', line: `${me0.pts} pts from ${me0.p} game${me0.p === 1 ? '' : 's'}, ${L} to play`, ext: bar(i + 1, best, worst, n) + `<div class="small dim">${best === worst ? `Certain to finish ${ordinal(best)}` : `Can still finish anywhere from ${ordinal(best)} to ${ordinal(worst)}`}</div>` }); } } } catch (e) {}
+      const g = lgRange(cid, st), L = g.L, best = g.best, worst = g.worst, R = LG_RULES[HOME] || LG_RULES.ENG, dn = R.down || 3;
+      if (!L && S.round >= S.rounds.length) rows.push({ t: D.league, big: i === 0 ? 'Won' : ordinal(i + 1), tone: i === 0 ? 'win' : i >= n - dn ? 'out' : 'done', line: i === 0 ? `Champions with ${me0.pts} points` : `Finished ${ordinal(i + 1)} with ${me0.pts} points` });
+      else if (best === 1 && worst === 1) rows.push({ t: D.league, big: 'Won', tone: 'win', line: `Champions, with ${L} game${L === 1 ? '' : 's'} still to play`, ext: `<div class="small dim">${me0.pts} pts from ${me0.p} games. Nobody can catch you now</div>` });
+      else if (best > n - dn) rows.push({ t: D.league, big: ordinal(i + 1), tone: 'out', line: `Relegated, with ${L} game${L === 1 ? '' : 's'} still to play`, ext: bar(i + 1, best, worst, n) });
+      else rows.push({ t: D.league, big: ordinal(i + 1), tone: best === worst ? 'done' : 'live', line: `${me0.pts} pts from ${me0.p} game${me0.p === 1 ? '' : 's'}, ${L} to play`, ext: bar(i + 1, best, worst, n) + `<div class="small dim">${best === worst ? `Certain to finish ${ordinal(best)}` : `Can still finish anywhere from ${ordinal(best)} to ${ordinal(worst)}`}</div>` }); } } catch (e) {}
   try { if (S.cup && (S.cup.alive.includes(cid) || S.cup.log.some(l => l.res.some(x => x.h === cid || x.a === cid)))){
       const lost = S.cup.log.map(l => ({ l, x: l.res.find(x => (x.h === cid || x.a === cid) && x.w && x.w !== cid) })).find(z => z.x);
       rows.push(lost ? { t: CUP, big: 'Out', tone: 'out', line: `In the ${cupName(lost.l.stage).toLowerCase()}, to ${nm(lost.x.w)}` } : S.cup.stage >= CN() ? { t: CUP, big: 'Won', tone: 'win', line: 'Winners' } : { t: CUP, big: shortSt(cupName(S.cup.stage)), tone: 'live', line: `${cupName(S.cup.stage)}, on ${fmtDate(S.cupDates[S.cup.stage])}` }); } } catch (e) {}
