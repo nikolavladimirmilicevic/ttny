@@ -1527,3 +1527,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A kept promise of games: from then on only the games since count, so he no longer asks for more football straight after.
 
 - European cups: while the knockout play-offs are on, the knockout screen already shows the round of 16, each top-eight club against the winner of its play-off tie. The news at the end of the league phase tells a top-eight side whom it meets and on which dates.
+
+- Transfermarkt start page (9.12.2026): values for David Jurásek and Oskar Kubiak (Slavia Praha) and Brajan Gruda, Declan Rice signed until 2031, Yegor Yarmolyuk until 2033. The league tables of England, Italy, Spain and Germany match the API data.
