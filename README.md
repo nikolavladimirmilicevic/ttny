@@ -1510,3 +1510,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The Yel tag (one booking from a ban) is yellow.
 
 - Position training goes step by step: a new position first to occasional (red), then to regular (yellow), then as good as his main (green). Each step has its own news, the coaches carry on to the next, and a position you learnt earlier can be trained further.
+
+- The position map tooltips no longer give the share of his starts.
