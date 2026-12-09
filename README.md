@@ -1557,3 +1557,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Squad lists on the tactics board and in a match: no separate position column, every position on one line next to the name, a long name gives way.
 - One booking from a ban: a small tilted yellow card by the name instead of a Yel box, so it is not taken for a position.
 - What we need: on the eve of a game that can settle the title, a Champions League or European place, safety, or a top-8 or top-24 place in a league phase, your assistant does the sums (a draw is enough, a win, or a win if a rival drops points), and the press ask about it.
+- Touchline shouts are real buttons, and the one your assistant suggests is ringed and labelled with his name.
