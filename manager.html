@@ -11781,7 +11781,10 @@ function careerTimeline(p, q){
     ? `<tr class="cmv"><td><span class="pill">${shortDate(e.m.d)}</span></td><td colspan="4" class="small">${/released/i.test(e.m.fee || '') ? `Released by <b>${esc(e.m.from || '')}</b>` : `${e.m.from ? `${kind(e.m.fee)} <b>${esc(e.m.from)}</b> ` : ''}<span class="dim">to</span> <b>${esc(e.m.to)}</b>`}</td><td class="r yel small">${/^(Loan|Free|Released|From the youth side)$/.test(e.m.fee || '') ? '' : esc(e.m.fee || '')}</td></tr>`
     : `<tr class="${e.h.now ? 'me' : ''}"><td>${sn(e.h.s)}</td><td>${cn(e.h.c)}${e.h.now ? ' <span class="small dim">now</span>' : ''}</td><td class="r">${e.h.apps}</td><td class="r">${e.h.g}</td><td class="r">${e.h.a}</td><td class="r">${e.h.apps && e.h.rt != null && e.h.rt > 0 ? (+e.h.rt).toFixed(1) : '-'}</td></tr>`).join('');
   // before this game: the clubs from the data, up to the summer it starts
-  const L = spells(p).filter(x => (x[1] || 0) < D.season), fav = favClubs(p);
+  // one stint for back-to-back spells at the same club, whatever the data calls it (Inter, Internazionale)
+  const L = [], ckey = x => { const id = carClub(x[0]); return (id != null ? 'i' + id : 'n' + fold(tmName(x[0]))) + (x[3] ? 'L' : ''); };
+  for (const x of spells(p).filter(x => (x[1] || 0) < D.season)){ const y = L[L.length - 1]; if (y && ckey(y) === ckey(x)){ y[1] = Math.min(y[1] || x[1] || 0, x[1] || y[1] || 0) || null; y[2] = Math.max(y[2] || 0, x[2] || 0) || null; } else L.push(x.slice()); }
+  const fav = favClubs(p);
   const pre = L.slice().reverse().map((x, i) => { const a = x[1] || '…', z = Math.min(x[2] || D.season, D.season), id = carClub(x[0]);
     return `<tr class="cpre"><td class="small">${a === z ? a : `${a}–${z}`}</td><td colspan="5">${id != null && C.has(id) ? crest(id) : '<span class="cr crsp"></span>'}${esc(tmName(x[0]))}${x[3] ? ' <span class="small dim">(loan)</span>' : ''}${fav.includes(x[0]) && revHas(p, 'c+:' + id) ? ' <span class="tag" title="He holds this club dear">Favoured</span>' : ''}</td></tr>`; }).join('');
   if (!body && !pre) return pastLine(p) ? `<div class="ptitle">Career</div><p class="small dim">${pastLine(p)}</p>` : '<p class="empty">No career to show yet.</p>';
@@ -11801,7 +11804,12 @@ function mgMigrate(){ if (S.mgMig) return; S.mgMig = 1; S.mgL = S.mgL || {};
   for (const t of S.transfers || []){ const p = t.id != null && P.get(t.id), fc = lfClub(t.from); if (!p || fc == null || fc === me()) continue; const n0 = coachOf(fc); if (!n0 || / manager$/.test(n0)) continue;
     const better = squadOf(fc).filter(x => x.id !== p.id && ovrNow(x) > ovrNow(p)).length, x = S.mgL[n0] = S.mgL[n0] || { l: [], d: [] };
     if (better < 9 && !x.l.includes(p.id)) x.l.push(p.id); x.l = x.l.slice(-30); } }
-function lfClub(nm){ if (!nm) return null; const b = nm.replace(/^AFC | FC$| AFC$/g, ''); const c = (D.allClubs || D.clubs).find(c => c.name === nm || c.full === nm || (c.full || '').startsWith(nm) || c.name === b || c.full === b); return c ? c.id : null; }
+const LF_C = new Map();
+const LF_ALIAS = { Internazionale: 'Inter', 'FC Internazionale': 'Inter', 'Inter Milano': 'Inter' };   // names the career data uses for a club the game knows by another
+function lfClub(nm){ if (!nm) return null; if (LF_ALIAS[nm]) nm = LF_ALIAS[nm]; if (LF_C.has(nm)) return LF_C.get(nm); const b = nm.replace(/^AFC | FC$| AFC$/g, ''), A = D.allClubs || D.clubs; let c = A.find(c => c.name === nm || c.full === nm || (c.full || '').startsWith(nm) || c.name === b || c.full === b);
+  // a name inside one club's full name, as a whole word (Internazionale in FC Internazionale Milano), when only one club has it
+  if (!c && b.length >= 6){ const w = ` ${fold(b)} `, L = A.filter(x => ` ${fold(x.full || '')} `.includes(w)); if (L.length === 1) c = L[0]; }
+  const id = c ? c.id : null; if (A.length) LF_C.set(nm, id); return id; }
 const tmName = nm => { const id = lfClub(nm); return id ? club(id).name : nm.replace(/^AFC | FC$/g, ''); };
 /* transfer records: the game's own biggest fees, the league's 2026/27 signings and the all-time list (Transfermarkt,
    in euros, shown in the game's currency); a fee in this game that would make the all-time list goes into it */
