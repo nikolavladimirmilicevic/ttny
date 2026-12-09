@@ -1529,3 +1529,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - European cups: while the knockout play-offs are on, the knockout screen already shows the round of 16, each top-eight club against the winner of its play-off tie. The news at the end of the league phase tells a top-eight side whom it meets and on which dates.
 
 - Transfermarkt start page (9.12.2026): values for David Jurásek and O. Kubiak (Slavia Praha) and Brajan Gruda, Declan Rice signed until 2031, Yegor Yarmolyuk until 2033. The league tables of England, Italy, Spain and Germany match the API data.
+
+- Serie A start page (9.12.2026): league facts recorded (Inter champions and cup winners, Juventus record champions with 36 titles, total value, players, average age). The table and the latest moves (Darmian to Bologna, Neto to Juventus, Alaba to Udinese, Patric and Vernon Addo gone) were already right.
