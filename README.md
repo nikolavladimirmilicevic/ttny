@@ -1514,3 +1514,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The position map tooltips no longer give the share of his starts.
 
 - Positions: a player has one main position. One trained up to main becomes it and the old main drops to regular. A position neither played nor trained for two months slowly fades and can disappear. Minutes there teach faster than training. The coaches own position training stops at regular. The squad Pos column colours each position like the position map, without commas.
+
+- The squad Pos column shows each position as a small box in its colour.
