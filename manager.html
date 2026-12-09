@@ -9051,14 +9051,16 @@ function boardView(o, p){
   const c = S.con[p.id] || contractFor(p), ending = c.y <= S.season;
   let T = w >= .9 ? 1.8 : w >= .4 ? 1.5 : 1.25; if (poor) T -= .2; if (amb) T -= .1; if (life) T -= .15; if (ending) T -= .15; T = Math.max(1.05, T);
   let floor = w < .3 ? .5 : .6; if (poor) floor = .35; if (ending) floor = Math.min(floor, .3); if (p.age >= 31) floor = Math.min(floor, .4); if (amb) floor = Math.min(floor, .45);
-  const sell = o.loan || !o.fee ? null : r >= T + .35 || (life && r >= T) ? 'force' : r >= T ? 'want' : null;
-  return { sell, r, T, floor, min: roundFee(floor * v) };
+  // how far past their wish they let you overrule them rests on their faith in you: a manager they trust keeps the last word longer
+  const cf = S.conf ?? 60, F = T + (cf >= 75 ? .55 : cf >= 55 ? .35 : cf >= 35 ? .25 : .15);
+  const sell = o.loan || !o.fee ? null : r >= F || (life && r >= T && cf < 75) ? 'force' : r >= T ? 'want' : null;
+  return { sell, r, T, F, floor, min: roundFee(floor * v) };
 }
 // the board step in on the bids you leave open: first they ask, two days later (or when the bid would lapse) they act
 function boardOffers(final){
   for (const o of S.offers || []){ if (o.st !== 'open' || o.loan || o.agD || o.mine === 2) continue; const p = P.get(o.id); if (!p || p.club !== me()) continue;
     const b = boardView(o, p); if (!b.sell) continue; const c = club(o.from);
-    if (!o.bw){ o.bw = S.date; news('board', `The board want ${p.n} sold`, `${esc(c.name)} have offered ${cash(o.fee)} for <b>${esc(p.n)}</b>, ${b.r.toFixed(1)} times what he is worth. The board think the club cannot turn that down${b.sell === 'force' ? ': if you do not accept it in the next two days, they will' : ', and would take it badly if you did'}.`, { id: p.id }); if (!final) continue; }
+    if (!o.bw){ o.bw = S.date; news('board', `The board want ${p.n} sold`, `${esc(c.name)} have offered ${cash(o.fee)} for <b>${esc(p.n)}</b>, ${b.r.toFixed(1)} times what he is worth. The board think the club cannot turn that down${b.sell === 'force' ? ': if you do not accept it in the next two days, they will' : '. The decision is yours, but they would take a refusal badly'}.`, { id: p.id }); if (!final) continue; }
     if (b.sell === 'force' && (final || daysBetween(o.bw, S.date) >= 2 || daysBetween(o.d, S.date) >= 7)){
       sellDone(o, p, 1); S.conf = clamp((S.conf ?? 60) - 2, 0, 100); news('board', `The board have sold ${p.n}`, `You left ${esc(c.name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b> unanswered, and the board have accepted it themselves. The money is in the transfer budget.`, { id: p.id }); } }
 }
@@ -9292,7 +9294,7 @@ function wireSell(p){
     const b = o.loan ? {} : boardView(o, p);
     if (b.sell === 'force'){ sellDone(o, p, 1); S.conf = clamp((S.conf ?? 60) - 3, 0, 100); news('board', `The board have overruled you`, `You wanted to turn down ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b>. The board have accepted it. ${b.r.toFixed(1)} times his value is more than the club can refuse.`, { id: p.id }); toast(`The board overruled you: ${p.n} is sold.`); V = { s: 'club', cid: me(), tab: 'squad' }; return; }
     o.st = 'rej'; if (!o.loan) bidRefused(o);
-    if (b.sell === 'want'){ S.conf = clamp((S.conf ?? 60) - 2, 0, 100); news('board', `The board are unhappy`, `The board wanted ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b> accepted. It is your call, but they will remember it.`, { id: p.id }); } });
+    if (b.sell === 'want'){ S.conf = clamp((S.conf ?? 60) - 2, 0, 100); news('board', `The board are unhappy`, `The board wanted ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b> accepted. They left the last word to you because they still back your judgement on the squad${(S.conf ?? 60) < 55 ? ', but that faith is thinning: refuse another bid like this and they may take the decision out of your hands' : '. They will remember it all the same'}.`, { id: p.id }); } });
 }
 // the offer you build for another club's man
 function obHTML(p, prevNo){
