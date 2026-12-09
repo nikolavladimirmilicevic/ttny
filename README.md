@@ -1494,3 +1494,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Names: "Martínez, J" no longer reads "J. Martínez, J", and the album card no longer reads "J. J. Martínez" (the initial added for team-mates who share a surname is not doubled).
 
 - Match tactics: a man hurt and waiting to be replaced is faded on the board too (you can still drag a substitute onto him).
+
+- A manager sacked: the news of the sacking comes first, then what his players say about him.
