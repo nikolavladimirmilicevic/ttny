@@ -3675,10 +3675,10 @@ function lgRange(cid, st){ st = st || standings(); const i = st.findIndex(r => r
 function clinchCheck(){ if (!S || !S.rounds || !S.rounds.length || S.done) return; const st = standings(), n = st.length, R = LG_RULES[HOME] || LG_RULES.ENG, q = R.quota || { ucl: 4, uel: 1, uecl: 1 }, dn = R.down || 3;
   S.clz = S.clz && S.clz.s === S.season ? S.clz : { s: S.season }; const Z = S.clz, lg = esc(theLg(D.league, 1));
   const lead = lgRange(st[0].id, st); if (lead && lead.worst === 1 && !Z.champ){ Z.champ = st[0].id; const g = lead.L;
-    if (st[0].id === me()){ S.conf = Math.min(100, (S.conf || 50) + 4); news('club', `Champions of ${D.league}!`, `<b>${esc(club(me()).name)} are champions.</b> Nobody can catch you now${g ? `, with ${g} game${g === 1 ? '' : 's'} still to play` : ''}. The players, the board and the supporters are celebrating. The trophy is presented after the last game.`); }
+    if (st[0].id === me()){ S.conf = Math.min(100, (S.conf || 50) + 4); pressEvent('honour', { h: 'title', lab: D.league }); news('club', `Champions of ${D.league}!`, `<b>${esc(club(me()).name)} are champions.</b> Nobody can catch you now${g ? `, with ${g} game${g === 1 ? '' : 's'} still to play` : ''}. The players, the board and the supporters are celebrating. The trophy is presented after the last game.`); }
     else news('comp', `${club(st[0].id).name} are champions`, `${esc(club(st[0].id).name)} have won ${lg}${g ? ` with ${g} game${g === 1 ? '' : 's'} to spare` : ''}. Nobody can catch them now.`); }
   if (!LG.has(me())) return; const m = lgRange(me(), st); if (!m) return;
-  const done = (key, k, title, body) => { if (Z[key] || m.worst > k) return; Z[key] = 1; news('club', title, body); };
+  const done = (key, k, title, body) => { if (Z[key] || m.worst > k) return; Z[key] = 1; news('club', title, body); pressEvent('honour', { h: key, lab: title }); };
   if (Z.champ !== me()){ done('ucl', q.ucl, 'Champions League football secured', `${esc(club(me()).name)} will finish in the top ${q.ucl}${m.L ? ', whatever happens in the games left' : ''}: Champions League football next season.`);
     if (!Z.ucl) done('eur', q.ucl + (q.uel || 0) + (q.uecl || 0), 'European football secured', `${esc(club(me()).name)} will finish high enough for a European place next season.`); }
   if (!Z.ucl && !Z.eur && m.pos > n / 2) done('safe', n - dn, 'Safe', `${esc(club(me()).name)} cannot go down now: ${lg} football next season is secured.`);
@@ -7694,6 +7694,7 @@ function moveP(p, to, fee, note){
   if (from !== me() && S.tac[from]) S.tac[from] = Object.assign(S.tac[from], bestXI(from, S.tac[from].form));
   if (to !== me() && S.tac[to]) S.tac[to] = Object.assign(S.tac[to], bestXI(to, S.tac[to].form));
   (S.transfers = S.transfers || []).push({ d: S.date, n: p.n, from: fc.name, to: tc.name, fee: note || (fee ? cash(fee) : 'Free'), id: p.id, ...(fee > 0 ? { f: fee } : {}), ...(S.dd && S.dd.d === S.date && !S.dd.over ? { h: S.dd.h } : {}) });
+  if (to === me() && !/loan back|return/i.test(String(note || ''))) pressEvent('sign', { id: p.id, fee: fee || 0 });   // the unveiling
   if (fee > 0){ const W = ((D.league_facts || {}).records_world || []), top = W.length ? W[0].eur * 1e6 / EUR : Infinity;
     // a league record only where the data knows the league's record from history (the world's biggest fees include it when
     // any of the league's clubs is among them); otherwise nobody can say it is one
@@ -9278,7 +9279,7 @@ function answerLoan(b, p, c){
 const lnTxt = b => `${b.lfee ? ` for a fee of ${cash(b.lfee)}` : ''}${(b.lw ?? 1) < 1 ? `, you paying ${Math.round(b.lw * 100)}% of his wage` : ''}${b.opt ? `, with ${b.obl ? 'an obligation' : 'an option'} to buy him for ${cash(b.opt)}` : ''}`;
 function loanBuy(p, ln){ const from = ln.from; delete S.loans[p.id]; S.fin.bal -= ln.opt; S.fin.budget = Math.max(0, S.fin.budget - ln.opt);
   S.con[p.id] = { y: S.season + 4, w: (S.con[p.id] || {}).w || wageDemand(p) };
-  (S.transfers = S.transfers || []).push({ d: S.date, n: p.n, from: club(from).name, to: club(me()).name, fee: cash(ln.opt), id: p.id, f: ln.opt });
+  (S.transfers = S.transfers || []).push({ d: S.date, n: p.n, from: club(from).name, to: club(me()).name, fee: cash(ln.opt), id: p.id, f: ln.opt }); pressEvent('sign', { id: p.id, fee: ln.opt || 0 });
   news('club', `${p.n} joins for good`, `<b>${esc(p.n)}</b>'s move from ${esc(club(from).name)} is permanent now: ${cash(ln.opt)}${ln.obl ? ', as the loan deal said he must' : ''}.`, { id: p.id }); }
 // at the end of the season: loans with an obligation to buy become transfers; add-ons owed to us on men we sold
 function loanOptEnd(){
@@ -12105,6 +12106,20 @@ function pressQs(kind, ctx){
   const oc = pressOpp(ctx), myF = ctx.nt ? ntForm(S.ntJob.n) : pressForm(me()), opF = ctx.nt ? ntForm(ctx.on) : ctx.opp ? pressForm(ctx.opp) : [], st = standings(), pos = ctx.nt ? 0 : st.findIndex(x => x.id === me()) + 1, aim = AIMS[S.aim] || { pos: 10 };
   const Q = [], add = (q2, a) => Q.push({ q: q2, a });
   const A = (t, tone, fx) => ({ t, tone, fx });
+  // a trophy or a place secured: the moment, and the man of the season
+  if (kind === 'event' && ctx.ev === 'honour'){ const lab = ctx.lab || '', best = sq.filter(p => (q(p).apps || 0) >= 8).sort((a, b) => avgR(b) - avgR(a))[0];
+    if (ctx.h === 'title') add(`Champions of ${lab}! What does this title mean to you?`, [A("Everything. The players have been magnificent all season.", 'Praise', { t: 3, b: 1, f: 2 }), A("It is the reward for months of hard work, by everyone at the club.", 'Calm', { t: 2, b: 1 }), A("This is only the beginning. We want more.", 'Bold', { t: 2, b: 1.5, f: 3, bold: 1 })]);
+    else if (ctx.h === 'cup') add(`You have won the ${lab}. How does it feel?`, [A("Wonderful. This one is for the supporters.", 'Passionate', { t: 2, f: 3 }), A("The players earned it. I am proud of every one of them.", 'Praise', { t: 3, b: .5 }), A("A trophy is a trophy. Now we go for the next one.", 'Bold', { t: 1, b: 1, bold: 1 })]);
+    else if (ctx.h === 'ucl' || ctx.h === 'eur') add(`${ctx.h === 'ucl' ? 'Champions League' : 'European'} football next season is secured. Mission accomplished?`, [A("One target reached. We keep going until the last game.", 'Calm', { t: 1, b: 1 }), A("Great credit to the players. They deserve it.", 'Praise', { t: 2, b: .5 }), A(ctx.h === 'ucl' ? "We wanted more than a top-four place, and we still do." : "We aimed higher than this, and we still do.", 'Demanding', { t: -1, b: .5, n: .004 })]);
+    else if (ctx.h === 'safe') add(`Safety is secured. Is it relief more than joy?`, [A("Relief, yes. It has been a hard season.", 'Calm', { t: 1, b: .5 }), A("Joy. This group never gave up.", 'Praise', { t: 2, f: 1 }), A("Staying up is not enough for a club like this.", 'Demanding', { t: -1, b: .5 })]);
+    if (best && ctx.h !== 'safe') add(`Who has been your player of the season?`, [A(`${best.n}. He has been outstanding.`, 'Praise', { p: [best.id, 6], t: .5 }), A("I won't pick one. It has been a team effort.", 'Calm', { t: 1.5 }), A("Ask me at the end of the season.", 'Evasive', {})]);
+    return Q; }
+  // a new man at the unveiling: why him, the fee, and what it means for the one whose place he wants
+  if (kind === 'event' && ctx.ev === 'sign'){ const p = P.get(ctx.id); if (!p) return Q; const fee = ctx.fee || 0, rival = squadOf(me()).filter(x => x.id !== p.id && x.prim === p.prim).sort((a, b) => ovrNow(b) - ovrNow(a))[0];
+    add(`${club(me()).name} have signed ${p.n}. Why him?`, [A("He is exactly the player we needed. I have wanted him for a long time.", 'Praise', { p: [p.id, 6], f: 1 }), A("He gives us options, and competition for places.", 'Calm', { t: .5 }), A("He will help us win trophies. Simple as that.", 'Bold', { p: [p.id, 3], f: 2, b: .5, bold: 1 })]);
+    if (fee >= 15e6) add(`${cash(fee)} is a lot of money. Is he worth it?`, [A("Every penny. Wait until you see him play.", 'Confident', { p: [p.id, 3], b: .5, f: 1 }), A("The fee is the club's business. My job is to get the best out of him.", 'Calm', {}), A("Ask me again in a year.", 'Evasive', { m: -1 })]);
+    if (rival && ovrNow(rival) >= ovrNow(p) - 6) add(`What does this mean for ${rival.n}?`, [A(`${rival.n} is a big part of my plans. This is about having two good players.`, 'Backing', { p: [rival.id, 5] }), A("Nobody's place is safe. That is how it should be.", 'Demanding', { p: [rival.id, -4], t: -.5 }), A("I talk to my players before I talk to you.", 'Evasive', {})]);
+    return Q; }
   // the unveiling: who you are, what you want, what the board asked for, the man the fans love
   if (kind === 'intro'){ const c = club(me()).name, star = sq.slice().sort((a, b) => (b.val || 0) - (a.val || 0))[0];
     add(`Welcome to ${c}. Why this job?`, [A(`${c} is a big club with a great history. I could not say no.`, 'Passionate', { t: 1, b: .5 }), A('It is the right project at the right time.', 'Calm', { t: .5 }), A('Because I want to win trophies, and here we can.', 'Bold', { t: 1, b: 1 })]);
@@ -12263,8 +12278,9 @@ function clinchTick(){ if (!me() || !S || S.done || S.hol) return null; let nx =
   S.clinchK[key] = ci.head; return ci.head; }
 function pressTick(){
   try { pressExpire(); } catch (e) {}
+  try { honourTick(); } catch (e) {}
   // an old post-match conference never blocks the next pre-match one: on the eve of a game your assistant covers the old one
-  try { if (S && S.press && !S.press.done && S.press.kind === 'post' && S.press.d < S.date && me()){ const nx0 = fixtureRows(me()).find(x => x.m && !x.rr && x.date > S.date && x.comp !== 'Friendly'); if (nx0 && daysBetween(S.date, nx0.date) === 1){ pressExpire(true); } } } catch (e) {}
+  try { if (S && S.press && !S.press.done && (S.press.kind === 'post' || S.press.kind === 'event') && S.press.d < S.date && me()){ const nx0 = fixtureRows(me()).find(x => x.m && !x.rr && x.date > S.date && x.comp !== 'Friendly'); if (nx0 && daysBetween(S.date, nx0.date) === 1){ pressExpire(true); } } } catch (e) {}
   if (S && S.press && !S.press.done) try { clinchTick(); } catch (e) {}   // the sums arrive even when another press conference is still open
   if (!S || S.done || S.hol || (S.press && !S.press.done)) return;
   const J = S.ntJob, nf = J ? ntEvents()[0] : null;
@@ -12281,6 +12297,17 @@ function pressTick(){
   if (!derby && !big && !clinch && rng(`prt-${S.seed}-${key}`)() > .6) return;   // most games: the press want a word before more than half of them (always when something is at stake)
   pressOpen('pre', { d: nx.date, opp, derby, big, comp, key, clinch });
 }
+/* a press conference for a moment off the match calendar: a trophy, a place secured, a new signing. If one is already
+   open, the questions join it rather than wait */
+function pressEvent(ev, c){ try { if (!S || S.hol || !me() || respAss('press')) return; const ctx = { ...c, ev, d: S.date }, qs = pressQs('event', ctx); if (!qs.length) return;
+    if (S.press && !S.press.done){ S.press.qs.push(...qs); return; }
+    S.press = { kind: 'event', ctx, qs, i: 0, ans: [], done: false, d: S.date };
+    const p = ev === 'sign' ? P.get(c.id) : null, t = ev === 'sign' ? `Unveiling ${p ? p.n : 'your new signing'}` : `Press conference: ${c.lab || 'a big day'}`;
+    news('board', t, ev === 'sign' ? `The press want to meet ${p ? esc(p.n) : 'your new signing'} and hear from you about the deal. Answer their questions, or send your assistant.` : `The press want your words on the day: ${esc(c.lab || '')}. Answer their questions, or send your assistant.`, { id: 'press', go: [{ l: 'To the press room', v: { s: 'press' } }], do: [['Send your assistant this time', 'pressAss', 0]] }); } catch (e) { console.warn(e); } }
+// a trophy won: the press want you the day after (the league title is asked about the day it is settled)
+function honourTick(){ if (!S || !me()) return; const H = S.hist || []; if (S.honI == null){ S.honI = H.length; return; }
+  for (const h of H.slice(S.honI)) if (h.c === me() && /^Won the /.test(h.t) && !/^Won the league/.test(h.t) && !/ with [A-Z]/.test(h.t)) pressEvent('honour', { h: 'cup', lab: h.t.replace(/^Won the /, '') });
+  S.honI = H.length; }
 function pressOpen(kind, ctx){
   if (respAss('press') && kind !== 'intro') return;   // the assistant has the press for you: nothing to tell (two lines a game only pushed the real news out)
   const qs = pressQs(kind, ctx); if (!qs.length) return;
@@ -12328,13 +12355,13 @@ function pressClose(skip){
   if (skip){ if (!Pz.ctx.nt) S.conf = clamp(S.conf - .5, 0, 100); news('board', 'Your assistant faced the press', 'Your assistant manager took the press conference. Nothing he said will make the headlines.'); return; }
   const best = Pz.ans.find(x => ['Bold', 'Critical', 'Referee', 'Passionate', 'Demanding'].includes(x.tone)) || Pz.ans[0];
   (S.prLog = S.prLog || []).unshift({ d: Pz.d, k: Pz.kind, o: pressOpp(Pz.ctx), ans: Pz.ans.map(x => ({ q: x.q, a: x.a, t: x.tone })) }); S.prLog = S.prLog.slice(0, 8);
-  news('club', `${S.manager}: "${best.a.replace(/[.!]$/, '')}"`, `${Pz.kind === 'intro' ? 'At your unveiling' : `${Pz.kind === 'pre' ? 'Before the game against' : 'After the game against'} ${esc(pressOpp(Pz.ctx))}`} you told the press:${Pz.ans.map(x => `<br><span class="dim">${esc(x.q)}</span><br><b>"${esc(x.a)}"</b>`).join('')}`);
+  news('club', `${S.manager}: "${best.a.replace(/[.!]$/, '')}"`, `${Pz.kind === 'event' ? (Pz.ctx.ev === 'sign' ? `At the unveiling of ${esc((P.get(Pz.ctx.id) || {}).n || 'your new signing')}` : `On the day (${esc(Pz.ctx.lab || '')})`) : Pz.kind === 'intro' ? 'At your unveiling' : `${Pz.kind === 'pre' ? 'Before the game against' : 'After the game against'} ${esc(pressOpp(Pz.ctx))}`} you told the press:${Pz.ans.map(x => `<br><span class="dim">${esc(x.q)}</span><br><b>"${esc(x.a)}"</b>`).join('')}`);
 }
 function scrPress(){
   const Pz = S.press;
   if (!Pz || (Pz.done && Pz.d !== S.date)){ pressRoom(); return; }
   const outs = PRESS_OUT[HOME] || PRESS_OUT.ENG, cur = Pz.qs[Pz.i], last = Pz.ans[Pz.ans.length - 1];
-  const [hk1, hk2] = Pz.ctx.nt ? kitN(S.ntJob ? S.ntJob.n : '') : kitOf(me()), head = `<div class="ovclub" style="--k1:${hk1};--k2:${hk2}">${Pz.ctx.nt ? `<span class="bigflag">${flagOf(pressUs(Pz.ctx))}</span>` : crest(me(), 'bigcr')}<div class="ovci"><div class="ovcn">${Pz.kind === 'intro' ? 'Your first' : Pz.kind === 'pre' ? 'Pre-match' : 'Post-match'} press conference</div><div class="small dim">${Pz.kind === 'intro' ? `The new manager of ${esc(pressUs(Pz.ctx))}` : `${esc(pressUs(Pz.ctx))} v ${esc(pressOpp(Pz.ctx))}`}${Pz.ctx.comp ? ' · ' + esc(Pz.ctx.comp) : ''} · ${fmtDate(Pz.ctx.d)}</div></div></div>`;
+  const [hk1, hk2] = Pz.ctx.nt ? kitN(S.ntJob ? S.ntJob.n : '') : kitOf(me()), head = `<div class="ovclub" style="--k1:${hk1};--k2:${hk2}">${Pz.ctx.nt ? `<span class="bigflag">${flagOf(pressUs(Pz.ctx))}</span>` : crest(me(), 'bigcr')}<div class="ovci"><div class="ovcn">${Pz.kind === 'event' ? (Pz.ctx.ev === 'sign' ? 'Unveiling' : 'Special') : Pz.kind === 'intro' ? 'Your first' : Pz.kind === 'pre' ? 'Pre-match' : 'Post-match'} press conference</div><div class="small dim">${Pz.kind === 'event' ? (Pz.ctx.ev === 'sign' ? `${esc((P.get(Pz.ctx.id) || {}).n || '')}, the new signing` : esc(Pz.ctx.lab || '')) : Pz.kind === 'intro' ? `The new manager of ${esc(pressUs(Pz.ctx))}` : `${esc(pressUs(Pz.ctx))} v ${esc(pressOpp(Pz.ctx))}`}${Pz.ctx.comp ? ' · ' + esc(Pz.ctx.comp) : ''} · ${fmtDate(Pz.ctx.d)}</div></div></div>`;
   const past = Pz.ans.map(x => `<div class="ovc" style="margin-bottom:8px"><div class="small dim">${esc(x.q)}</div><div><b>"${esc(x.a)}"</b> <span class="small dim">(${esc(x.tone)})</span></div><div class="small yel">${esc(x.r)}</div></div>`).join('');
   const body = Pz.done ? `${head}${past}<p class="dim">The conference is over.</p><div class="tools"><button class="btn go" id="prdone">Back</button></div>`
     : `${head}${past}<div class="ovc"><div class="ovh"><span>${esc(outs[(Pz.i * 7 + Pz.qs.length) % outs.length])}</span><span class="small dim">Question ${Pz.i + 1} of ${Pz.qs.length}</span></div><p style="font-size:16px;margin:8px 0 12px"><b>${esc(cur.q)}</b></p>
