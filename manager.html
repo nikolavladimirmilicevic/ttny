@@ -4813,7 +4813,7 @@ function newSeason(){
   for (const id in S.pl){ const q = S.pl[id], p = P.get(+id);
     if (q.apps) for (const x of seasonSpells(q, p ? p.club : null)) if (x.apps > 0) (q.hs = q.hs || []).push({ s: was, c: x.c, apps: x.apps, g: x.g, a: x.a, lg: x.lg || 0, la: x.la || 0, rt: x.rt });   // a season split between clubs: a line for each
     delete q.spl;
-    Object.assign(q, { apps: 0, lap: 0, sub: 0, g: 0, a: 0, lg: 0, la: 0, rt: [], rtm: [], mom: 0, yc: 0, eyc: 0, rc: 0, cs: 0, cond: 100, sh: 0, xg: 0, miss: 0, min: 0 }); }
+    Object.assign(q, { apps: 0, lap: 0, sub: 0, g: 0, a: 0, lg: 0, la: 0, rt: [], rtm: [], mom: 0, yc: 0, eyc: 0, rc: 0, cs: 0, cond: 100, sh: 0, xg: 0, miss: 0, min: 0, pmin: 0 }); }
   // loans end: everyone goes back to his club
   try { loanOptEnd(); } catch (e) { console.warn(e); }
   for (const [id, ln] of Object.entries(S.loans || {})){ const p = P.get(+id); if (p && p.club === ln.to && C.has(ln.from)){ moveP(p, ln.from, 0, 'Loan return'); if (ln.from === me() || ln.to === me()) news('club', `${p.n} returns`, `<b>${esc(p.n)}</b>'s loan is over and he goes back to ${esc(club(ln.from).name)}.`); } }
@@ -8579,12 +8579,12 @@ function posWeek(){
     if (made.length) news('staff', 'Position training', `Your coaches are teaching ${made.map(([p, x]) => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span> to play ${cmPos([x])}`).join(', ')}: the squad is short there.`, { do: [['Stop it', 'posUndo', made.map(([p]) => p.id)]] }); }
   const ALLP = Object.keys(POSXY).filter(c => c !== 'SS');
   for (const p of squadOf(me())){ const q = S.pl[p.id]; if (!q) continue; pvOf(p); q.pv = q.pv || {}; q.pvN = q.pvN || {}; q.pst = q.pst || {}; q.pml = q.pml || {}; delete q.pmn; delete q.pu;
-    const tp = S.posT[p.id], i = t ? t.xi.indexOf(p.id) : -1, code = i >= 0 && slots[i] ? slots[i][0] : null, m = ps(p.id).min || 0, dm = Math.max(0, m - (q.pmin || 0)); q.pmin = m;
+    const tp = S.posT[p.id], i = t ? t.xi.indexOf(p.id) : -1, code = i >= 0 && slots[i] ? slots[i][0] : null, m = ps(p.id).min || 0, dm = m < (q.pmin || 0) ? m : m - (q.pmin || 0); q.pmin = m;   /* his minutes start again from 0 each season */
     if (code && dm > 0){ const L = q.pml[code] = (q.pml[code] || []).filter(x => daysBetween(x[0], S.date) <= POS_WIN); L.push([S.date, dm]); }
     // climbing: training there and games there, each toward what the step takes; the step is done when both are
     for (const k of new Set([tp, code].filter(Boolean))){ if (!posCanLearn(p, k)) continue;
       const nd = posNeed(p, k), sp = posSpeed(p, k), c = q.pst[k] = q.pst[k] || [nd.tw, nd.gm * 90];
-      if (k === tp) c[0] += sp; if (k === code && dm > 0){ c[1] += dm * sp; c[0] += .5 * sp * Math.min(2, dm / 90); }
+      if (k === tp) c[0] += sp; if (k === code && dm > 0){ c[1] += dm; c[0] += .5 * sp * Math.min(2, dm / 90); }   // a game there counts as a game, whoever he is: age, the coach and how near the position is set the pace of the training
       const fr = Math.min(1, c[0] / nd.T, c[1] / (90 * nd.G)); if (fr >= 1){ q.pv[k] = nd.L + 1; delete q.pst[k]; } else q.pv[k] = nd.L + fr; }
     // holding: a position that is not his main needs games there (or training); short of them for long, he drops a step
     q.rust = q.rust || {}; q.pk0 = q.pk0 || {}; const mn = mainOf(p);
@@ -8614,7 +8614,7 @@ document.addEventListener('click', e => { const el = e.target.closest && e.targe
 function posTrainHTML(p){
   if (p.club !== me()) return '';
   const cur = (S.posT || {})[p.id], L = POS_SEQ.filter(x => posCanLearn(p, x)).sort((a, b) => posLv(p, a) - posLv(p, b)), prog = Object.keys(pvOf(p) || {}).filter(k => posLvl(p, k) > posBase(p, k)).map(k => [k, posLvl(p, k) / 3]);
-  return `<div class="ptitle">Position training</div><p class="small dim">Every step takes training and games there: to occasional (red) about 6 weeks and 3 games, to regular (yellow) 10 weeks and 8 games, to main (green) 14 weeks and 18 games. The young, a neighbouring position and a good coach make it quicker. A man has one main position, and the old one drops to regular. To keep a position that is not his main he needs games there: 2 in half a season for an occasional one, 5 for a regular one, or training it. The young learn quickest, a neighbouring position comes easier than a far one. You can also pick a position by clicking it on his position map.</p>
+  return `<div class="ptitle">Position training</div><p class="small dim">Every step takes training and games there: to occasional (red) about 6 weeks and 3 games, to regular (yellow) 10 weeks and 8 games, to main (green) 14 weeks and 18 games. The young, a neighbouring position and a good coach make the training quicker. Every game there counts. A man has one main position, and the old one drops to regular. To keep a position that is not his main he needs games there: 2 in half a season for an occasional one, 5 for a regular one, or training it. The young learn quickest, a neighbouring position comes easier than a far one. You can also pick a position by clicking it on his position map.</p>
     <div class="tools"><select class="dd" data-posl="${p.id}"><option value="">No position training</option>${L.map(x => `<option value="${x}" ${cur === x ? 'selected' : ''}>${cmPos([x])} · ${posStage(p, x)}</option>`).join('')}</select>${whoDoes('postr') !== 'me' ? '<span class="small dim">Your coaches choose this for the squad (Responsibilities).</span>' : ''}</div>
     ${prog.length ? `<table class="ltab"><tbody>${prog.map(([k, v]) => `<tr><td>${cmPos([k])}</td><td style="width:60%"><div class="pbar"><i style="width:${Math.round(v * 100)}%;background:${v >= 1 ? 'var(--win)' : v >= 2 / 3 ? 'var(--gold)' : 'var(--loss)'}"></i></div></td><td class="r small">${v >= 1 ? 'Mastered' : posWord(p, k)}</td></tr>`).join('')}</tbody></table>` : ''}`;
 }
