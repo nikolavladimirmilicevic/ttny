@@ -1496,3 +1496,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Match tactics: a man hurt and waiting to be replaced is faded on the board too (you can still drag a substitute onto him).
 
 - A manager sacked: the news of the sacking comes first, then what his players say about him.
+
+- Squad, tactics and training lists: an injured player shows how long he is out instead of a full condition bar.
