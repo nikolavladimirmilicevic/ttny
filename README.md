@@ -1571,3 +1571,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Form carries over from last season: a player's last five games of any kind (league, cups, Europe, friendlies and internationals) stay with him across the summer.
 - A renewal your staff agree is one piece of news (it says who did the deal), not two.
 - Back from injury: a friendly or an international gives back the sharpness too, not only an official game.
+- The day strip's odds stay inside their day on a narrow window (the 1 X 2 labels drop first).
