@@ -1552,3 +1552,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Other clubs' players: what is known of their likes and dislikes shows on the Report tab even before a scout reports, and a scout's report finds out two to four of them, more the better he judges.
 - Position training: games at a position count again from the second season on (the season minutes start from zero and the count did not), and every game there counts as one whatever his age.
 - Squad lists on the tactics board and in a match: every position a player has shows, on a second line when the name leaves no room.
+- This season: the range of places counts only the games still to play (a save from before games were marked one by one showed every place as possible).
