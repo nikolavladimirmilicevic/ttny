@@ -1506,3 +1506,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Sorting by condition: the injured go below everyone fit, the longest out last.
 
 - A position learnt in training or by playing there now shows in his position list everywhere, as a full one.
+
+- The Yel tag (one booking from a ban) is yellow.
