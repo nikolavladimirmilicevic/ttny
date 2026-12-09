@@ -1533,3 +1533,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Serie A start page (9.12.2026): league facts recorded (Inter champions and cup winners, Juventus record champions with 36 titles, total value, players, average age). The table and the latest moves (Darmian to Bologna, Neto to Juventus, Alaba to Udinese, Patric and Vernon Addo gone) were already right.
 
 - Detailed squad pages of Juventus, AC Milan, Fiorentina and Torino (9.12.2026): values, birth dates, heights, feet and citizenships for 108 players, contracts and join dates where the move was not a loan. Warren Bondo (Milan) and Riccardo Sottil (Fiorentina) added, Omari Hutchinson on loan at Milan. cm_fixes.json now also works for clubs outside the Premier League.
+
+- Detailed squad pages of Inter, Napoli, Roma and Atalanta (9.12.2026): every player matched, Transfermarkt facts recorded for 101 of them. Changed in the game: Badiashile (on loan at Napoli) valued at 15M euros, new contract years for Milinković-Savić, Alisson Santos, Højlund, Lucca, Giovane and De Marzi.
