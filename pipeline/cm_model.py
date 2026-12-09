@@ -1149,6 +1149,37 @@ def unify(out, world, people, squads, lastseen, season, today):
             if age <= 19 and not (p and p['min'] >= 450): x['ac'] = 1   # a boy on the club's list with little senior football: its reserves
             S1['players'].append(x); where[pid] = (S1, x); added += 1
             for k in _keys(x['n']): names[(k, tid)] = x
+    # cm_fixes.json for the clubs outside the Premier League (apply_fixes covers those): a player put in one of them, moved
+    # there from wherever the game has him, or made from the API's record of him (or the entry) when the game lacks him
+    for fx in load_fixes():
+        tid = cl_by.get(_fold(fx.get('club') or ''))
+        if not tid or tid not in club_sec or club_sec[tid] is out: continue
+        pid = int(fx['id']) if fx.get('id') and str(fx['id']).lstrip('-').isdigit() else None
+        if pid is None:
+            n0 = _fold(fx.get('player'))
+            pid = next((int(k) for k, e in people.items() if n0 and n0 == _fold(e.get('n'))), None)
+        pos = fx.get('pos'); pos = TM_POS.get(str(pos).lower(), pos) if pos else None
+        S1 = club_sec[tid]
+        if pid in where:
+            S0, x = where[pid]
+            if x['club'] != tid:
+                if S1 is not S0: S0['players'].remove(x); S1['players'].append(x); where[pid] = (S1, x)
+                x['club'] = tid; x.pop('ac', None); moved += 1
+        else:
+            e = dict(people.get(str(pid)) or {}) if pid is not None else {}
+            if not e: e = {'n': fx.get('player'), 'nat': fx.get('nat'), 'bd': fx.get('dob'), 'no': fx.get('no')}
+            if pid is None: pid = -(int.from_bytes(_fold(fx.get('player')).encode()[:6].ljust(6, b'.'), 'big') % 10 ** 9)
+            w = wp.get(pid); prim = pos or (w or {}).get('prim') or 'CMF'; pl, sh = api_positions(prim, w, {})
+            if fx.get('dob'): e['bd'] = fx['dob']
+            age = age_of(e, today); cq = next((c.get('q') for c in S1.get('clubs') or [] if c['id'] == tid), 70) or 70
+            x = {'id': pid, 'n': fx.get('name') or _fix(e.get('n') or fx.get('player')), 'nat': e.get('nat') or fx.get('nat'), 'age': age, **({'bd': e['bd'][:10]} if e.get('bd') else {}),
+                 'no': fx.get('no') or e.get('no'), 'club': tid, 'prim': prim, 'pos': pl, **({'pc': sh} if sh else {})}
+            model_one(x, e, w, season, today, prior=youth_ovr(age, cq) if age <= 21 else cq - 6)
+            x['val'] = _val_of(x['ovr'], age, pid)
+            S1['players'].append(x); where[pid] = (S1, x); added += 1
+        if pos and x.get('prim') != pos: x['prim'] = pos; x['pos'] = [pos] + [q for q in (x.get('pos') or []) if q != pos]
+        if fx.get('lo'): x['lo'] = fx['lo']
+        if fx.get('no') is not None: x['no'] = fx['no']
     # free agents: the same shapes on Transfermarkt's facts (no API id, no season)
     for i, f in enumerate(out.get('free_agents') or []):
         prim = f.get('pos') if f.get('pos') in POSITIONS else 'CMF'
