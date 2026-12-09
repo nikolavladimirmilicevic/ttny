@@ -1504,3 +1504,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Board and big bids: how far past their wish the board let you refuse a bid rests on their confidence in you. A trusted manager keeps the last word longer, a doubted one sees them sell over his head sooner. The board news says why the call was left to you.
 
 - Sorting by condition: the injured go below everyone fit, the longest out last.
+
+- A position learnt in training or by playing there now shows in his position list everywhere, as a full one.
