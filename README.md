@@ -1562,3 +1562,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A second leg is judged by the tie: through on aggregate (or on penalties) counts as a win for the team talk, the players and the board, whatever the score on the night, and out counts as a defeat.
 - Save fix: a player whose id matched a European club's id (17 in Serie A, Zieliński, Lautaro and Stones among them) lost his position training, condition, injuries and contract details on every save. The save now goes by the club he plays for.
 - Settled in the maths: news on the day the title is won (yours or a rival's), a Champions League or European place or safety is secured, or relegation is certain. This season shows Won once nobody can catch you, and the cards are amber while open, green when won, red when out.
+- Home: This season shows every competition as a card, as on the club page, next to the next match, with the goals, top scorer and man in form under it.
