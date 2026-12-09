@@ -1537,3 +1537,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Detailed squad pages of Inter, Napoli, Roma and Atalanta (9.12.2026): every player matched, Transfermarkt facts recorded for 101 of them. Changed in the game: Badiashile (on loan at Napoli) valued at 15M euros, new contract years for Milinković-Savić, Alisson Santos, Højlund, Lucca, Giovane and De Marzi.
 
 - Transfermarkt player pages and the Bundesliga and Ligue 1 start pages (9.12.2026): the new Ligue 1 values for Mayulu, Akliouche, Gouiri, Ngoy, Yassine, Brunner, Balogun, Sané, Cásseres, Mesloub and Mandza (now a centre-back), Athekame a Milan player on loan at Lyon, Jakić an Augsburg player on loan at PAOK, Seidu a Rennes player on loan at Nice, Gündoğan birth date and contract, Ligue 1 league facts.
+
+- Detailed squad pages of PSG, Monaco and Marseille (9.12.2026): every player matched, the new Ligue 1 values for 48 of them, Ibrahim Gomis (Marseille) with his full name, birth date and contract.
