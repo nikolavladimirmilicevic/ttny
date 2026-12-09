@@ -5151,7 +5151,7 @@ function view(){
   if (!S || SETUP_OPEN){ viewSetup(); return; }
   CTX = LIVE && LIVE.nt && !LIVE.peek ? LIVE.ntC : null;
   if (LIVE && !LIVE.peek){ viewMatch(); return; }
-  const SCR = { home: scrHome, press: scrPress, talk: scrTalk, deal: scrDeal, sale: scrSale, event: scrEvent, deadline: scrDeadline, nt: scrNT, ntjob: scrNTJob, holiday: scrHoliday, friendlies: scrFriendlies, nation: scrNation, news: scrNews, club: scrClub, player: scrPlayer, comp: scrComp, awl: scrAway, eu: scrEU, clubs: scrClubs, find: scrFind, manager: scrManager, options: scrOptions, compare: scrCompare, managers: scrManagers, records: scrRecords, review: scrReview, transfers: scrTransfers, resp: scrResp, onboard: scrOnboard, coach: scrCoach, staffp: scrStaffP, person: scrPerson };
+  const SCR = { home: scrHome, press: scrPress, talk: scrTalk, deal: scrDeal, sale: scrSale, agent: scrAgent, event: scrEvent, deadline: scrDeadline, nt: scrNT, ntjob: scrNTJob, holiday: scrHoliday, friendlies: scrFriendlies, nation: scrNation, news: scrNews, club: scrClub, player: scrPlayer, comp: scrComp, awl: scrAway, eu: scrEU, clubs: scrClubs, find: scrFind, manager: scrManager, options: scrOptions, compare: scrCompare, managers: scrManagers, records: scrRecords, review: scrReview, transfers: scrTransfers, resp: scrResp, onboard: scrOnboard, coach: scrCoach, staffp: scrStaffP, person: scrPerson };
   if (typeof SCR[V.s] !== 'function') V = { s: 'home' };   // an old or unknown screen: home
   SCR[V.s]();
   linkify(document.body); autoSort(); try { pendDecorate(); setTimeout(() => { try { pendDecorate(); } catch (e) {} }, 0); } catch (e) {} try { obSeen(); } catch (e) {} try { nudgeSeen(); } catch (e) {} try { recNote(); } catch (e) {}
@@ -7019,7 +7019,7 @@ function scrPlayer(){
       const out = ren === S.season ? null : wantsOut(p);
       if (ren === S.season) neg = `<p class="c dim">${((S.neg || {})[p.id] || {}).tries >= 3 || ((S.cn || {})[p.id] || {}).end === 2 ? 'His agent broke off the talks. Try again next season.' : left > 1 ? 'He has signed a new contract this season.' : 'He will not talk about a new contract this season.'}</p>`;
       else if (out) neg = `<div class="ptitle">New Contract</div><p class="c dim">${out}</p>`;
-      else neg = (S.cdeal || {})[p.id] ? cdealHTML(p) : `<div class="ptitle">New Contract</div>${cnHTML(p, 'renew')}${cdealHTML(p)}`;
+      else neg = (S.cdeal || {})[p.id] ? cdealHTML(p) : `<div class="ptitle">New Contract</div><div class="tools" style="justify-content:center;margin:6px 0"><button class="btn y" data-hv='${JSON.stringify({ s: 'agent', id: p.id, ctx: 'renew' })}'>Sit down with ${esc(agentOf(p).n)}, his agent</button></div>${cdealHTML(p)}`;
     }
     body = `<div class="ptitle">Contract</div><dl class="kv" style="max-width:480px;margin:0 auto"><dt>Club</dt><dd>${crest(p.club)}${esc(fullName(p.club))}</dd><dt>Wage</dt><dd>${wage(con.w)}</dd><dt>Expires</dt><dd>30.6.${String(con.y).slice(2)}${left <= 1 ? ' <span class="tag">Ends this season</span>' : ''}</dd>${mineP && roleOf(p) ? `<dt>Role</dt><dd>${roleName(roleOf(p))}</dd>` : ''}<dt>Value</dt><dd>${known(p) || mineP ? valueOf(p) : 'about ' + cash(roundFee(p.val * 1e6))}</dd><dt>Squad number</dt><dd>${p.no || '-'}</dd>${mineP ? clList(con.cl) : ''}${mineP && q.bon ? `<dt>Bonuses this season</dt><dd>${cash(q.bon)}</dd>` : ''}</dl>${mineP && con.cl && con.cl.ext && !con.cl.extUsed && left <= 1 ? `<div class="tools" style="justify-content:center"><button class="btn sm y" id="extopt">Take up the option: one more year</button></div>` : ''}${neg}`; }
   if (tab === 'con' && p.club === me() && !onLoan(p) && !(S.loans || {})[p.id] && S.con[p.id]) body += releaseHTML(p);
@@ -7047,6 +7047,7 @@ function scrPlayer(){
   if (tab === 'con' && p.club === me()){ releaseWire(p); cdealWire(p); }
   if (tab === 'talk') retWire(p);
   if (tab === 'con' && p.club === me() && S.cn && S.cn[p.id] && S.cn[p.id].ctx === 'renew' && !S.cn[p.id].end) cnWire(p, 'renew');
+  if (tab !== 'tr') document.querySelectorAll(`[data-hv*='"s":"talk"'], [data-hv*='"s":"agent"']`).forEach(b => b.addEventListener('click', () => go(JSON.parse(b.dataset.hv))));   // the doors to the talk and the agent's table
   const scp = $('#scpl'); if (scp) scp.addEventListener('click', () => { toast(scoutPlayer(p)); save(); view(); });
   if (tab === 'int'){ document.querySelectorAll('[data-nt]').forEach(el => el.addEventListener('click', e => { e.stopPropagation(); go({ s: 'nation', n: el.dataset.nt }); }));
     const b2 = $('#ntcall'); if (b2) b2.addEventListener('click', () => { const J = S.ntJob; if (!(J.sq || []).length) J.sq = ntSquad(J.n).map(x => x.id);
@@ -8197,7 +8198,7 @@ function transferTab(p){
   else if (b.st === 'counter') act = `<div class="negres"><div>${esc(c.name)} would sell for <b class="yel">${cash(b.ask)}</b>${dealCl(b.ct || b)}.</div>${why(b)}</div><div class="tools"><button class="btn sm y" id="bidask" ${b.ask * ((b.ct || b).up ?? 1) > S.fin.budget ? 'disabled' : ''}>Accept their terms</button><button class="btn sm" id="rebid">Make a new offer</button><button class="btn sm" id="bidoff">Walk away</button></div>`;
   else if (b.st === 'yes' && b.loan) act = `<p>${esc(c.name)} agree to let him join on loan until the end of the season${lnTxt(b)}.</p><div class="tools"><button class="btn sm y" id="lndone" ${(b.lfee || 0) > S.fin.budget || !open ? 'disabled' : ''} ${!open ? 'title="A loan is completed in a window"' : ''}>${open ? 'Complete the loan' : `Complete it from ${shortDate(nx ? nx[0] : S.date)}`}</button><button class="btn sm" id="bidoff">Walk away</button></div>`;
   else if (b.st === 'yes'){ const n = (S.cn || {})[p.id], live = n && n.s === S.season && n.ctx === 'sign' && !n.end;
-    act = `<p>${b.fa ? 'No fee: he is a free agent.' : `${esc(c.name)} have accepted ${cash(b.fee)}${dealCl(b)}.`}</p><div class="ptitle">Contract Talks</div>${live ? cnHTML(p, 'sign', b) : `<p>Sit down with ${esc(agentOf(p).n)}, his agent, to agree his personal terms: wage, length, squad status, bonuses and the agent's own fee.</p><div class="tools"><button class="btn sm y" id="cnopen">Open talks</button><button class="btn sm" id="bidoff">Walk away</button></div>`}`; }
+    act = `<p>${b.fa ? 'No fee: he is a free agent.' : `${esc(c.name)} have accepted ${cash(b.fee)}${dealCl(b)}.`}</p><div class="ptitle">Contract Talks</div>${live ? (V.s === 'agent' ? cnHTML(p, 'sign', b) : `<div class="tools"><button class="btn y" data-hv='${JSON.stringify({ s: 'agent', id: p.id, ctx: 'sign' })}'>To the table with ${esc(agentOf(p).n)}</button></div>`) : `<p>Sit down with ${esc(agentOf(p).n)}, his agent, to agree his personal terms: wage, length, squad status, bonuses and the agent's own fee.</p><div class="tools"><button class="btn sm y" id="cnopen">Open talks</button><button class="btn sm" id="bidoff">Walk away</button></div>`}`; }
   const room = V.s !== 'deal' && (open || nx || FAP.has(p.id)) && !S.embargo ? `<div class="tools" style="margin:6px 0 10px"><button class="btn y" data-hv='${JSON.stringify({ s: 'deal', id: p.id })}'>To the negotiating table</button><span class="small dim">They answer on the spot there, offer by offer.</span></div>` : '';
   return `<div class="ptitle">Transfer</div><p>${when}</p>${room}<dl class="kv" style="max-width:520px"><dt>Club</dt><dd>${crest(p.club)}${esc(fullName(p.club))}</dd><dt>Value</dt><dd>${known(p) ? valueOf(p) : 'about ' + cash(roundFee(p.val * 1e6))}</dd><dt>Contract</dt><dd>${S.con[p.id] ? 'until 30.6.' + String(S.con[p.id].y).slice(2) : '-'}</dd><dt>Status</dt><dd>${({ tl: 'Transfer listed', loan: 'Available for loan', free: 'Free agent' })[aiList(p)] || 'Not for sale'}</dd>${wpNeeded(p) ? `<dt>Work permit</dt><dd>${wpHTML(p)}</dd>` : ''}</dl>${FAP.has(p.id) ? '' : feelHTML(p)}${dealOf(p.id) ? '' : act}${dealHTML(p)}${trialB}`;
 }
@@ -9812,6 +9813,22 @@ function cnHTML(p, ctx, b){
     <div class="tools" style="justify-content:center"><button class="btn y" id="cngo">Propose</button>${r && r.ct ? '<button class="btn" id="cnct">Take his counter</button>' : ''}<button class="btn" id="cnask">Meet his demands</button><button class="btn" id="cnoff">Break off talks</button></div>
     <p class="small dim c">Terms marked Must he will not give up. A smaller role or a deal longer or shorter than he wants costs more. A bigger role costs less, but he will expect the football. Bonuses, a loyalty bonus and a release clause he likes bring the wage down. The club's option pushes it up. Short-changing his agent costs you on the wage.</p>`;
 }
+/* ---- his agent at the table: the contract talks as a conversation. He opens with what his man wants (and what he will
+   not give up), you put your terms, he answers on the spot: a deal, what would do, or he walks when his patience runs out */
+const cnSum = (p, o) => { const cl = Object.entries(o.ix || {}).filter(([k, v]) => v && CL_OPTS[k]).map(([k, v]) => `${CL_OPTS[k].n.toLowerCase()} ${CL_OPTS[k].lab(CL_OPTS[k].o[v], o.w, p)}`.replace(/\s+/g, ' ')); return `${wage(o.w)} for ${plz(o.y, 'years')}, as a ${roleName(o.role).toLowerCase()}${o.loy ? `, a loyalty bonus of ${plz(o.loy, 'weeks')}' wages` : ''}${cl.length ? ', ' + cl.join(', ') : ''}, and ${o.af ? cash(o.af) : 'nothing'} for me.`; };
+function scrAgent(){
+  const p = P.get(V.id), ctx = V.ctx || (p && p.club === me() ? 'renew' : 'sign'); if (!p){ go({ s: 'home' }); return; }
+  const b = ctx === 'sign' ? (S.bids || []).slice().reverse().find(y => y.id === p.id && y.st === 'yes') : null;
+  if (ctx === 'sign' && !b){ go({ s: 'player', id: p.id, tab: 'tr' }); return; }
+  const n0 = (S.cn || {})[p.id], n = n0 && n0.s === S.season && n0.ctx === ctx && (n0.end || (ctx === 'renew' && (S.renew || {})[p.id] === S.season)) ? n0 : cnOpen(p, ctx, b), ag = agentOf(p), a = n.ask, [k1, k2] = kitOf(me());   // a finished talk stays on the table to be read
+  if (!n.log){ n.log = [{ w: 'them', t: `${p.n} wants ${wage(a.w)} for ${plz(a.y, 'years')}, as a ${roleName(a.role).toLowerCase()}. ${n.keys.map(k => ({ role: 'His place in the side is not up for discussion.', y: `The length matters to him: ${plz(a.y, 'years')}.`, sign: 'A signing-on fee is a must.', rel: 'He wants a release clause.', loy: 'He wants a loyalty bonus.', af: 'And I will not move on my own fee.' })[k] || '').join(' ')}`.trim() }]; save(); }
+  const head = `<div class="ovclub" style="--k1:${k1};--k2:${k2}">${crest(me(), 'bigcr')}<div class="ovci"><div class="ovcn">${ctx === 'renew' ? 'A new contract' : 'Personal terms'}: ${esc(p.n)}</div><div class="small dim">With ${esc(ag.n)}, his agent · ${ag.hard ? 'a hard bargainer' : 'reasonable to deal with'} · ${fmtDate(S.date)}</div></div></div>`;
+  const log = `<div class="chat">${n.log.map(m => m.w === 'note' ? `<div class="cn">${esc(m.t)}</div>` : `<div class="${m.w === 'you' ? 'ca' : 'cq'}">${m.w === 'you' ? '' : `<span class="cwho">${esc(ag.n)}</span>`}"${esc(m.t)}"</div>`).join('')}</div>`;
+  const live = !n.end && !(ctx === 'renew' && (S.renew || {})[p.id] === S.season);
+  frame({ title: 'Negotiation', short: 'Agent', body: `${head}${log}${live ? `<div class="ovc">${cnHTML(p, ctx, b)}</div>` : ''}<div class="tools" style="margin-top:8px"><button class="btn ${live ? 'sm' : 'go'}" id="agback">${live ? 'Leave it for now' : 'Done'}</button></div>` });
+  if (live) cnWire(p, ctx, b);
+  const bk = $('#agback'); if (bk) bk.addEventListener('click', () => go({ s: 'player', id: p.id, tab: ctx === 'renew' ? 'con' : 'tr' }));
+}
 function cnWire(p, ctx, b){
   const on = (sel, f) => document.querySelectorAll(sel).forEach(el => el.addEventListener('click', () => { f(el); save(); view(); }));
   const o = V.cd; if (!o) return;
@@ -9825,10 +9842,15 @@ function cnWire(p, ctx, b){
   on('#cngo', () => { if (pendOf('cn', x => x.id === p.id)) return;
     // the wage bill is the board's call, there and then; the rest goes to his agent
     const cur = p.club === me() ? ((S.con[p.id] || {}).w || 0) : 0, over = wageBill() - cur + o.w - wageB();
-    if (over > 0 && rng(`wb-${p.id}-${S.date}-${o.w}`)() > (over < wageB() * .02 ? .5 : .1)){ V.cnr = cnOffer(p, o); return; }
+    if (over > 0 && rng(`wb-${p.id}-${S.date}-${o.w}`)() > (over < wageB() * .02 ? .5 : .1)){ V.cnr = cnOffer(p, o); if (V.s === 'agent'){ const n = S.cn[p.id]; (n.log = n.log || []).push({ w: 'you', t: cnSum(p, o) }, { w: 'note', t: V.cnr.lines[0] }); } return; }
+    if (V.s === 'agent'){ const n = S.cn[p.id]; (n.log = n.log || []).push({ w: 'you', t: cnSum(p, o) }); if (S.cnr) delete S.cnr[p.id]; V.cnr = null;
+      try { PEND_DO.cn({ id: p.id, ctx, o: JSON.parse(JSON.stringify(o)) }); } catch (e) { console.warn(e); }
+      const r = (S.cnr || {})[p.id], done = n.end === 1 || (ctx === 'renew' && (S.renew || {})[p.id] === S.season && !n.end), broke = n.end === 2 || (ctx === 'sign' && b && b.st === 'off');
+      n.log.push({ w: 'them', t: done ? 'We have a deal. He will sign.' : broke ? 'That is it. We are done here.' : r && r.lines ? r.lines.join(' ') + (r.ct ? ` He would sign for ${wage(r.ct.w)}, ${plz(r.ct.y, 'years')}, as a ${roleName(r.ct.role).toLowerCase()}.` : '') : 'Let me think about it.' });
+      if (r) V.cnr = r; return; }   // at the table he answers on the spot
     const it = pendAdd('cn', { id: p.id, ctx, o: JSON.parse(JSON.stringify(o)) }, ctx === 'sign'); if (S.cnr) delete S.cnr[p.id]; V.cnr = null;
     toast(`Offer sent to ${agentOf(p).n}. An answer ${pendWhen(it)}.`); });
-  on('#cnoff', () => { if (S.cn[p.id]) S.cn[p.id].end = 2; fail('you broke off the talks.'); });
+  on('#cnoff', () => { if (S.cn[p.id]){ S.cn[p.id].end = 2; (S.cn[p.id].log = S.cn[p.id].log || []).push({ w: 'note', t: 'You broke off the talks.' }); } fail('you broke off the talks.'); });
 }
 /* ---- knowledge and scouting. How well you know a man, in per cent: known in full (a scout's report, a club watched, your
    own men), or partly, from your scouts' general work. The more you know, the more of his attributes you see. Your two
