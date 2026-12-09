@@ -1544,3 +1544,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Fixtures: every game shows its kick-off time next to the date. A league game shows its own time once its round is set and the round's usual hour before that.
 - Likes and dislikes: the clubs on one line and the people on the next, players, managers and staff together in alphabetical order.
 - Player history: one career table, newest first. Each season in this game at each club with apps, goals, assists and average rating, the moves between them with date and fee, a total, and below it the clubs before the game began.
+- Press after a game: the questions know a two-legged tie. A first leg is half-time, a second leg asks about going through or going out (on aggregate or on penalties), and a draw in a league phase or a one-off game is not asked about points dropped.
