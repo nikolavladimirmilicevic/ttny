@@ -2134,8 +2134,11 @@ function buildRounds(ids, seed, season = D.season, fixtures = D.fixtures){
   const rounds = [];
   if (real.length >= ids.length * (ids.length - 1) * .95){
     const by = new Map();
-    for (const [date, round, h, a, ko, tv] of real){ const n = parseInt(String(round).replace(/\D+/g, ''), 10) || 0; if (!by.has(n)) by.set(n, { date, m: [] }); const r = by.get(n); r.m.push({ h, a, ...(ko ? { ko } : {}), ...(tv ? { tv } : {}) }); if (date < r.date) r.date = date; }
+    for (const [date, round, h, a, ko, tv] of real){ const n = parseInt(String(round).replace(/\D+/g, ''), 10) || 0; if (!by.has(n)) by.set(n, { date, m: [] }); const r = by.get(n); r.m.push({ h, a, d: date, ...(ko ? { ko } : {}), ...(tv ? { tv } : {}) }); if (date < r.date) r.date = date; }
     [...by.keys()].sort((a, b) => a - b).forEach(k => rounds.push(by.get(k)));
+    // the league has announced the days and times of a round when they differ from match to match; a round still on
+    // one placeholder day and hour is set by the game a fortnight before (schedTick)
+    for (const r of rounds){ if (new Set(r.m.map(m => m.d + ' ' + (m.ko || ''))).size >= 3) r.fx = 1; else for (const m of r.m){ delete m.d; delete m.ko; } }
     for (let i = 1; i < rounds.length; i++) if (rounds[i].date <= rounds[i - 1].date) rounds[i].date = day(rounds[i - 1].date, 3);
   } else {
     const L = ids.slice(); const r0 = rng(seed); for (let i = L.length - 1; i > 0; i--){ const j = Math.floor(r0() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
@@ -2157,6 +2160,77 @@ function buildRounds(ids, seed, season = D.season, fixtures = D.fixtures){
   }
   return rounds;
 }
+/* ---- the days and kick-off times of a league round, as each league spreads them (the pattern of a usual weekend and of a
+   midweek round: the day from the Saturday, or from the Tuesday, the time, how many games). Until a fortnight before, a round
+   stands on its day and usual hour; then the league sets each game: the biggest one in the best slot, and no club two days
+   either side of a European or cup game (no Sunday then Tuesday, no Thursday then Saturday) ---- */
+const KO_WE = { ENG: [[-1, '20:00', 1], [0, '12:30', 1], [0, '15:00', 4], [0, '17:30', 1], [1, '14:00', 2], [1, '16:30', 1, 1]],
+  ESP: [[-1, '21:00', 1], [0, '14:00', 1], [0, '16:15', 1], [0, '18:30', 1], [0, '21:00', 1, 1], [1, '14:00', 1], [1, '16:15', 1], [1, '18:30', 1], [1, '21:00', 1, 1], [2, '21:00', 1]],
+  ITA: [[-1, '20:45', 1], [0, '15:00', 1], [0, '18:00', 1], [0, '20:45', 1], [1, '12:30', 1], [1, '15:00', 2], [1, '18:00', 1], [1, '20:45', 1, 1], [2, '20:45', 1]],
+  GER: [[-1, '20:30', 1], [0, '15:30', 5], [0, '18:30', 1, 1], [1, '15:30', 1], [1, '17:30', 1]],
+  FRA: [[-1, '20:45', 1], [0, '17:00', 1], [0, '19:00', 1], [0, '21:05', 1], [1, '15:00', 2], [1, '17:15', 2], [1, '20:45', 1, 1]],
+  SRB: [[-1, '18:00', 1], [0, '15:00', 1], [0, '17:00', 1], [0, '19:00', 1], [1, '15:00', 1], [1, '17:00', 1], [1, '19:00', 1, 1], [2, '18:00', 1]] };
+const KO_MW = { ENG: [[0, '19:30', 4], [0, '20:00', 1], [1, '19:30', 4], [1, '20:00', 1, 1]], ITA: [[0, '18:30', 2], [0, '20:45', 2], [1, '18:30', 3], [1, '20:45', 3, 1]],
+  ESP: [[0, '19:00', 2], [0, '21:30', 3], [1, '19:00', 2], [1, '21:30', 3, 1]], GER: [[0, '18:30', 2], [0, '20:30', 2], [1, '18:30', 2], [1, '20:30', 3, 1]],
+  FRA: [[0, '19:00', 4], [1, '19:00', 3], [1, '21:00', 2, 1]], SRB: [[0, '17:00', 4], [1, '17:00', 4, 1]] };
+const koKey = () => KO_WE[HOME] ? HOME : 'ENG';
+const wdOf = d => new Date(d + 'T12:00:00Z').getUTCDay();
+const mD = (r, m) => (m && m.d) || r.date;
+// the kick-off of your game today, if you have one (the league's time, else the usual hour of the competition)
+function myKoToday(){ try { const f = nextFixture(me()); if (!f || f.date !== S.date) return null;
+  if (f.comp === 'League'){ for (let i = S.round; i < S.rounds.length; i++){ const r = S.rounds[i], m = r.m.find(x => x.h === f.m.h && x.a === f.m.a); if (m) return m.ko || koDefault(r); } }
+  return /Champions|Europa|Conference/.test(String(f.comp)) ? '21:00' : '20:45'; } catch (e) { return null; } }
+// the clock in the strip of days: morning, the hours before your game, the evening after it, the hour on deadline day
+function clockNow(){ if (S.dd && S.dd.d === S.date && S.dd.h != null) return String(S.dd.h).padStart(2, '0') + ':00';
+  const ko = myKoToday() || '20:45', [h, mi] = ko.split(':').map(Number), at = (hh, mm) => `${String(Math.max(0, Math.min(23, hh))).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  if (S.eve === S.date) return at(h + 2, mi);
+  if (LIVE) return ko;
+  if ((events()[0] || {}).date === S.date) return at(Math.max(10, h - 2), mi);
+  return '09:00'; }   // a game's day: its own once the league has set it, else its round's
+// the round's usual hour, while its games are not yet set
+function koDefault(r){ const mw = [2, 3, 4].includes(wdOf(r.date)), P = (mw ? KO_MW : KO_WE)[koKey()]; return P.reduce((b, x) => x[2] > b[2] ? x : b, P[0])[1]; }
+// the days a club is busy with something else than the league (Europe, the cups, a super cup), as far as they are known
+function busyDays(cid){ const out = [];
+  try { for (const c of Object.values((S.eu && S.eu.c) || {})) for (const d of c.days) if (!d.res && d.m.some(m => m.h === cid || m.a === cid)) out.push(d.d); } catch (e) {}
+  try { if (S.cup && S.cup.stage < CN() && S.cup.alive.includes(cid) && cupDraw().ties.some(t => t.h === cid || t.a === cid)) out.push(S.cupDates[S.cup.stage]); } catch (e) {}   // the cup's next round, if he is in it (a seeded club waits)
+  try { if (S.lc && S.lc.stage < 6 && S.lc.alive.concat(S.lc.stage === 1 ? S.lc.wait : []).includes(cid)) out.push(...S.lc.dates.slice(S.lc.stage)); } catch (e) {}
+  try { if (S.shield && !S.shield.done && (S.shield.h === cid || S.shield.a === cid)) out.push(S.shield.date); if (S.usc && !S.usc.res && (S.usc.h === cid || S.usc.a === cid)) out.push(S.usc.date); } catch (e) {}
+  try { if (S.cwc) for (const d of S.cwc.days) if (!d.res && d.m.some(m => m.h === cid || m.a === cid)) out.push(d.d); } catch (e) {}
+  return out; }
+// the club's league games either side of round i, where their days are set
+function lgNear(cid, i){ const out = []; for (const j of [i - 1, i + 1]){ const r = S.rounds[j]; if (!r || (j > i && !r.fx)) continue; const m = r.m.find(x => x.h === cid || x.a === cid); if (m) out.push(mD(r, m)); } return out; }
+function schedRound(i, only){
+  const r = S.rounds[i]; if (!r || !r.m.length) return;
+  const wd = wdOf(r.date), mw = [2, 3, 4].includes(wd), base = mw ? day(r.date, 2 - wd) : day(r.date, wd === 5 ? 1 : wd === 6 ? 0 : wd === 0 ? -1 : -2);
+  const P = (mw ? KO_MW : KO_WE)[koKey()], slots = [];
+  // the last round: every game at once, in the best slot
+  if (i === S.rounds.length - 1 && !only){ const pr = P.find(x => x[3]) || P[P.length - 1]; for (const m of r.m) if (!m.p){ m.d = day(base, pr[0]); m.ko = pr[1]; } r.fx = 1; r.date = r.m.reduce((a, m) => mD(r, m) < a ? mD(r, m) : a, mD(r, r.m[0])); return; }
+  for (const [o, t, n, prime] of P) for (let k = 0; k < n; k++) slots.push({ d: day(base, o), t, prime: !!prime && k === 0 });
+  const main = P.reduce((b, x) => x[2] > b[2] ? x : b, P[0]);
+  while (slots.length > r.m.length){ const k = slots.findIndex(x => daysBetween(base, x.d) === 2) >= 0 ? slots.findIndex(x => daysBetween(base, x.d) === 2) : slots.findIndex(x => daysBetween(base, x.d) === -1) >= 0 ? slots.findIndex(x => daysBetween(base, x.d) === -1) : slots.map(x => x.t === main[1] && x.d === day(base, main[0])).lastIndexOf(true); slots.splice(k >= 0 ? k : slots.length - 1, 1); }
+  while (slots.length < r.m.length) slots.push({ d: day(base, main[0]), t: main[1] });
+  const rr = rng(`${S.seed}-ko-${S.season}-${i}`), gap = (m, d) => Math.min(99, ...[m.h, m.a].flatMap(c => [...busyDays(c), ...lgNear(c, i)]).map(x => Math.abs(daysBetween(x, d))));
+  const L = (only || r.m.filter(m => !m.p)).slice().sort((a, b) => (club(b.h).q + club(b.a).q) - (club(a.h).q + club(a.a).q) || rr() - .5);
+  const free = only ? slots.slice() : slots.filter(x => !r.m.some(m => m.p && m.d === x.d && m.ko === x.t));
+  L.forEach((m, k) => { const pool = free.length ? free : slots;
+    const ok = pool.filter(x => gap(m, x.d) >= 3 && (x.d >= S.date));
+    const pick = (k === 0 && ok.find(x => x.prime)) || (ok.length ? ok[Math.floor(rr() * ok.length)] : pool.slice().sort((a, b) => gap(m, b.d) - gap(m, a.d))[0]);
+    m.d = pick.d; m.ko = pick.t; const j = free.indexOf(pick); if (j >= 0) free.splice(j, 1); });
+  r.fx = 1; r.date = r.m.reduce((a, m) => mD(r, m) < a ? mD(r, m) : a, mD(r, r.m[0]));
+}
+// each day: the rounds of the coming fortnight get their days and times, and a set game that now clashes with a European or
+// cup game (a draw made since) moves to a slot clear of it
+function schedTick(){ if (!S || !S.rounds) return;
+  for (let i = S.round; i < S.rounds.length; i++){ const r = S.rounds[i]; if (!r.m.length) continue; if (daysBetween(S.date, r.date) > 14) break;
+    if (!r.fx){ schedRound(i); continue; }
+    const bad = r.m.filter(m => !m.p && m.d && m.d > S.date && Math.min(99, ...[m.h, m.a].flatMap(c => busyDays(c)).map(x => Math.abs(daysBetween(x, m.d)))) < 3);
+    if (bad.length) schedRound(i, bad); } }
+// the league's next game day: yours if you play in the round, else the round's first game still to play
+function leagueEv(){
+  for (let i = S.round; i < S.rounds.length; i++){ const r = S.rounds[i], mine = r.m.find(m => !m.p && (m.h === me() || m.a === me()));
+    if (mine) return { date: mD(r, mine), i, r, mine };
+    if (i === S.round){ const left = r.m.filter(m => !m.p); if (left.length && !r.m.some(m => m.h === me() || m.a === me())) return { date: left.reduce((a, m) => mD(r, m) < a ? mD(r, m) : a, mD(r, left[0])), i, r, mine: null }; } }
+  return null; }
 let CUP_NAMES = ['First round', 'Fourth round', 'Quarter-finals', 'Semi-finals', 'Final'], CUP = 'Cup';
 const CN = () => (S && S.cup && S.cup.n) || 5, cupName = st => CUP_NAMES[CUP_NAMES.length - CN() + st];
 const cupStages = () => hasCh() && CUP_NAMES.length >= 6 ? 6 : 5;   // with the Championship: from the third round, as in January
@@ -3175,7 +3249,7 @@ function events(){
   const L = [];
   if (S.lc && S.lc.stage < 6) L.push({ k: 'lc', date: S.lc.dates[S.lc.stage] });
   if (S.shield && !S.shield.done) L.push({ k: 'shield', date: S.shield.date });
-  if (S.round < S.rounds.length) L.push({ k: 'league', date: S.rounds[S.round].date, r: S.rounds[S.round] });
+  { const le = S.round < S.rounds.length && leagueEv(); if (le) L.push({ k: 'league', date: le.date, r: le.r, i: le.i, mine: le.mine }); }
   if (S.cup.stage < CN()) L.push({ k: 'cup', date: S.cupDates[S.cup.stage] });
   L.push(...euEvents());
   if (S.usc && !S.usc.res) L.push({ k: 'usc', date: S.usc.date });
@@ -3353,6 +3427,7 @@ function onContinue(){
   // the evening after a match: the next Continue moves on to the next morning, where the work for the next game starts
   if (S.eve && S.eve === S.date){ S.eve = null; passDays(1); monthly(); newsReset(); save(); view(); return; }
   S.eve = null;
+  leagueCatch(); schedTick();
   const ev = events()[0]; if (!ev){ endSeason(); view(); return; }
   if ((S.mode === 'dof' || S.assM === S.date) && ev.date <= S.date && ev.k !== 'nt'){ const one = S.mode !== 'dof', d0 = S.date; S.hol = { until: S.date, pick: 'ass', buy: false, dof: 1 }; try { autoStep(); } finally { S.hol = null; S.assM = null; }
     if (one){ const a = assOf(), r = allResults().filter(x => (x.h === me() || x.a === me()) && x.date === d0 && x.s).pop(); news('staff', `${a ? a.n : 'Your assistant'} took the side`, `You sent ${a ? esc(a.n) : 'your assistant'} to the match in your place${r ? `: ${esc(club(r.h).name)} ${r.s[0]}-${r.s[1]} ${esc(club(r.a).name)}` : ''}. He picked the side and made the changes.`, r ? { go: [{ l: 'The match report', v: { s: 'club', cid: me(), tab: 'last', rr: r } }] } : {}); }
@@ -3389,8 +3464,8 @@ function onContinue(){
     if (mine){ startLive(mine.h, mine.a, { cup: cupName(S.cup.stage), others: ties.filter(x => x !== mine && (LG.has(x.h) || LG.has(x.a))) }); return; }
     finishCup(null); passDays(1); view(); return;
   }
-  const mine = ev.r.m.find(m => m.h === me() || m.a === me());
-  if (mine){ startLive(mine.h, mine.a, { others: ev.r.m.filter(m => m !== mine) }); return; }
+  const mine = ev.mine && mD(ev.r, ev.mine) === ev.date ? ev.mine : null;
+  if (mine){ startLive(mine.h, mine.a, { others: ev.r.m.filter(m => m !== mine && !m.p && mD(ev.r, m) === ev.date) }); return; }
   finishLeague(null); passDays(1); view();
 }
 // the days Continue stops on: the first of a month and the eve of a match; otherwise straight to the match day
@@ -3525,16 +3600,35 @@ function teamOfWeek(Ms, n){
   for (const x of mine){ const q = ps(x.id); q.mor = clamp(q.mor + 2, 15, 100); q.totw = (q.totw || 0) + 1; }
   totwLater(`Team of the Week: round ${n}`, `<b>Shape:</b> ${sh}.<br><b>Goalkeeper:</b> ${line(xi[0])}.<br><b>Defence:</b> ${line(xi[1])}.<br><b>Midfield:</b> ${line(xi[2])}.<br><b>Attack:</b> ${line(xi[3])}.<br>Star man: <b>${esc(P.get(star.id).n)}</b>, ${star.r.toFixed(1)}.${mine.length ? ` ${mine.length === 1 ? `<b>${esc(P.get(mine[0].id).n)}</b> of yours makes the side.` : `${mine.length} of yours make the side.`}` : ''}`, { xi: xiS, f: sh });
 }
-function finishLeague(myM, others){
-  const r = S.rounds[S.round], res = [], Ms = [];
-  for (const m of r.m){ const done = myM && m.h === myM.h && m.a === myM.a ? myM : (others || []).find(x => x.h === m.h && x.a === m.a); const M = done ? playOut(done) : playOut(newMatch(m.h, m.a, { date: r.date })); apply(M, 'league'); res.push(summary(M)); Ms.push(M); }
-  try { teamOfWeek(Ms, S.round + 1); } catch (e) {}
-  S.results.push({ k: 'league', n: S.round + 1, date: r.date, res });
-  S.round++; splitCheck(); afterMatchday(res, 'league');
-  // the season round by round: your place and the board's confidence after it (the Board page draws them)
-  (S.posH = S.posH || []).push({ s: S.season, r: S.round, p: standings().findIndex(x => x.id === me()) + 1, c: Math.round(S.conf) }); if (S.posH.length > 400) S.posH.splice(0, S.posH.length - 400);
-  if (S.round >= S.rounds.length && S.cup.stage >= CN() && euDone() && cwcDone()) endSeason();
+// the games of a league day: yours (from the live match) and the others that day; a round is over, and counted, once its last
+// game is played (it may be days after yours)
+const LG_MS = {};   // the round's matches as played, for its team of the week (not saved)
+function finishLeague(myM, others, dIn){
+  const le = leagueEv(); if (!le) return; const r = le.r, i = le.i, D0 = dIn || le.date, res = [];
+  r.res = r.res || [];
+  for (const m of r.m){ if (m.p || mD(r, m) !== D0) continue;
+    const done = myM && m.h === myM.h && m.a === myM.a ? myM : (others || []).find(x => x.h === m.h && x.a === m.a); const M = done ? playOut(done) : playOut(newMatch(m.h, m.a, { date: D0 }));
+    apply(M, 'league'); const sm = { ...summary(M), d: D0 }; res.push(sm); r.res.push(sm); m.p = 1; (LG_MS[i] = LG_MS[i] || []).push(M); }
+  if (res.some(x => x.h === me() || x.a === me())) afterMatchday(res, 'league');
+  roundFin();
   save();
+}
+// the days already gone: the games of the league that were due on them (none of them yours) are played, in order
+function leagueCatch(){ if (!S || !S.rounds) return; let n = 0;
+  for (;;){ const r = S.rounds[S.round]; if (!r || n++ > 60) break;
+    const due = r.m.filter(m => !m.p && mD(r, m) < S.date && m.h !== me() && m.a !== me()); if (!due.length) break;
+    const D0 = due.reduce((a, m) => mD(r, m) < a ? mD(r, m) : a, mD(r, due[0])), res = []; r.res = r.res || [];
+    for (const m of r.m){ if (m.p || mD(r, m) !== D0 || m.h === me() || m.a === me()) continue; const M = playOut(newMatch(m.h, m.a, { date: D0 })); apply(M, 'league'); const sm = { ...summary(M), d: D0 }; res.push(sm); r.res.push(sm); m.p = 1; (LG_MS[S.round] = LG_MS[S.round] || []).push(M); }
+    roundFin(); } }
+function roundFin(){
+  while (S.round < S.rounds.length){ const r = S.rounds[S.round]; if (!r.m.length || r.m.some(m => !m.p)) break;
+    const res = r.res || [], i = S.round; delete r.res;
+    try { if (LG_MS[i]) teamOfWeek(LG_MS[i], i + 1); } catch (e) {} delete LG_MS[i];
+    S.results.push({ k: 'league', n: i + 1, date: r.date, res });
+    S.round++; splitCheck(); if (!res.some(x => x.h === me() || x.a === me())) afterMatchday(res, 'league');
+    // the season round by round: your place and the board's confidence after it (the Board page draws them)
+    (S.posH = S.posH || []).push({ s: S.season, r: S.round, p: standings().findIndex(x => x.id === me()) + 1, c: Math.round(S.conf) }); if (S.posH.length > 400) S.posH.splice(0, S.posH.length - 400); }
+  if (S.round >= S.rounds.length && S.cup.stage >= CN() && euDone() && cwcDone()) endSeason();
 }
 // the split: when the double round robin is over, the rest of the league's rounds are drawn from the table
 function splitCheck(){
@@ -4108,7 +4202,7 @@ const euTable = c => Object.entries(c.tab).map(([id, t]) => ({ id: +id, ...t, pt
 // is its first kick-off; most of its games are on the Saturday anyway)
 function euFixRounds(){ if (!euOn()) return; const thu = new Set();
   for (const c of Object.values(S.eu.c)) for (const d of c.days) for (const m of d.m) for (const id of [m.h, m.a]) if (LG.has(id)) thu.add(d.d + '|' + id);
-  for (let i = S.round; i < S.rounds.length; i++){ const r0 = S.rounds[i], prev = day(r0.date, -1), nx = day(r0.date, 1);
+  for (let i = S.round; i < S.rounds.length; i++){ const r0 = S.rounds[i], prev = day(r0.date, -1), nx = day(r0.date, 1); if (r0.fx) continue;   // a round whose games are set keeps them (schedTick keeps them clear)
     if (r0.m.some(m => thu.has(prev + '|' + m.h) || thu.has(prev + '|' + m.a)) && !S.rounds.some(x => x.date === nx) && !(S.cupDates || []).includes(nx)) r0.date = nx; } }
 const euDone = () => !euOn() || Object.values(S.eu.c).every(c => c.win != null);
 function euEvents(){ if (!euOn()) return []; return Object.values(S.eu.c).filter(c => c.cur < c.days.length).map(c => ({ k: 'eu', c: c.k, date: c.days[c.cur].d })); }
@@ -5142,7 +5236,7 @@ function dayStrip(){
       let tail;
       if (x.rr && !x.rr.bg && x.rr.s){ const r = x.rr.w === cid ? 'W' : x.rr.w == null ? 'D' : 'L'; tail = `<span class="form"><span class="${r}">${r}</span></span> ${x.rr.s[0]}-${x.rr.s[1]}`; }
       else if (live){ tail = `<b class="win">${LIVE.M.over ? 'FT' : label(LIVE.M) + "'"}</b> ${LIVE.M.H.goals}-${LIVE.M.A.goals}`; }
-      else tail = `<span class="dim nw">${(x.m && x.m.ko) || (wd === 0 || wd === 6 ? '15:00' : '19:45')}</span></div><div class="de">${oddsHTML(cid, x.m.h, x.m.a, neu, 'mini', d)}`;
+      else tail = `<span class="dim nw">${(x.m && x.m.ko) || (x.rd && S.rounds[x.rd - 1] ? koDefault(S.rounds[x.rd - 1]) : '') || (/Champions|Europa|Conference/.test(String(x.comp)) ? '21:00' : wd === 0 || wd === 6 ? '15:00' : HOME === 'ENG' ? '19:45' : '20:45')}</span></div><div class="de">${oddsHTML(cid, x.m.h, x.m.a, neu, 'mini', d)}`;
       // a second leg: the first leg's score with it
       const leg1 = /2nd leg|second leg/i.test(String(x.comp || '')) ? rows.find(r => r.m && r.rr && r.rr.s && r.date < d && daysBetween(r.date, d) <= 35 && r.m.h === x.m.a && r.m.a === x.m.h) : null;
       it.push(`<div class="de">${crest(opp, 'dcr')}<span class="dn">${esc(club(opp) ? club(opp).name : '?')} <span class="dim">(${ha})</span></span></div><div class="de">${tail}</div><div class="dc dim">${esc(comp)}</div>${leg1 ? `<div class="dc"><b>1st leg ${leg1.m.h === cid ? `${leg1.rr.s[0]}-${leg1.rr.s[1]}` : `${leg1.rr.s[1]}-${leg1.rr.s[0]}`} (${leg1.m.h === cid ? 'H' : 'A'})</b></div>` : ''}${derbyOf(x.m.h, x.m.a) ? `<div class="dc dtagt">${esc(derbyOf(x.m.h, x.m.a))}</div>` : ''}`); }
@@ -5155,7 +5249,7 @@ function dayStrip(){
     // a click: a match played opens its report, the next match its preview, any other the Fixtures
     const fr = rows.find(r => r.date === d && r.m), fx = !!fr, nextD = (rows.find(r => r.m && !r.rr && r.date >= S.date) || {}).date;
     const act = !fr ? '' : fr.rr && !fr.rr.bg && !fr.nr ? `rep|${fr.m.h}|${fr.m.a}|${d}` : d === nextD ? 'next' : 'fix';
-    const ampm = o === 0 ? `<b class="ampm">${(events()[0] || {}).date === S.date || LIVE || S.eve === S.date || (S.dd && S.dd.d === S.date && S.dd.h >= 12) ? 'PM' : 'AM'}</b>` : '';
+    const ampm = o === 0 ? `<b class="ampm">${clockNow()}</b>` : '';
     return `<div class="dday ${o === 0 ? 'today' : o < 0 ? 'past' : ''} ${fx ? 'fx' : ''} o${Math.abs(o)}" ${fx ? `data-dayfx="${act}" title="${act === 'next' ? 'The preview' : act === 'fix' ? 'Fixtures' : 'The match report'}"` : ''}><div class="dh"><span>${WD[wd].slice(0, 3)} ${ampm}</span><span>${shortDate(d)}</span></div>${it.slice(0, 3).join('')}</div>`; };
   return `<div class="dstrip">${[-3, -2, -1, 0, 1, 2, 3].map(cell).join('')}</div>`;
 }
@@ -5173,10 +5267,10 @@ function stripAnim(){
   const half = (el.querySelector('.dday.today .ampm') || {}).textContent || '', key = S.date + half; STRIP_HALF = key;
   // the clock moving on, said out loud: a card under the strip with the day and the part of it (morning, afternoon, evening)
   if (prevH && prevH !== key && !LIVE){
-    const pm = half === 'PM', d = new Date(S.date + 'T12:00:00'), wd = d.toLocaleDateString('en-GB', { weekday: 'long' }), dm = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
-    const what = S.eve === S.date ? 'Evening, after the match' : pm ? 'Afternoon' : 'Morning';
+    const pm = half !== '09:00', d = new Date(S.date + 'T12:00:00'), wd = d.toLocaleDateString('en-GB', { weekday: 'long' }), dm = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+    const what = S.eve === S.date ? 'Evening, after the match' : pm ? 'Match day' : 'Morning';
     document.querySelectorAll('.tcard').forEach(x => x.remove());
-    const c = document.createElement('div'); c.className = 'tcard ' + (pm ? 'pm' : 'am'); c.innerHTML = `<b>${wd}, ${dm}</b><span>${what}</span>`; document.body.appendChild(c); setTimeout(() => c.remove(), 2300);
+    const c = document.createElement('div'); c.className = 'tcard ' + (pm ? 'pm' : 'am'); c.innerHTML = `<b>${wd}, ${dm}</b><span>${what} · ${half}</span>`; document.body.appendChild(c); setTimeout(() => c.remove(), 2300);
     const t = el.querySelector('.dday.today'); if (t && n <= 0){ t.classList.remove('hflip'); void t.offsetWidth; t.classList.add('hflip'); } }
   if (n <= 0) return;
   el.style.setProperty('--shift', Math.min(n, 7)); el.classList.remove('moved'); void el.offsetWidth; el.classList.add('moved');
@@ -5895,7 +5989,7 @@ function toggleSel(id){
 function wirePlayers(list){ document.querySelectorAll('[data-pl]').forEach(r => r.addEventListener('click', e => { if (e.target.closest('[data-sel],[data-bench],[data-pick]')) return; go({ s: 'player', id: +r.dataset.pl, list }); })); }
 function nextFixture(cid){
   const L = [];
-  for (let i = S.round; i < S.rounds.length; i++){ const m = S.rounds[i].m.find(x => x.h === cid || x.a === cid); if (m){ L.push({ date: S.rounds[i].date, comp: 'League', m }); break; } }
+  for (let i = S.round; i < S.rounds.length; i++){ const m = S.rounds[i].m.find(x => !x.p && (x.h === cid || x.a === cid)); if (m){ L.push({ date: mD(S.rounds[i], m), comp: 'League', m }); break; } }
   const isM = x => x.h === cid || x.a === cid;   // the cups' next draws are known already (seeded): the opponents with them
   if (S.cup.stage < CN() && S.cup.alive.includes(cid)){ const dr = cupDraw(), t0 = dr.ties.find(isM); if (t0 || !(dr.bye || []).includes(cid)) L.push({ date: S.cupDates[S.cup.stage], comp: CUP + ' · ' + cupName(S.cup.stage), m: t0 && daysBetween(S.date, S.cupDates[S.cup.stage]) <= 30 ? { h: t0.h, a: t0.a } : null }); }
   if (S.shield && !S.shield.done && (S.shield.h === cid || S.shield.a === cid)) L.push({ date: S.shield.date, comp: SHIELD, m: { h: S.shield.h, a: S.shield.a } });
@@ -6117,6 +6211,27 @@ function clubHistory(cid, o){
   frame(o);
   document.querySelectorAll('#hfil button').forEach(b => b.addEventListener('click', () => { V = { ...V, hf: b.dataset.v }; view(); }));
 }
+/* the season at a glance: where the club stands in every competition it is in, and in a table the places it can still
+   reach, in plain arithmetic (every game left won, or lost: the best and the worst finish the points allow) */
+function seasonSnap(cid){ const rows = [], nm = id => esc(club(id).name);
+  try { if (LG.has(cid) && S.rounds.length){ const st = standings(), i = st.findIndex(r => r.id === cid), me0 = st[i];
+      const left = id => S.rounds.reduce((t, r) => t + r.m.filter(m => !m.p && (m.h === id || m.a === id)).length, 0) + S.rounds.slice(S.round).filter(r => !r.m.length).length;
+      const L = left(cid), mx = me0.pts + 3 * L;
+      if (!L && S.round >= S.rounds.length) rows.push([D.league, `Finished <b>${ordinal(i + 1)}</b> with ${me0.pts} points`]);
+      else { const best = 1 + st.filter(r => r.id !== cid && r.pts > mx).length, worst = 1 + st.filter(r => r.id !== cid && r.pts + 3 * left(r.id) >= me0.pts).length;
+        rows.push([D.league, `<b>${ordinal(i + 1)}</b>, ${me0.pts} pts from ${me0.p} game${me0.p === 1 ? '' : 's'}. ${best === worst ? `Certain to finish ${ordinal(best)}` : `Can still finish anywhere from ${ordinal(best)} to ${ordinal(Math.min(st.length, worst))}`}`]); } } } catch (e) {}
+  try { if (S.cup && (S.cup.alive.includes(cid) || S.cup.log.some(l => l.res.some(x => x.h === cid || x.a === cid)))){
+      const lost = S.cup.log.map(l => ({ l, x: l.res.find(x => (x.h === cid || x.a === cid) && x.w && x.w !== cid) })).find(z => z.x);
+      rows.push([CUP, lost ? `Out in the ${cupName(lost.l.stage).toLowerCase()}, to ${nm(lost.x.w)}` : S.cup.stage >= CN() ? '<b>Winners</b>' : `In the <b>${cupName(S.cup.stage).toLowerCase()}</b>, on ${fmtDate(S.cupDates[S.cup.stage])}`]); } } catch (e) {}
+  try { const k = euCompOf(cid); if (k){ const c = S.eu.c[k], name = EU_NAME[k];
+      if (!c.ko){ const T = euTable(c), i = T.findIndex(r => r.id === cid), me0 = T[i], n = c.mds || 8, L = n - me0.p, mx = me0.pts + 3 * L;
+        const best = 1 + T.filter(r => r.id !== cid && r.pts > mx).length, worst = 1 + T.filter(r => r.id !== cid && r.pts + 3 * (n - r.p) >= me0.pts).length;
+        rows.push([name, `League phase: <b>${ordinal(i + 1)}</b> of ${T.length}, ${me0.pts} pts from ${me0.p} of ${n}.${L ? ` Can still finish ${ordinal(best)} to ${ordinal(Math.min(T.length, worst))}` : ''}`]); }
+      else { const ties = c.ko.ties.filter(t => t.a === cid || t.b === cid), t = ties[ties.length - 1], pos = c.ko.seed.indexOf(cid) + 1;
+        rows.push([name, c.win === cid ? '<b>Winners</b>' : !t ? `Out after the league phase (${ordinal(pos)})` : t.w && t.w !== cid ? `Out in the ${EU_STAGE[t.st].toLowerCase()}, to ${nm(t.w)}` : t.w === cid ? `Through to the ${(EU_STAGE[t.st + 1] || 'next round').toLowerCase()}` : `<b>${EU_STAGE[t.st]}</b> v ${nm(t.a === cid ? t.b : t.a)}`]); } } } catch (e) {}
+  try { if (S.shield && (S.shield.h === cid || S.shield.a === cid || (S.shield.ff && S.shield.ff.sf.some(x => x.h === cid || x.a === cid)))){ const r = S.shield.res;
+      rows.push([SHIELD, r ? (r.w === cid ? '<b>Winners</b>' : `Lost the final to ${nm(r.w)}`) : (S.shield.h === cid || S.shield.a === cid) ? `${shLabel().replace(SHIELD + ' · ', '')} on ${fmtDate(S.shield.date)}` : 'Out in the semi-final']); } } catch (e) {}
+  return rows.length ? `<table><tbody>${rows.map(([t, v]) => `<tr><td class="small dim">${t}</td><td style="white-space:normal">${v}</td></tr>`).join('')}</tbody></table>` : ''; }
 function clubOverview(cid, o){
   const c = club(cid), sq = squadOf(cid), mine = cid === me(), lg = LG.has(cid), [k1, k2] = kitOf(cid);
   const ak = !lg && leagueOf(cid), A = ak && S.aw && S.aw[ak];
@@ -6173,7 +6288,7 @@ function clubOverview(cid, o){
   const loRow = ([p, at], k) => `<tr class="${k}"><td><b class="lk" data-lp="${p.id}">${esc(cmName(p.n))}</b> <span class="small dim">${cmPos(p.pos, p)}</span></td><td class="r small dim">${k === 'lo-in' ? 'from' : 'at'} ${esc(at || '')}</td></tr>`;
   const loBox = loOut.length || loIn.length ? `<table><tbody>${loIn.slice(0, 5).map(x => loRow(x, 'lo-in')).join('')}${loOut.slice(0, 6).map(x => loRow(x, 'lo-out')).join('')}</tbody></table>${loIn.length > 5 || loOut.length > 6 ? `<p class="small dim">${[loIn.length ? `${loIn.length} here on loan` : '', loOut.length ? `${loOut.length} out on loan` : ''].filter(Boolean).join(', ')}.</p>` : ''}` : '';
   o.body = `${head}${!mine && S.club && !S.ntOnly && frOpps().includes(cid) ? '<div class="tools" style="justify-content:flex-end"><button class="btn sm" id="ovfr">Ask for a friendly</button></div>' : ''}<div class="ovgrid">
-    ${lg && nf ? box('Next match', next) : ''}${box('Recent results', res.length ? `<table><tbody>${res.map(resRow).join('')}</tbody></table>` : '', lg ? '<button class="lnk" data-ctab2="fix">Fixtures</button>' : '')}
+    ${lg ? box('This season', seasonSnap(cid)) : ''}${lg && nf ? box('Next match', next) : ''}${box('Recent results', res.length ? `<table><tbody>${res.map(resRow).join('')}</tbody></table>` : '', lg ? '<button class="lnk" data-ctab2="fix">Fixtures</button>' : '')}
     ${place ? box('League position', place, '<button class="lnk" data-ctab2="league">Table</button>') : ''}${box('The season so far', ssn, lg ? '<button class="lnk" data-ctab2="fix">Fixtures</button>' : '')}${box(mine ? 'Your side as picked' : 'Likely line-up', xiBox, mine ? '<button class="lnk" data-ctab2="tactics">Tactics</button>' : '<button class="lnk" data-ctab2="squad">Squad</button>')}${box('Key players', enough ? `<table><tbody>${kp}</tbody></table>` : '', '<button class="lnk" data-ctab2="squad">Squad</button>')}
     ${box('Honours', trophyCabinet(clubTrophies(cid)), '<button class="lnk" data-ctab2="hist">History</button>')}${mine ? (() => { const W = intlWindows(S.season).find(w => w[1] >= S.date); if (!W) return ''; let ids; try { ids = callUps(W[0], W[1]); } catch (e) { return ''; } const L = sq.filter(p => ids.has(p.id));
       return box('International duty', `<p class="small dim">${S.date >= W[0] ? 'Away now' : 'The next break'}: ${fmtDate(W[0])} to ${fmtDate(W[1])}.</p>${L.length ? `<table><tbody>${L.slice(0, 8).map(p => `<tr><td>${flag(p.nat)}<b class="lk" data-lp="${p.id}">${esc(cmName(p.n))}</b></td><td class="small dim">${esc(ntName(p.nat))}</td><td class="r small yel">${cmPos(p.pos, p)}</td></tr>`).join('')}</tbody></table>${L.length > 8 ? `<p class="small dim">And ${L.length - 8} more: ${L.slice(8).map(p => esc(surname(p.n))).join(', ')}.</p>` : ''}` : ''}`); })() : ''}${box('Unavailable', out ? `<table><tbody>${out}</tbody></table>` : '')}${box('Arrivals', ins.length ? `<table><tbody>${tr(ins)}</tbody></table>` : '')}${box('Departures', outs.length ? `<table><tbody>${tr(outs)}</tbody></table>` : '')}${box('Loans', loBox, '<button class="lnk" data-ctab2="squad" data-team="lo">On Loan</button>')}
@@ -6190,18 +6305,18 @@ function clubNext(cid, o){
   if (cid === me()){ const sub = V.sub === 'opp' ? 'opp' : 'prev';
     o.tools = `<span class="seg"><button data-ns="prev" class="${sub === 'prev' ? 'on' : ''}">Preview</button><button data-ns="opp" class="${sub === 'opp' ? 'on' : ''}">Opposition Report</button></span>`;
     if (sub === 'opp'){ const X = oppReportHTML(f); o.body = X.html; frame(o); oppWire(f, X.R); document.querySelectorAll('[data-ns]').forEach(b => b.addEventListener('click', () => { V = { ...V, sub: b.dataset.ns }; view(); })); return; } }
-  const cond = matchConditions(f.m.h, f.m.a, f.date), fm = f.comp === 'League' && ((S.rounds.find(r => r.date === f.date) || {}).m || []).find(x => x.h === f.m.h && x.a === f.m.a);
+  const cond = matchConditions(f.m.h, f.m.a, f.date), fm = f.comp === 'League' && S.rounds.flatMap(r => r.m.map(x => ({ ...x, ko: x.ko || koDefault(r) }))).find(x => x.h === f.m.h && x.a === f.m.a && !x.p);
   o.body = previewHTML(f.m.h, f.m.a, { comp: f.comp, date: f.date, ko: fm && fm.ko, tv: fm && fm.tv, venue: f.comp === SHIELD ? (HL().shieldAt || 'Neutral ground') : f.comp === USC || f.comp.startsWith(CWC) || f.comp.startsWith(FIC) ? 'Neutral ground' : /Final$/.test(f.comp) && /League/.test(f.comp) && f.comp !== LC + ' · Final' ? 'Neutral ground' : club(f.m.h).venue, ref: cond.ref, weather: cond.weather, temp: cond.temp });
   frame(o); previewWire(() => view());
   document.querySelectorAll('[data-ns]').forEach(b => b.addEventListener('click', () => { V = { ...V, sub: b.dataset.ns }; view(); }));
   const q = $('#qtac'); if (q) q.addEventListener('click', () => go({ s: 'club', cid: me(), tab: 'tactics' }));
 }
 
-const allResults = () => [...S.results.flatMap(x => x.res.map(r => ({ ...r, comp: 'League', date: x.date }))), ...S.cup.log.flatMap(l => l.res.filter(r => !r.bg).map(r => ({ ...r, comp: 'Cup', date: l.date })))];
+const allResults = () => [...S.results.flatMap(x => x.res.map(r => ({ ...r, comp: 'League', date: r.d || x.date }))), ...(S.rounds[S.round] && S.rounds[S.round].res ? S.rounds[S.round].res.map(r => ({ ...r, comp: 'League', date: r.d })) : []), ...S.cup.log.flatMap(l => l.res.filter(r => !r.bg).map(r => ({ ...r, comp: 'Cup', date: l.date })))];
 // every match of a club this season, past and to come, in date order (the Fixtures page and the strip of days)
 function fixtureRows(cid){
   const rows = [];
-  S.rounds.forEach((r, i) => { const m = r.m.find(x => x.h === cid || x.a === cid); if (m){ const res = S.results.find(x => x.n === i + 1); rows.push({ date: r.date, comp: 'League', rd: i + 1, m, rr: res && res.res.find(x => x.h === m.h && x.a === m.a) }); } });
+  S.rounds.forEach((r, i) => { const m = r.m.find(x => x.h === cid || x.a === cid); if (m){ const res = S.results.find(x => x.n === i + 1), part = r.res || []; rows.push({ date: mD(r, m), comp: 'League', rd: i + 1, m, rr: (res && res.res.find(x => x.h === m.h && x.a === m.a)) || part.find(x => x.h === m.h && x.a === m.a) }); } });
   // the next round's draw is known as soon as the round before is over (the draws are seeded): the opponents show from then
   const isM = x => x.h === cid || x.a === cid;
   const cupNext = S.cup.stage < CN() && S.cup.alive.includes(cid) ? (() => { const dr = cupDraw(); return { m: dr.ties.find(isM), bye: (dr.bye || []).includes(cid) }; })() : null;
@@ -6959,8 +7074,14 @@ function scrComp(){
       ${L.log.slice().reverse().map(l => `<div class="ptitle">${LC_NAMES[l.stage]} · ${fmtDate(l.date)}</div><table><tbody>${l.res.map(x => `<tr class="${x.h === me() || x.a === me() ? 'me' : ''}"><td class="r" style="width:42%">${x.w === x.h ? '<b>' : ''}${esc(club(x.h).name)}${x.w === x.h ? '</b>' : ''}</td><td class="c"><span class="pill">${x.s[0]} - ${x.s[1]}${x.p ? ` (${x.p[0]}-${x.p[1]} p)` : ''}</span></td><td style="width:42%">${x.w === x.a ? '<b>' : ''}${esc(club(x.a).name)}${x.w === x.a ? '</b>' : ''}</td></tr>`).join('')}</tbody></table>`).join('')}`; }
   // fixtures and results in one list: every round of the season, the played ones with their scores, the page opening on the next
   if (tab === 'fixtures' || tab === 'results') body = S.rounds.map((r, i) => { const R0 = i < S.round ? S.results.find(y => y.n === i + 1) : null, nx = i === S.round;
-    return `<div class="ptitle"${nx ? ' id="rnow"' : ''}>Round ${i + 1} · ${fmtDate(R0 ? R0.date : r.date)}${nx ? ' <span class="tag">Next</span>' : ''}</div><table><tbody>${R0 ? R0.res.map(x => `<tr class="click ${x.h === me() || x.a === me() ? 'me' : ''}" data-rr="${R0.n}|${x.h}|${x.a}"><td class="r" style="width:42%">${x.w === x.h ? '<b>' : ''}${esc(club(x.h).name)}${x.w === x.h ? '</b>' : ''}</td><td class="c"><span class="pill">${x.s[0]} - ${x.s[1]}</span></td><td style="width:42%">${x.w === x.a ? '<b>' : ''}${esc(club(x.a).name)}${x.w === x.a ? '</b>' : ''}</td></tr>`).join('')
-      : r.m.map(x => `<tr class="${x.h === me() || x.a === me() ? 'me' : ''}"><td class="r" style="width:35%"><b>${esc(club(x.h).name)}</b></td><td class="c dim">v</td><td style="width:35%"><b>${esc(club(x.a).name)}</b></td><td class="r">${i < S.round + 3 ? oddsHTML(x.h === me() || x.a === me() ? me() : 0, x.h, x.a, false, 'mini', r.date) : ''}</td></tr>`).join('')}</tbody></table>`; }).join('');
+    const resRow = (x, n) => `<tr class="click ${x.h === me() || x.a === me() ? 'me' : ''}" data-rr="${n}|${x.h}|${x.a}"><td class="r" style="width:42%">${x.w === x.h ? '<b>' : ''}${esc(club(x.h).name)}${x.w === x.h ? '</b>' : ''}</td><td class="c"><span class="pill">${x.s[0]} - ${x.s[1]}</span></td><td style="width:42%">${x.w === x.a ? '<b>' : ''}${esc(club(x.a).name)}${x.w === x.a ? '</b>' : ''}</td></tr>`;
+    // a round whose games are set: each on its day and hour, in that order; one not yet set: its day and usual hour in the heading
+    const when = x => r.fx ? `<td class="small dim nw">${shortDate(mD(r, x))} ${x.ko || ''}</td>` : '';
+    const ord = r.m.slice().sort((a, b) => (mD(r, a) + (a.ko || '')).localeCompare(mD(r, b) + (b.ko || '')));
+    const part = r.res || [];
+    return `<div class="ptitle"${nx ? ' id="rnow"' : ''}>Round ${i + 1} · ${fmtDate(R0 ? R0.date : r.date)}${!R0 && !r.fx ? ` · ${koDefault(r)}` : ''}${nx ? ' <span class="tag">Next</span>' : ''}</div><table><tbody>${R0 ? R0.res.map(x => resRow(x, R0.n)).join('')
+      : ord.map(x => { const done = part.find(y => y.h === x.h && y.a === x.a); if (done) return resRow(done, i + 1).replace('<tr class="click', `<tr class="click`).replace('</tr>', r.fx ? `<td class="small dim nw">${shortDate(mD(r, x))} ${x.ko || ''}</td></tr>` : '</tr>');
+        return `<tr class="${x.h === me() || x.a === me() ? 'me' : ''}"><td class="r" style="width:35%"><b>${esc(club(x.h).name)}</b></td><td class="c dim">v</td><td style="width:35%"><b>${esc(club(x.a).name)}</b></td>${when(x)}<td class="r">${i < S.round + 3 ? oddsHTML(x.h === me() || x.a === me() ? me() : 0, x.h, x.a, false, 'mini', mD(r, x)) : ''}</td></tr>`; }).join('')}</tbody></table>`; }).join('');
   const ffTxt = S.shield && S.shield.ff ? S.shield.ff.sf.filter(x => x.res).map(x => { const r = x.res; return `<div class="ptitle">${SHIELD} · Semi-final · ${fmtDate(x.date)}</div><table><tbody><tr class="${r.h === me() || r.a === me() ? 'me' : ''}"><td class="r" style="width:42%">${r.w === r.h ? '<b>' : ''}${esc(club(r.h).name)}${r.w === r.h ? '</b>' : ''}</td><td class="c"><span class="pill">${r.s[0]} - ${r.s[1]}${r.p ? ` (${r.p[0]}-${r.p[1]} pens)` : ''}</span></td><td style="width:42%">${r.w === r.a ? '<b>' : ''}${esc(club(r.a).name)}${r.w === r.a ? '</b>' : ''}</td></tr></tbody></table>`; }).join('') : '';
   const shTxt = ffTxt + (S.shield ? (S.shield.res ? (r => `<div class="ptitle">${SHIELD} · ${fmtDate(S.shield.date)}</div><table><tbody><tr class="${r.h === me() || r.a === me() ? 'me' : ''}"><td class="r" style="width:42%"><b>${esc(club(r.h).name)}</b></td><td class="c"><span class="pill">${r.s[0]} - ${r.s[1]}${r.p ? ` (${r.p[0]}-${r.p[1]} pens)` : ''}</span></td><td style="width:42%"><b>${esc(club(r.a).name)}</b></td></tr></tbody></table>`)(S.shield.res)
     : `<div class="ptitle">${shLabel()} · ${fmtDate(S.shield.date)}</div><p class="c">${esc(club(S.shield.h).name)} v ${esc(club(S.shield.a).name)}</p>`) : '');
@@ -6984,7 +7105,7 @@ function scrComp(){
   document.querySelectorAll('[data-tk]').forEach(b => b.addEventListener('click', () => { V = { ...V, tk: b.dataset.tk }; view(); }));
   document.querySelectorAll('[data-ctab]').forEach(b => b.addEventListener('click', () => { V = { s: 'comp', tab: b.dataset.ctab }; view(); }));
   document.querySelectorAll('[data-cv]').forEach(r => r.addEventListener('click', () => go({ s: 'club', cid: +r.dataset.cv, tab: 'ov' })));
-  document.querySelectorAll('[data-rr]').forEach(r => r.addEventListener('click', () => { const [k, h, a] = r.dataset.rr.split('|').map(Number); const R0 = S.results.find(y => y.n === k), x = R0.res.find(y => y.h === h && y.a === a); go({ s: 'club', cid: h, tab: 'last', rr: { ...x, date: x.date || R0.date, comp: x.comp || D.league } }); }));
+  document.querySelectorAll('[data-rr]').forEach(r => r.addEventListener('click', () => { const [k, h, a] = r.dataset.rr.split('|').map(Number); const R0 = S.results.find(y => y.n === k) || { res: (S.rounds[k - 1] || {}).res || [] }, x = R0.res.find(y => y.h === h && y.a === a); if (!x) return; go({ s: 'club', cid: h, tab: 'last', rr: { ...x, date: x.d || x.date || R0.date, comp: x.comp || D.league } }); }));
   { const rn = $('#rnow'); if (rn && (V.tab === 'fixtures' || V.tab === 'results')) rn.scrollIntoView({ block: 'start' }); }
   document.querySelectorAll('[data-cr]').forEach(r => r.addEventListener('click', () => { const [h, a] = r.dataset.cr.split('|').map(Number); go({ s: 'club', cid: h, tab: 'last', rr: S.cup.log.flatMap(l => l.res).find(y => y.h === h && y.a === a) }); }));
   document.querySelectorAll('[data-pl]').forEach(r => r.addEventListener('click', () => go({ s: 'player', id: +r.dataset.pl })));
@@ -7037,6 +7158,7 @@ function goHoliday(until, pick, buy){
   save(); V = { s: 'news' }; view();
 }
 function autoStep(){
+  leagueCatch(); schedTick();
   const ev = events()[0]; if (!ev){ endSeason(); return false; }
   if (ev.date > S.date){ passDays(daysBetween(S.date, nextStop(ev.date))); monthly(); holidayBuy(); return true; }
   if (ev.k === 'nt'){ finishNT(null, ev.f); return true; }

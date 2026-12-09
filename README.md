@@ -1539,3 +1539,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Transfermarkt player pages and the Bundesliga and Ligue 1 start pages (9.12.2026): the new Ligue 1 values for Mayulu, Akliouche, Gouiri, Ngoy, Yassine, Brunner, Balogun, Sané, Cásseres, Mesloub and Mandza (now a centre-back), Athekame a Milan player on loan at Lyon, Jakić an Augsburg player on loan at PAOK, Seidu a Rennes player on loan at Nice, Gündoğan birth date and contract, Ligue 1 league facts.
 
 - Detailed squad pages of PSG, Monaco and Marseille (9.12.2026): every player matched, the new Ligue 1 values for 48 of them, Ibrahim Gomis (Marseille) with his full name, birth date and contract.
+
+- League rounds: a fortnight before, each game gets its own day and kick-off time the way its league spreads them, with no club playing within two days of a European or cup game. The last round kicks off all at once. The clock shows the hour and minute instead of AM and PM. The club overview shows the season in every competition, with the best and worst places the table still allows.
