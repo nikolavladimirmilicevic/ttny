@@ -1559,3 +1559,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - What we need: on the eve of a game that can settle the title, a Champions League or European place, safety, or a top-8 or top-24 place in a league phase, your assistant does the sums (a draw is enough, a win, or a win if a rival drops points), and the press ask about it.
 - Touchline shouts are real buttons, and the one your assistant suggests is ringed and labelled with his name.
 - Position training: the minutes count at the place he played in each game (taken from the match itself), not at where he stands in the side on the day of the weekly count.
+- A second leg is judged by the tie: through on aggregate (or on penalties) counts as a win for the team talk, the players and the board, whatever the score on the night, and out counts as a defeat.
