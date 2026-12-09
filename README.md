@@ -1570,3 +1570,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Last summer's friendlies no longer show in the new season's fixtures and friendlies lists, and are dropped at the turn of the season.
 - Form carries over from last season: a player's last five games of any kind (league, cups, Europe, friendlies and internationals) stay with him across the summer.
 - A renewal your staff agree is one piece of news (it says who did the deal), not two.
+- Back from injury: a friendly or an international gives back the sharpness too, not only an official game.
