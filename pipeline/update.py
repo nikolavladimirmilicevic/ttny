@@ -1358,8 +1358,11 @@ def fetch_fa_careers(meta, careers, people):
                 if len(L) == 1: pid = int(L[0])
                 else:
                     # the search takes letters, digits and spaces only ('Al-Naimat' -> 'Naimat'): the longest piece of the surname
+                    # at least 4 letters: a short surname ('Ibe') searches on the longest other part of the name
+                    parts = re.sub(r'[^A-Za-z0-9 ]', ' ', ascii_name(n)).split()
                     last = max(re.sub(r'[^A-Za-z0-9 ]', ' ', ascii_name((n.split() or [''])[-1])).split() or [''], key=len)
-                    if len(last) < 3: tried[n] = TODAY.isoformat(); ids[n] = 0; continue
+                    if len(last) < 4: last = max(parts or [''], key=len)
+                    if len(last) < 4: tried[n] = TODAY.isoformat(); ids[n] = 0; continue
                     hits = []
                     try:
                         found = api('players/profiles', search=last).get('response') or []
