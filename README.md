@@ -1587,3 +1587,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - News stickers: when two men share a name, the one whose club the story is about (and nobody if that is not clear).
 - News buttons for something already settled (a bid turned down or gone, a sale done) give way to what happened instead.
 - The league goes by date, not by round: a round put back in the calendar (Serbia, round 3 in September) waits for its day while the rounds after it are played on theirs. Before, your games after a postponed round were skipped. A game of yours left behind is played at once.
+- A league game of yours whose day passed unplayed is put back to the first day with room either side, with news of the new date.
