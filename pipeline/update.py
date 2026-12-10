@@ -1326,6 +1326,64 @@ def fetch_careers_more(top_ids, meta, careers):
         done[str(tid)] = TODAY.isoformat()
 
 
+FA_MAX = int(os.environ.get('FA_MAX', '80'))   # calls per run at most for the free agents' careers
+
+
+def fetch_fa_careers(meta, careers, people):
+    """The manager game's free agents (cm.json free_agents, Transfermarkt's list) have no API id: each is found once
+    by name (people first, at no cost, then a profile search on his surname, matched on the full name and the age,
+    the nationality where two fit), and his transfers read once (one call). meta fa_ids: name -> API id, or 0 when
+    nobody fits (tried again after 60 days). At most FA_MAX calls a run; the next run carries on."""
+    global BUDGET
+    try:
+        with open(os.path.join(ROOT, 'cm.json'), encoding='utf-8') as f:
+            fas = json.load(f).get('free_agents') or []
+    except (OSError, ValueError):
+        return
+    ids, tried = meta.setdefault('fa_ids', {}), meta.setdefault('fa_tried', {})
+    key = lambda s_: ' '.join(norm(s_ or '').replace('-', ' ').split())
+    local = {}
+    for k, e in people.items():
+        if e.get('n'): local.setdefault(key(e['n']), []).append((k, e))
+    cap, saved = used + FA_MAX, BUDGET
+    BUDGET = min(BUDGET, cap)
+    try:
+        for f in fas:
+            n, age, nat = f.get('n') or '', f.get('age') or 0, f.get('nat') or ''
+            if not n: continue
+            pid = ids.get(n)
+            if pid is None:
+                if days_old(tried.get(n)) < 60: continue
+                L = [k for k, e in local.get(key(n), []) if not e.get('age') or abs(e['age'] - age) <= 1]
+                if len(L) == 1: pid = int(L[0])
+                else:
+                    last = (n.split() or [''])[-1]
+                    if len(ascii_name(last)) < 3: tried[n] = TODAY.isoformat(); continue
+                    hits = []
+                    for x in api('players/profiles', search=ascii_name(last)).get('response') or []:
+                        pl = x.get('player') or {}
+                        full = key(f"{pl.get('firstname') or ''} {pl.get('lastname') or ''}")
+                        nm = key(pl.get('name') or '')
+                        ok_name = full == key(n) or nm == key(n) or (key(n) in full and len(key(n).split()) >= 2) or (len(n.split()) == 1 and key(n) in (nm, key(pl.get('lastname') or '')))
+                        if ok_name and (not pl.get('age') or not age or abs(pl['age'] - age) <= 1): hits.append(pl)
+                    if len(hits) > 1 and nat: hits = [h for h in hits if key(h.get('nationality') or '') == key(nat)] or hits
+                    pid = hits[0]['id'] if len(hits) == 1 else 0
+                ids[n] = pid; tried[n] = TODAY.isoformat()
+            if pid and str(pid) not in careers and days_old((meta.setdefault('fa_tr', {})).get(str(pid))) >= 60:
+                moves = []
+                for x in api('transfers', player=pid).get('response', []):
+                    for t in x.get('transfers') or []:
+                        if t.get('date'):
+                            moves.append([t['date'], ((t.get('teams') or {}).get('out') or {}).get('id'), ((t.get('teams') or {}).get('out') or {}).get('name'),
+                                          ((t.get('teams') or {}).get('in') or {}).get('id'), ((t.get('teams') or {}).get('in') or {}).get('name'), t.get('type') or ''])
+                meta['fa_tr'][str(pid)] = TODAY.isoformat()
+                if moves: careers[str(pid)] = sorted(moves, key=lambda m: m[0])
+    except OutOfBudget:
+        if BUDGET == saved: raise
+    finally:
+        BUDGET = saved
+
+
 # ---------------- build ----------------
 def fix_text(t):
     """Repair names that arrive double-encoded from the API ('CvetkoviÄ\x87' -> 'Cvetković')."""
@@ -2140,13 +2198,25 @@ def write_careers(world, careers, teams, fx=None, evs=None, pst=None):
                     cm_out.append({'id': pid, 'c': st})
     except Exception as e:   # never stops the rest
         log(f'  cm_careers.json not built: {e!r}')
-    seen2 = Counter(nm for p in cm_out for nm, *_ in p['c'])
+    # the free agents, by name (they have no id the game keeps): their clubs up to today, the last one they left last
+    cm_fa = []
+    try:
+        fa_ids = load('meta', {}).get('fa_ids') or {}
+        for n, pid in fa_ids.items():
+            mv = careers.get(str(pid)) if pid else None
+            if not mv: continue
+            st = build_st(n, None, mv)
+            if st: cm_fa.append({'n': n, 'c': st})
+    except Exception as e:
+        log(f'  free agents\' careers not built: {e!r}')
+    cm_out_fa = cm_fa
+    seen2 = Counter(nm for p in cm_out + cm_out_fa for nm, *_ in p['c'])
     have = fetch_crests([c['id'] for c in world['clubs']] + [name_id[nm] for nm, _ in seen.most_common() if nm in name_id] + [name_id[nm] for nm, _ in seen2.most_common() if nm in name_id])
     used_cr = {nm: name_id[nm] for nm in seen if name_id.get(nm) in have}
     if cm_out:
         with open(os.path.join(ROOT, 'cm_careers.json'), 'w', encoding='utf-8') as f:
-            json.dump({'updated': TODAY.isoformat(), 'cr': {nm: name_id[nm] for nm in seen2 if name_id.get(nm) in have}, 'players': cm_out}, f, ensure_ascii=False, separators=(',', ':'))
-        log(f'  cm_careers.json: {len(cm_out)} players')
+            json.dump({'updated': TODAY.isoformat(), 'cr': {nm: name_id[nm] for nm in seen2 if name_id.get(nm) in have}, 'players': cm_out, 'fa': cm_out_fa}, f, ensure_ascii=False, separators=(',', ':'))
+        log(f'  cm_careers.json: {len(cm_out)} players, {len(cm_out_fa)} free agents')
     path = os.path.join(ROOT, 'careers.json')
     try:
         with open(path, encoding='utf-8') as f:
@@ -2313,6 +2383,7 @@ def main():
             log(f'  cm.json clubs not read: {e}')
         fetch_lineups(top | set(ext_ids), fx, lu, evs, pst, first=nat_ids, until=until, subs=subs, backfill=True)
         fetch_careers_more(top_ids, meta, careers)   # last: the budget goes to the matches first
+        fetch_fa_careers(meta, careers, people)
     except OutOfBudget:
         stopped = f'Stopped after {used} calls (MAX_REQUESTS={BUDGET}). The next run continues from here.'
         log(stopped)

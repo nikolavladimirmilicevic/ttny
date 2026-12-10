@@ -6027,6 +6027,10 @@ function playerFlags(p){
 const nameCls = p => { const q = ps(p.id); return q.injD ? 'c-inj' : q.sus ? 'c-sus' : ''; };
 // how well a man plays a position, in words (the numbers behind it stay hidden, as in CM)
 const posWord = (p, x) => { const best = Math.max(...Object.keys(POSXY).filter(c => c !== 'SS').map(c => fitIn(p, c))), d = best - fitIn(p, x); return d <= 2 ? 'Natural' : d <= 5 ? 'Accomplished' : d <= 10 ? 'Competent' : d <= 18 ? 'Unconvincing' : 'Awkward'; };
+// his season at the club he is at now: a man signed in the season shows only what he has done for his new club (the
+// spells before are on his History tab). Form is his, whoever he played for, so it reads q itself
+const hq = q => { const sp = (q && q.spl || []).filter(x => x.s === S.season); if (!sp.length) return q; const tot = k => sp.reduce((t, x) => t + (x[k] || 0), 0), n1 = sp[sp.length - 1].n1;
+  return Object.assign(Object.create(q), { apps: Math.max(0, (q.apps || 0) - tot('apps')), g: Math.max(0, (q.g || 0) - tot('g')), a: Math.max(0, (q.a || 0) - tot('a')), sub: Math.max(0, (q.sub || 0) - tot('sub')), mom: Math.max(0, (q.mom || 0) - tot('mom')), lg: Math.max(0, (q.lg || 0) - tot('lg')), la: Math.max(0, (q.la || 0) - tot('la')), rt: (q.rt || []).slice(n1) }); };
 const avgRt = q => q.apps && q.rt.length ?   // no average before his first official game
   (q.rt.reduce((a, b) => a + b, 0) / q.rt.length).toFixed(1) : '-';
 const morWord = m => m >= 85 ? 'Superb' : m >= 70 ? 'Very Good' : m >= 55 ? 'Good' : m >= 40 ? 'Okay' : m >= 25 ? 'Poor' : 'Very Poor';
@@ -6048,7 +6052,7 @@ function clubSquad(cid, o){
   // by position (posKey), then the shirt number
   const CG = new Map(), lv0 = mine ? myLevel() : 0, cg = p => CG.get(p.id) || (CG.set(p.id, coachGrades(p, lv0)), CG.get(p.id));   // the coach's grades, once per man
   const keyf = { pos: p => posKey(p) + String(p.no || 999).padStart(3, '0'), num: p => p.no || 999, name: p => surname(p.n), age: p => p.age, ovr: p => -ovrNow(p),
-    cond: p => -condKey(p), mor: p => -ps(p.id).mor, form: p => -form(ps(p.id)), apps: p => -ps(p.id).apps, sub: p => -ps(p.id).sub, gls: p => -ps(p.id).g, ast: p => -ps(p.id).a, mom: p => -ps(p.id).mom,
+    cond: p => -condKey(p), mor: p => -ps(p.id).mor, form: p => -form(ps(p.id)), apps: p => -hq(ps(p.id)).apps, sub: p => -hq(ps(p.id)).sub, gls: p => -hq(ps(p.id)).g, ast: p => -hq(ps(p.id)).a, mom: p => -hq(ps(p.id)).mom,
     pick: p => { const i = t.xi.indexOf(p.id), b = t.bench.indexOf(p.id); return i >= 0 ? i : b >= 0 ? 20 + b : 99; }, abl: p => -cg(p).ab, pot: p => -cg(p).pt, yc: p => -ps(p.id).yc, rt: p => -(+avgRt(ps(p.id)) || 0), val: p => -p.val, wage: p => -S.con[p.id].w, con: p => S.con[p.id].y };
   const fl = { all: () => true, gk: p => p.prim === 'GK', def: p => GROUP[p.prim] === 'DEF', mid: p => GROUP[p.prim] === 'MID', fwd: p => GROUP[p.prim] === 'FWD', avail: p => avail(p.id), out: p => !avail(p.id), first: p => t.xi.includes(p.id) || t.bench.includes(p.id), exp: p => S.con[p.id] && S.con[p.id].y <= S.season + 1 }[filt] || (() => true);
   // loans: men here on loan from another club (their own colour, in the first team or the reserves), the club's own men
@@ -6075,13 +6079,13 @@ function clubSquad(cid, o){
   const ag = AGRP.find(g => g[0] === V.ag) || AGRP[0], AT = ag[2].filter(k => ATTR_NAME[k]);
   let head, row;
   if (view_ === 'gen'){ head = `${mine ? th('pick', 'XI') : ''}${th('name', 'Name')}${th('pos', 'Pos')}${th('age', 'Age', 'r h3')}${th('cond', 'Cond')}${th('mor', 'Morale', 'h2')}${th('form', 'Form', 'h3', 'Ratings in the last five games')}${th('rt', 'Av R', 'r h3', 'Average match rating this season')}${th('apps', 'Apps', 'r h1')}${th('gls', 'Gls', 'r h2')}${th('ast', 'Ast', 'r h1')}${th('val', 'Value', 'r h2')}${th('con', 'Contract', 'r h1')}`;
-    row = p => { const q = ps(p.id), c = S.con[p.id]; return `${mine ? `<td class="sqb">${box(p)}</td>` : ''}${nameTd(p)}<td class=""><b>${cmPosC(p)}</b></td><td class="r h3">${p.age}</td><td>${condCell(p, q)}</td><td class="small h2">${morC(q.mor)}</td><td class="h3">${formC(q)}</td><td class="r h3">${avrC(q)}</td><td class="r h1">${q.apps}${q.sub ? `<span class="dim small"> (${q.sub})</span>` : ''}</td><td class="r h2">${q.g}</td><td class="r h1">${q.a}</td><td class="r h2">${valueOf(p)}</td><td class="r h1 ${c && c.y <= S.season + 1 ? 'warn' : ''}">${c ? c.y : '-'}</td>`; }; }
+    row = p => { const q0 = ps(p.id), q = hq(q0), c = S.con[p.id]; return `${mine ? `<td class="sqb">${box(p)}</td>` : ''}${nameTd(p)}<td class=""><b>${cmPosC(p)}</b></td><td class="r h3">${p.age}</td><td>${condCell(p, q0)}</td><td class="small h2">${morC(q0.mor)}</td><td class="h3">${formC(q0)}</td><td class="r h3">${avrC(q)}</td><td class="r h1">${q.apps}${q.sub ? `<span class="dim small"> (${q.sub})</span>` : ''}</td><td class="r h2">${q.g}</td><td class="r h1">${q.a}</td><td class="r h2">${valueOf(p)}</td><td class="r h1 ${c && c.y <= S.season + 1 ? 'warn' : ''}">${c ? c.y : '-'}</td>`; }; }
   else if (view_ === 'rep' && mine){ head = `${th('pick', 'XI')}${th('name', 'Name')}${th('pos', 'Pos', 'h3')}${th('age', 'Age', 'r h3')}${th('abl', 'Ability', 'c', 'Your assistant\'s grade, against your best eleven')}${th('pot', 'Potential', 'c', 'What he can become, against your best eleven')}<th class="h2">In your side</th><th class="h3">Personality</th>`;
     row = p => { const g = cg(p); return `<td class="sqb">${box(p)}</td>${nameTd(p)}<td class="h3"><b>${cmPosC(p)}</b></td><td class="r h3">${p.age}</td><td class="c">${gradeH(g.ga)}</td><td class="c">${gradeH(g.gp)}</td><td class="small h2">${roleName(roleAt(p, rankHere(p, g.ab)))}</td><td class="small h3">${persWord(p)}</td>`; }; }
   else if (view_ === 'attr'){ head = `${mine ? th('pick', 'XI') : ''}${th('name', 'Name')}${th('pos', 'Pos')}${AT.map(k => th('a:' + k, esc(k.toUpperCase()), 'r', ATTR_NAME[k])).join('')}`;
     row = p => `${mine ? `<td class="sqb">${box(p)}</td>` : ''}${nameTd(p)}<td class="yel"><b>${p.prim}</b></td>${AT.map(k => `<td class="r av ${vcls(A(p, k))}">${showA(p, A(p, k), k)}</td>`).join('')}`; }
   else if (view_ === 'stats'){ head = `${mine ? th('pick', 'XI') : ''}${th('name', 'Name')}${th('pos', 'Pos')}${th('apps', 'Apps', 'r')}${th('sub', 'Sub', 'r h3')}${th('gls', 'Gls', 'r')}${th('ast', 'Ast', 'r')}${th('mom', 'MoM', 'r h3')}${th('yc', 'Yel', 'r h2')}<th class="r h2">Red</th>${th('form', 'Form', 'h3', 'Ratings in the last five games')}${th('rt', 'Av R', 'r')}`;
-    row = p => { const q = ps(p.id); return `${mine ? `<td class="sqb">${box(p)}</td>` : ''}${nameTd(p)}<td class="yel"><b>${p.prim}</b></td><td class="r">${q.apps}</td><td class="r h3">${q.sub}</td><td class="r">${q.g}</td><td class="r">${q.a}</td><td class="r h3">${q.mom}</td><td class="r h2">${q.yc}</td><td class="r h2">${q.rc || 0}</td><td class="h3">${formC(q)}</td><td class="r">${avrC(q)}</td>`; }; }
+    row = p => { const q0 = ps(p.id), q = hq(q0); return `${mine ? `<td class="sqb">${box(p)}</td>` : ''}${nameTd(p)}<td class="yel"><b>${p.prim}</b></td><td class="r">${q.apps}</td><td class="r h3">${q.sub}</td><td class="r">${q.g}</td><td class="r">${q.a}</td><td class="r h3">${q.mom}</td><td class="r h2">${q.yc}</td><td class="r h2">${q.rc || 0}</td><td class="h3">${formC(q0)}</td><td class="r">${avrC(q)}</td>`; }; }
   else if (view_ === 'con'){ head = `${mine ? th('pick', 'XI') : ''}${th('name', 'Name')}${th('pos', 'Pos', 'h3')}${th('age', 'Age', 'r h3')}${th('val', 'Value', 'r h3')}${th('wage', 'Wage', 'r')}${th('con', 'Expires', 'r')}<th class="h2">Status</th>`;
     row = p => { const c = S.con[p.id], yrs = c ? c.y - S.season : 9; return `${mine ? `<td class="sqb">${box(p)}</td>` : ''}${nameTd(p)}<td class="yel h3"><b>${p.prim}</b></td><td class="r h3">${p.age}</td><td class="r h3">${valueOf(p)}</td><td class="r">${wage(c.w)}</td><td class="r ${yrs <= 1 ? 'warn' : ''}">30.6.${String(c.y).slice(2)}</td><td class="small h2">${onLoan(p) ? 'On loan' : yrs <= 1 ? '<span style="color:var(--loss)">Expiring</span>' : yrs <= 2 ? '<span style="color:var(--gold)">Talks soon</span>' : '<span class="dim">Settled</span>'}</td>`; }; }
   let body;
@@ -6091,7 +6095,7 @@ function clubSquad(cid, o){
       return `<div class="stk ${out ? 'out' : ''} ${p.id === cap ? 'cap' : ''}" data-pl="${p.id}" style="--kc:${kc}"><div class="stf">${flagOf(p.nat)}${crest(p.club, 'stcr')}</div>
         <div class="stkp"><b>${p.no || ''}</b><span>${p.prim}</span>${mine ? stPick(p) : ''}</div><div class="stn"><em class="${surname(p.n).length > 11 ? 'xl' : surname(p.n).length > 8 ? 'l' : ''}">${esc(surname(p.n)).toUpperCase()}</em></div>
         <div class="sti">${out && why ? `<span class="stw">${why}</span>` : p.id === cap ? 'captain' : `${p.bd ? p.bd.slice(0, 4) : p.age}${p.ht ? ` · ${(p.ht / 100).toFixed(1).replace('.', ',')} m` : ''}`}</div>
-        <div class="stdat" title="Apps, goals, assists, average rating"><span>${q.apps} ap</span><span>${q.g} g</span><span>${q.a} a</span><b>${q.rt && q.rt.length ? avgRt(q) : '–'}</b></div>
+        ${(h => `<div class="stdat" title="Apps, goals, assists, average rating for his club this season"><span>${h.apps} ap</span><span>${h.g} g</span><span>${h.a} a</span><b>${h.rt && h.rt.length ? avgRt(h) : '–'}</b></div>`)(hq(q))}
       </div>`; };
     // picked or not: a small badge in the corner of the picture (his place, or + to pick him); a click does what the table's box does
     const stPick = p => { const i = t.xi.indexOf(p.id), b = t.bench.indexOf(p.id); return `<button class="stpk ${i >= 0 ? 'on' : b >= 0 ? 'sub' : ''}" data-sel="${p.id}" title="${i >= 0 ? 'In the side: click to take him out' : b >= 0 ? 'On the bench: click to take him out' : 'Click to pick him' + (nf ? ' (' + nf + ')' : '')}">${i >= 0 ? slots[i][0] : b >= 0 ? 'S' + (b + 1) : '+'}</button>`; };
@@ -6880,7 +6884,7 @@ function boardHTML(B){
     <div class="tbleg small dim"><span>drag a player anywhere: the position follows the spot</span><span><i class="lgp f1"></i>main</span><span><i class="lgp f2"></i>regular</span><span><i class="lgp f3"></i>occasional</span><span><i class="lgp f4"></i>not his position</span><span>${B.live ? 'bar: energy' : 'bar: condition'}</span>${B.live ? '' : ``}</div></div>`;
   const row = (id, where) => { const p = P.get(id); if (!p) return ''; const q = ps(id), e = B.live ? 100 : q.cond, out = !avail(id);
     const L5 = formL(q), fm = L5.length ? L5.reduce((a, b) => a + b, 0) / L5.length : 0, fc = rtColor(fm); void e;
-    return `<div class="tbrow ${sel === 'p:' + id ? 'sel' : ''} ${out ? 'c-out' : ''}" data-drag="p:${id}" data-drop="${where}"><span class="nm"><b class="${nameCls(p)} lk" data-lp="${id}">${esc(cmName(p.n))}</b>${playerFlags(p)}<span class="tpq"> ${cmPosC(p)}</span></span><span class="rt2" title="Average match rating this season">${(() => { const v = avgRt(q); return v === '-' ? '<span class="dim">-</span>' : `<b style="color:${rtColor(+v)}">${(+v).toFixed(1)}</b>`; })()}</span><span class="fm2" title="Form: average of the last five">${fm ? `<b style="color:${fc}">${fm.toFixed(1)}</b>` : '<span class="dim">-</span>'}</span><span class="cnd" title="Condition">${condCell(p, q, 1)}</span><button class="ib" data-prof="${id}" title="Profile">i</button></div>`; };
+    return `<div class="tbrow ${sel === 'p:' + id ? 'sel' : ''} ${out ? 'c-out' : ''}" data-drag="p:${id}" data-drop="${where}"><span class="nm"><b class="${nameCls(p)} lk" data-lp="${id}">${esc(cmName(p.n))}</b>${playerFlags(p)}<span class="tpq"> ${cmPosC(p)}</span></span><span class="rt2" title="Average match rating this season, for his club">${(() => { const v = avgRt(hq(q)); return v === '-' ? '<span class="dim">-</span>' : `<b style="color:${rtColor(+v)}">${(+v).toFixed(1)}</b>`; })()}</span><span class="fm2" title="Form: average of the last five">${fm ? `<b style="color:${fc}">${fm.toFixed(1)}</b>` : '<span class="dim">-</span>'}</span><span class="cnd" title="Condition">${condCell(p, q, 1)}</span><button class="ib" data-prof="${id}" title="Profile">i</button></div>`; };
   const rowHead = `<div class="tbrow hd"><span>Name</span><span class="rt2" title="Average match rating this season">Av R</span><span class="fm2" title="Form: average of the last five">Form</span><span title="Condition">Cond</span><span></span></div>`;
   const anyR = [...B.bench, ...B.rest].some(id => P.get(id) && ps(id).rt.length);   // pre-season: no ratings yet, so no rating columns
   const squad = `<div class="${anyR ? '' : 'nort'}">` + (B.live
@@ -7066,7 +7070,7 @@ function playerCard(p, q, con, born){
   return `<div class="born cmborn">${born}. ${nat}${past}${onLoan(p) ? `<div class="loanl">On loan at <b>${esc(p.lo)}</b> until June ${D.season + 1}</div>` : ''}${(() => { const ln = (S.loans || {})[p.id]; if (!ln) return '';
       const q2 = ps(p.id), mine2 = ln.from === me(); return `<div class="loanl">${mine2 ? '<b>Your player, out on loan</b>: ' : ''}on loan at <span class="lk" data-lc="${ln.to}"><b>${esc(club(ln.to).name)}</b></span> from <span class="lk" data-lc="${ln.from}">${esc(club(ln.from).name)}</span> until 30 June ${S.season + 1}${q2.apps ? `; ${q2.apps} game${q2.apps > 1 ? 's' : ''} there so far, ${q2.g || 0} goal${q2.g === 1 ? '' : 's'}${recentRt(q2) != null ? `, form ${recentRt(q2).toFixed(1)}` : ''}` : '. No games there yet'}.${mine2 ? ' He can be called back while a transfer window is open (Squad, Out on Loan).' : ''}</div>`; })()}</div>
     <div class="cmattr">${col(0)}${col(1)}${col(2)}</div>
-    ${q.apps ? `<div class="strip pstrip"><div>${S.season}/${String((S.season + 1) % 100).padStart(2, '0')}</div><div>Apps<b>${q.apps || '-'}</b></div><div>Gls<b>${q.apps ? q.g : '-'}</b></div><div>Asts<b>${q.apps ? q.a : '-'}</b></div><div>MoM<b>${q.apps ? q.mom : '-'}</b></div><div>Yel<b>${q.apps ? q.yc : '-'}</b></div><div>Av R<b class="avr">${q.apps ? avgRt(q) : '-'}</b></div></div>` : ''}${formSpark(q)}
+    ${(h => h.apps ? `<div class="strip pstrip"><div>${S.season}/${String((S.season + 1) % 100).padStart(2, '0')}</div><div>Apps<b>${h.apps || '-'}</b></div><div>Gls<b>${h.g}</b></div><div>Asts<b>${h.a}</b></div><div>MoM<b>${h.mom}</b></div><div>Yel<b>${q.yc}</b></div><div>Av R<b class="avr">${avgRt(h)}</b></div></div>` : '')(hq(q))}${formSpark(q)}
     <div class="pcards"><div class="pdet">${tail.map(crow).join('')}</div><div class="ppitch">${pitch}</div><div class="hexbox">${hexagon(p, kn)}</div></div>
 `;
 }
@@ -7138,7 +7142,7 @@ function scrPlayer(){
   if (tab === 'rep') body = repHTML(p);
   if (tab === 'dev') body = devHTML(p);
   if (tab === 'int') body = playerIntl(p);
-  if (tab !== 'profile' && tab !== 'hist' && q.apps) body += `<div class="strip"><div>Apps<b>${q.apps}</b></div><div>Gls<b>${q.g}</b></div><div>Asts<b>${q.a}</b></div><div>MoM<b>${q.mom}</b></div><div>Yel<b>${q.yc}</b></div><div>Av R<b>${avgRt(q)}</b></div></div>`;
+  { const h = hq(q); if (tab !== 'profile' && tab !== 'hist' && h.apps) body += `<div class="strip"><div>Apps<b>${h.apps}</b></div><div>Gls<b>${h.g}</b></div><div>Asts<b>${h.a}</b></div><div>MoM<b>${h.mom}</b></div><div>Yel<b>${q.yc}</b></div><div>Av R<b>${avgRt(h)}</b></div></div>`; }
   const list = V.list || squadOf(p.club).map(x => x.id), at = list.indexOf(p.id);
   const mine = p.club === me(), t = S.tac[me()], pickedXI = mine && t.xi.includes(p.id), pickedB = mine && t.bench.includes(p.id);
   frame(ofClub(p.club, { nav: playerNav(p), short: esc(p.n), title: `${p.no ? p.no + '. ' : ''}${esc(p.n)} <span class="bclub">(${p.club === 0 ? 'Free agent' : `<a class="bclk" data-lc="${p.club}" href="#" title="Open ${esc(fullName(p.club))}">${esc(fullName(p.club))}</a>`})</span>`,
@@ -7831,7 +7835,7 @@ function moveP(p, to, fee, note){
   if (FAP.has(p.id)) p = (S.relFA || {})[p.id] ? relUnFA(p) : faSign(p);
   const from = p.club, fc = club(from), tc = club(to);
   try { const q = S.pl[p.id]; if (q && q.apps && from){ const prev = (q.spl || []).filter(x => x.s === S.season), tot = k => prev.reduce((t, x) => t + (x[k] || 0), 0), apps = q.apps - tot('apps');   // his season so far at the club he leaves, kept as its own line
-    if (apps > 0){ q.spl = prev; q.spl.push({ s: S.season, c: from, apps, g: (q.g || 0) - tot('g'), a: (q.a || 0) - tot('a'), lg: (q.lg || 0) - tot('lg'), la: (q.la || 0) - tot('la'), n0: prev.length ? prev[prev.length - 1].n1 : 0, n1: (q.rt || []).length }); } } } catch (e) {}
+    if (apps > 0){ q.spl = prev; q.spl.push({ s: S.season, c: from, apps, g: (q.g || 0) - tot('g'), a: (q.a || 0) - tot('a'), sub: (q.sub || 0) - tot('sub'), mom: (q.mom || 0) - tot('mom'), lg: (q.lg || 0) - tot('lg'), la: (q.la || 0) - tot('la'), n0: prev.length ? prev[prev.length - 1].n1 : 0, n1: (q.rt || []).length }); } } } catch (e) {}
   if (from === me() && S.ment) S.ment = S.ment.filter(x => x.m !== p.id && x.y !== p.id);   // a man who leaves (or goes on loan) leaves his mentoring pair
   if (S.club && from === me() && to !== me() && !(S.loans || {})[p.id] || S.club && from === me() && note === 'Loan') dynLeave(p);
   try { if (S.club && note !== 'Loan' && (to === me() || from === me()) && from !== to){ socMove(p, from, to, fee); identMove(p, from, to, fee); } } catch (e) {}
@@ -8335,15 +8339,15 @@ function wireTransfer(p){
 /* ==== careers: the clubs each player has played for, with the years (the same history as the Guess Who game, from
    the data), loaded in the background. Men who were team-mates at a club get on; a player holds the clubs where he
    spent years, or came through, dear: he would happily go back to one, and for less ==== */
-let CAR = null, CARC = {};
+let CAR = null, CARC = {}, CARFA = new Map();   // CARFA: the free agents' clubs, by name (they have no API id)
 // a club in the careers by its name: the data's own club numbers first (the API's, as the game's), then by name
 const carClub = n => { const id = CARC[n]; return id != null && C.has(id) ? id : lfClub(n); };
 function carLoad(){ if (CAR || window.__car) return;   /* every player's past clubs: the manager game's own file (everyone in the game with a club before his present one), with the guess-who file under it */
   const get = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
   window.__car = Promise.all([get('careers.json'), get('cm_careers.json')]).then(([g, m]) => { const M = new Map(); CARC = {};
-    for (const d of [g, m]) if (d){ Object.assign(CARC, d.cr || {}); for (const x of d.players || []) if ((x.c || []).length) M.set(x.id, x.c); }
+    for (const d of [g, m]) if (d){ Object.assign(CARC, d.cr || {}); for (const x of d.players || []) if ((x.c || []).length) M.set(x.id, x.c); for (const x of d.fa || []) if ((x.c || []).length) CARFA.set(fold(x.n), x.c); }
     CAR = M; }); }
-const spells = p => (CAR && CAR.get(p.id)) || [];
+const spells = p => (CAR && CAR.get(p.id)) || (p && (p.fa || FAP.has(p.id)) && CARFA.get(fold(p.n))) || [];
 // team-mates before: a club both played for in the same years (not this one)
 function wereMates(a, b){ const A = spells(a), B = spells(b); if (!A.length || !B.length) return null; const now = club(a.club).name;
   for (const x of A) for (const y of B) if (x[0] === y[0] && x[0] !== now && Math.max(x[1] || 0, y[1] || 0) < Math.min(x[2] || 9999, y[2] || 9999)) return x[0]; return null; }
