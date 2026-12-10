@@ -1582,3 +1582,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A bid left in your staff's hands (or waiting on the club's answer) no longer stops Continue. The screen before kick-off sets the match up again if the side or bench changed since (the assistant naming the bench), so the line-ups shown are the ones that play.
 - A sale your staff have agreed (going through on a set day unless you stop it) no longer waits on your answer.
 - A friendly in play: your named substitutes first, then under "Also available in a friendly" the rest of the squad who may come on.
+- Every offer and negotiation happens at its table: the Transfer screens show only the door (To the negotiating table), no offer forms or bid lists of their own.
