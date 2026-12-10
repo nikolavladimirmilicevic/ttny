@@ -1589,3 +1589,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The league goes by date, not by round: a round put back in the calendar (Serbia, round 3 in September) waits for its day while the rounds after it are played on theirs. Before, your games after a postponed round were skipped. A game of yours left behind is played at once.
 - A league game of yours whose day passed unplayed is put back to the first day with room either side, with news of the new date.
 - Men out on loan at another club show only on the On loan tab, no longer in the whole squad.
+- Staff contract talks stop once the man has signed by another route (your own talks or the monthly renewals), so no false "no deal" news. The monthly renewals leave alone a man whose talks are in hand. The Contract tab says why there is nothing to talk about: signed this season, or when talks open.

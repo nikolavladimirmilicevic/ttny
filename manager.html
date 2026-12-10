@@ -7100,6 +7100,7 @@ function scrPlayer(){
       else if (out) neg = `<div class="ptitle">New Contract</div><p class="c dim">${out}</p>`;
       else neg = (S.cdeal || {})[p.id] ? cdealHTML(p) : `<div class="ptitle">New Contract</div><div class="tools" style="justify-content:center;margin:6px 0"><button class="btn y" data-hv='${JSON.stringify({ s: 'agent', id: p.id, ctx: 'renew' })}'>Sit down with ${esc(agentOf(p).n)}, his agent</button></div>${cdealHTML(p)}`;
     }
+    else if (mineP && !(S.loans || {})[p.id] && !onLoan(p)) neg = `<p class="c dim small">${ren === S.season ? `He signed this contract this season.` : `Talks about a new contract open in the last two years of this one, from the summer of ${con.y - 2}.`}</p>`;
     body = `<div class="ptitle">Contract</div><dl class="kv" style="max-width:480px;margin:0 auto"><dt>Club</dt><dd>${crest(p.club)}${esc(fullName(p.club))}</dd><dt>Wage</dt><dd>${wage(con.w)}</dd><dt>Expires</dt><dd>30.6.${String(con.y).slice(2)}${left <= 1 ? ' <span class="tag">Ends this season</span>' : ''}</dd>${mineP && roleOf(p) ? `<dt>Role</dt><dd>${roleName(roleOf(p))}</dd>` : ''}<dt>Value</dt><dd>${known(p) || mineP ? valueOf(p) : 'about ' + cash(roundFee(p.val * 1e6))}</dd><dt>Squad number</dt><dd>${p.no || '-'}</dd>${mineP ? clList(con.cl) : ''}${mineP && q.bon ? `<dt>Bonuses this season</dt><dd>${cash(q.bon)}</dd>` : ''}</dl>${mineP && con.cl && con.cl.ext && !con.cl.extUsed && left <= 1 ? `<div class="tools" style="justify-content:center"><button class="btn sm y" id="extopt">Take up the option: one more year</button></div>` : ''}${neg}`; }
   if (tab === 'con' && p.club === me() && !onLoan(p) && !(S.loans || {})[p.id] && S.con[p.id]) body += releaseHTML(p);
   if (tab === 'talk') body = talkTab(p);
@@ -7974,6 +7975,7 @@ function cdealWire(p){ const on = (sel, f) => { const el = $(sel); if (el) el.ad
 function cdealTick(){
   for (const [id0, d] of Object.entries(S.cdeal || {})){ const p = P.get(+id0), x = (S.staff || []).find(y => y.id === d.by);
     if (!p || p.club !== me() || !x){ delete S.cdeal[id0]; continue; }
+    if ((S.renew || {})[id0] === S.season && S.con[id0] && S.con[id0].y - S.season > 1){ delete S.cdeal[id0]; continue; }   // he signed already, another way
     const wo = wantsOut(p); if (wo){ delete S.cdeal[id0]; news('staff', `${x.n}: ${p.n}`, `The talks with <b>${esc(p.n)}</b> have stopped: ${esc(wo)}`, { go: [{ l: 'His Contract', v: { s: 'player', id: p.id, tab: 'con' } }] }); continue; }
     const n = negAsk(p); d.n++; const w = Math.min(d.max, Math.ceil(n.ask * (1 + Math.max(0, 14 - (x.mm || 10)) * .01 - (3 - d.n) * .03) / 500) * 500), r = offerTo(p, w, n.y, n.role, null);
     if (r.ok){ delete S.cdeal[id0]; const it = (S.news || []).find(nw => nw.d === S.date && nw.t === `${p.n} signs a new contract`); if (it && !/agreed it for you/.test(it.b || '')) it.b = `${esc(x.n)} agreed it for you. ${it.b || ''}`; }   // one piece of news, saying who did the deal
@@ -9836,7 +9838,7 @@ function cnDone(p, ctx, b, o){
   const af = Math.max(0, o.af || 0), clx = Object.keys(cl).length ? { cl } : {}, n = S.cn[p.id];
   if (ctx === 'renew'){
     S.con[p.id] = { y: S.season + o.y, w: o.w, ...clx }; clSign(p, cl); S.fin.bal -= af; S.fin.wages += af;
-    (S.renew = S.renew || {})[p.id] = S.season; (S.role = S.role || {})[p.id] = o.role; if (S.neg) delete S.neg[p.id]; if (n) n.end = 1;
+    (S.renew = S.renew || {})[p.id] = S.season; (S.role = S.role || {})[p.id] = o.role; if (S.neg) delete S.neg[p.id]; if (S.cdeal) delete S.cdeal[p.id]; if (n) n.end = 1;
     const q = ps(p.id); q.mor = clamp(q.mor + 5, 15, 100); opAdd(p.id, 2);
     news('club', `${p.n} signs a new contract`, `${esc(p.n)} has signed until 30.6.${String(S.season + o.y).slice(2)} on ${wage(o.w)}, as a ${roleName(o.role).toLowerCase()}${af ? `. His agent takes ${cash(af)}` : ''}.`, { id: p.id }); return true; }
   if (ctx === 'sign' && !b.fa && !windowOpen() && windowNext()){ b.st = 'pre'; b.preD = windowNext()[0]; b.preO = { ...o, ix: { ...(o.ix || {}) } }; if (n) n.end = 1;
@@ -11230,7 +11232,7 @@ function respTick(){
     if (made.length) news(SR, 'Mentors', `${esc((assOf() || {}).n || 'Your assistant')} has paired ${made.map(x => `<span class="lk" data-lp="${x.m.id}">${esc(x.m.n)}</span> with <span class="lk" data-lp="${x.y.id}">${esc(x.y.n)}</span>`).join(', ')}.`, { do: [['Undo', 'mentUndo', made.map(x => [x.m.id, x.y.id])]], go: [{ l: 'To the Dressing Room', v: { s: 'club', cid: me(), tab: 'dress' } }] }); }
   if (whoDoes('con') !== 'me'){ const dof = whoDoes('con') === 'dof' && dofOf(), sp = dof ? dofSpread() : assSpread(), seen = p => ovrNow(p) + (rng(`rc-${p.id}-${m}`)() * 2 - 1) * sp;
     const sq = squadOf(me()).filter(p => !onLoan(p) && !(S.loans || {})[p.id]), rank = sq.slice().sort((a, b) => seen(b) - seen(a)), done = [], tried = [];
-    for (const p of sq){ const c = S.con[p.id]; if (!c || c.y - S.season > 1 || (S.renew || {})[p.id] === S.season || wantsOut(p)) continue;
+    for (const p of sq){ const c = S.con[p.id]; if (!c || c.y - S.season > 1 || (S.renew || {})[p.id] === S.season || (S.cdeal || {})[p.id] || (S.cn && S.cn[p.id] && !S.cn[p.id].end) || wantsOut(p)) continue;
       if (rank.indexOf(p) >= 20 || p.age >= 32) continue; const n = negAsk(p); offerTo(p, Math.ceil(n.ask * (dof ? 1.05 - (dof.mm - 10) * .01 : 1.05) / 500) * 500, n.y, n.role, null); if ((S.renew || {})[p.id] === S.season) done.push(p); else tried.push(p); }
     if (done.length || tried.length) news(SR, 'Contract renewals', `${esc((dof || assOf() || {}).n || 'Your staff')}: ${done.length ? `${done.map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span> (until 30.6.${String(S.con[p.id].y).slice(2)}, ${wage(S.con[p.id].w)})`).join(', ')} signed new contracts` : ''}${done.length && tried.length ? '. ' : ''}${tried.length ? `${tried.map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`).join(', ')} turned the offer down for now` : ''}. Contracts in their last year are on the Contracts view of the squad.`, { go: [{ l: 'To the Squad', v: { s: 'club', cid: me(), tab: 'squad' } }] }); }
 }
@@ -11781,7 +11783,7 @@ function wantsOut(p){ const q = ps(p.id);
   return null; }
 function offerTo(p, w, y, role, ix){
   const n = negAsk(p), cl = clFrom(ix, w, p), need = negNeed(p, n, y, role) - clVal(p, w, y, cl, role), q = ps(p.id);
-  if (w >= need - 1){ S.con[p.id] = { y: S.season + y, w, ...(Object.keys(cl).length ? { cl } : {}) }; clSign(p, cl); (S.renew = S.renew || {})[p.id] = S.season; (S.role = S.role || {})[p.id] = role; delete S.neg[p.id];
+  if (w >= need - 1){ S.con[p.id] = { y: S.season + y, w, ...(Object.keys(cl).length ? { cl } : {}) }; clSign(p, cl); (S.renew = S.renew || {})[p.id] = S.season; (S.role = S.role || {})[p.id] = role; delete S.neg[p.id]; if (S.cdeal && S.cdeal[p.id] && S.cdeal[p.id].d !== S.date) delete S.cdeal[p.id];
     q.mor = clamp(q.mor + 5, 15, 100);
     news('club', `${p.n} signs a new contract`, `${esc(p.n)} has signed until 30.6.${String(S.season + y).slice(2)} on ${wage(w)}, as a ${roleName(role).toLowerCase()}${Object.keys(cl).length ? `, with ${Object.keys(cl).map(k => CL_OPTS[k].n.toLowerCase()).join(', ')}` : ''}.`); return { ok: true, say: 'He has signed.' }; }
   n.tries++;
