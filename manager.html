@@ -170,6 +170,12 @@ input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-r
 .chat .cwho{display:block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .cfu{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--amber);border:1px solid var(--amber);border-radius:3px;padding:0 4px;margin-right:6px;vertical-align:1px}
 .rup{width:100%;margin:4px 0 8px}.rup td{padding:3px 6px;font-size:13px}.rup td.r{text-align:right}.rup tr.me td{font-weight:700;background:color-mix(in srgb,var(--amber) 12%,transparent)}
+.nkick{display:inline-block;margin-top:14px;font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#fff;background:var(--nkc,#6B6B6B);padding:2px 7px;border-radius:3px}
+.nmsg{--nkc:#6B6B6B}.nmsg.nk-comp,.nmsg.nk-match{--nkc:#2F5D9E}.nmsg.nk-injury,.nmsg.nk-discipline{--nkc:var(--loss)}.nmsg.nk-board{--nkc:#7A5C2E}.nmsg.nk-staff,.nmsg.nk-scout{--nkc:#3E7A56}.nmsg.nk-club{--nkc:#151515}
+.nmsg h2{margin-top:6px}.nmsg .nbody p{font-size:15px;line-height:1.55;margin:0 0 10px}.nmsg .nbody ul{margin:4px 0 10px 18px}
+.nstks{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 12px}.nstk{width:118px;flex:0 0 118px}
+.ncrests{display:flex;flex-wrap:wrap;gap:16px;margin:6px 0 12px}.ncrests>span{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;font-size:12px}
+.rstory{border-left:3px solid var(--amber);padding:4px 10px;margin:8px 0;background:color-mix(in srgb,var(--amber) 8%,transparent)}.rstory b{display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--amber)}
 .intl{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}.intl>span{white-space:nowrap}
 .ovsub{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:8px 0 2px}.ovsub:first-of-type{margin-top:2px}.ovgrid>.ovc{break-inside:avoid;margin-bottom:12px;display:block}
 .ovnext{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:6px 2px 10px}.ovnext>div{flex:1;text-align:center}.ovvs{font-size:15px;margin:3px 0}
@@ -3731,9 +3737,22 @@ function clinchCheck(){ if (!S || !S.rounds || !S.rounds.length || S.done) retur
 function rupHTML(res, note){ const me0 = me();
   const rows = res.filter(x => x && x.s).map(x => { const mine = x.h === me0 || x.a === me0, w = x.w; return `<tr class="${mine ? 'me' : ''}"><td class="r">${w === x.h && x.p ? '' : ''}${crest(x.h)}${esc(club(x.h).name)}</td><td class="c" style="white-space:nowrap"><b>${x.s[0]}-${x.s[1]}</b>${x.p ? ` <span class="small dim">(${x.p[0]}-${x.p[1]} pens)</span>` : ''}</td><td>${crest(x.a)}${esc(club(x.a).name)}</td></tr>`; }).join('');
   return `${rows ? `<table class="rup"><tbody>${rows}</tbody></table>` : ''}${note ? `<p>${note}</p>` : ''}`; }
+/* the stories of a round: a shock (a side far below beating one far above), a hat-trick, a thrashing */
+function rupStories(res){ const out = [], q = id => (club(id) || {}).q || 70;
+  for (const x of res){ if (!x || !x.s || x.w == null) continue; const l = x.w === x.h ? x.a : x.h; if (q(l) - q(x.w) >= 7) out.push(['Shock of the round', `${esc(club(x.w).name)} beat ${esc(club(l).name)} ${Math.max(...x.s)}-${Math.min(...x.s)}.`]); }
+  for (const x of res){ const n = {}; for (const g of x.hs || []){ const id = g.id || g[1]; if (id) n[id] = (n[id] || 0) + 1; } for (const [id, k] of Object.entries(n)) if (k >= 3 && P.get(+id)) out.push([k >= 4 ? 'Four for one man' : 'Hat-trick', `<span class="lk" data-lp="${id}">${esc(P.get(+id).n)}</span> scores ${k} for ${esc(club(P.get(+id).club).name)}.`]); }
+  const big = res.filter(x => x && x.s && Math.abs(x.s[0] - x.s[1]) >= 4).sort((a, b) => Math.abs(b.s[0] - b.s[1]) - Math.abs(a.s[0] - a.s[1]))[0]; if (big) out.push(['Thrashing', `${esc(club(big.w || big.h).name)} win ${Math.max(...big.s)}-${Math.min(...big.s)}.`]);
+  return out.slice(0, 3).map(([h, t]) => `<div class="rstory"><b>${h}</b>${t}</div>`).join(''); }
+/* now and then, the wider story of the league: a new leader, the scoring charts every five rounds */
+function lgStories(i){ const st = standings(), lead = st[0] && st[0].id;
+  if (S.lgLead && lead && S.lgLead !== lead && i >= 3) news('comp', `${club(lead).name} go top`, `<div class="ngfx ncrests"><span data-lc="${lead}">${crest(lead, 'bigcr')}<b>${esc(club(lead).name)}</b></span></div><p>${esc(club(lead).name)} are top of ${esc(theLg(D.league))} after ${i + 1} rounds, ${st[0].pts - st[1].pts ? `${plz(st[0].pts - st[1].pts, 'points')} clear of` : 'level on points with'} ${esc(club(st[1].id).name)}.</p>`, { go: [{ l: 'The table', v: { s: 'comp', tab: 'table' } }] });
+  S.lgLead = lead;
+  if ((i + 1) % 5 === 0 && i >= 4){ const T = D.players.filter(p => LG.has(p.club) && (ps(p.id).lg || 0) > 0).sort((a, b) => (ps(b.id).lg || 0) - (ps(a.id).lg || 0)).slice(0, 5);
+    if (T.length) news('comp', `The scoring charts after ${i + 1} rounds`, `<p>${esc(T[0].n)} leads the way in ${esc(theLg(D.league))}.</p>`, { stk: T.map(p => [p.id, `${plz(ps(p.id).lg, 'goals')}`]) }); } }
 function rupLeague(i, res){ if (!LG.has(me()) || !res.length) return; const st = standings(), pos = st.findIndex(r => r.id === me()) + 1, prev = (S.posH || []).filter(x => x.s === S.season).slice(-1)[0], mv = prev ? prev.p - pos : 0;
   const top = st.slice(0, 4).map((r, k) => `${k + 1}. ${esc(club(r.id).name)} ${r.pts}`).join(', ');
-  news('comp', `${D.league}, round ${i + 1}: the results`, rupHTML(res, `Top of the table: ${top}. ${esc(club(me()).name)} are ${ordinal(pos)}${mv > 0 ? `, up ${plz(mv, 'places')}` : mv < 0 ? `, down ${plz(-mv, 'places')}` : ''}.`), { go: [{ l: 'The table', v: { s: 'comp', tab: 'table' } }] }); }
+  try { lgStories(i); } catch (e) { console.warn(e); }
+  news('comp', `${D.league}, round ${i + 1}: the results`, rupStories(res) + rupHTML(res, `Top of the table: ${top}. ${esc(club(me()).name)} are ${ordinal(pos)}${mv > 0 ? `, up ${plz(mv, 'places')}` : mv < 0 ? `, down ${plz(-mv, 'places')}` : ''}.`), { go: [{ l: 'The table', v: { s: 'comp', tab: 'table' } }] }); }
 function roundFin(){
   while (S.round < S.rounds.length){ const r = S.rounds[S.round]; if (!r.m.length || r.m.some(m => !m.p)) break;
     const res = r.res || [], i = S.round; delete r.res;
@@ -4372,7 +4391,7 @@ function finishEU(k, myM, others){
   try { if (euCompOf(me()) === k){ const mine = euTable(c), pos = mine.findIndex(x => x.id === me()) + 1;
     // a matchday spread over two or three evenings: one piece of news, filled in as the games are played
     const t = `${label}: the results`, R = S.rupEU = S.rupEU || {}, old = R[t] && daysBetween(R[t].d, S.date) <= 4 ? R[t] : null, all = [...(old ? old.res : []), ...res];
-    const body = rupHTML(all, d0.m.some(m => m.st == null) ? (pos ? `In the league phase table ${esc(club(me()).name)} are ${ordinal(pos)} of ${mine.length}. The top 8 go straight to the round of 16, 9th to 24th to the play-offs.` : '') : '');
+    const body = rupStories(all) + rupHTML(all, d0.m.some(m => m.st == null) ? (pos ? `In the league phase table ${esc(club(me()).name)} are ${ordinal(pos)} of ${mine.length}. The top 8 go straight to the round of 16, 9th to 24th to the play-offs.` : '') : '');
     const it = old && (S.news || []).find(n => n.t === t && daysBetween(n.d, S.date) <= 4);
     if (it){ it.b = body; it.d = S.date; it.tm = newsTime("comp"); it.n = 1; S.news.splice(S.news.indexOf(it), 1); S.news.unshift(it); }
     else news('comp', t, body, { go: [{ l: EU_NAME[k], v: { s: 'eu', k } }] });
@@ -5759,7 +5778,7 @@ function settingsBody(){
 function wireSettings(again){ document.querySelectorAll('[data-o] button').forEach(b => b.addEventListener('click', () => { const k = b.parentElement.dataset.o; OPT[k] = k === 'spd' ? +b.dataset.v : b.dataset.v; if (k === 'spd') SPEED = OPT.spd; saveOpt(); again(); })); }
 
 /* ---- the manager's news ---- */
-const NEWS_CATS = { all: null, staff: ['staff'], club: ['club', 'board', 'scout', 'staff'], comp: ['match'], inj: ['injury', 'discipline'] };
+const NEWS_CATS = { all: null, staff: ['staff'], club: ['club', 'board', 'scout', 'staff'], comp: ['match', 'comp'], inj: ['injury', 'discipline'] };
 // the message on the screen now, and what it still asks of you (the open answer about its player)
 function newsNow(){ if (V.s !== 'news') return null; const F = V.f || 'all', L = S.news.filter(n => !NEWS_CATS[F] || NEWS_CATS[F].includes(n.c)); return L[V.i == null ? 0 : Math.min(V.i, L.length - 1)] || null; }
 function newsAct(n){ if (!n || !n.a) return null; return pendingActs().find(x => x.v && x.v.id === n.a.id) || null; }
@@ -5771,6 +5790,19 @@ function signMore(p, from){ try { const q = ps(p.id), r = squadRank(p), f = rece
 // your own name in the news: a link to your manager profile (outside tags and other links)
 function linkMe(h){ const nm = S && S.manager; if (!nm || nm === 'The manager' || !h) return h; const e = esc(nm); let inA = 0;
   return String(h).split(/(<[^>]+>)/).map(t => { if (t.startsWith('<')){ if (/^<(a|span class="lk|b class="lk)/.test(t)) inA++; else if (/^<\/(a|span|b)>/.test(t) && inA) inA--; return t; } return inA ? t : t.split(e).join(`<span class="lk" data-lme="1">${e}</span>`); }).join(''); }
+/* the album's stickers in the news: every man a story is about, as he is in the Album tab (number, position, flag,
+   club crest, the name on his club's colour), with a caption of the story's own (goals, weeks out, a fee) */
+function stkMini(p, cap){ if (!p) return ''; const kc = inkKit(kitOf(p.club || me())), q = ps(p.id), out = q.injD || banOf(q);
+  return `<div class="stk nstk ${out ? 'out' : ''}" data-lp="${p.id}" style="--kc:${kc}"><div class="stf">${flagOf(p.nat)}${p.club ? crest(p.club, 'stcr') : ''}</div><div class="stkp"><b>${p.no || ''}</b><span>${p.prim || ''}</span></div><div class="stn"><em class="${surname(p.n).length > 11 ? 'xl' : surname(p.n).length > 8 ? 'l' : ''}">${esc(surname(p.n)).toUpperCase()}</em></div><div class="sti">${cap ? `<span class="stw">${cap}</span>` : `${p.age} · ${esc(club(p.club).name || '')}`}</div></div>`; }
+// a story with no picture of its own gets one: the men it names as stickers, or the clubs it names as crests
+function newsAuto(cur){ const b = String(cur.b || ''); if (/class="(ngfx|rup|chat|tbl|ntbl)/.test(b)) return '';
+  if (!newsAuto.nm){ newsAuto.nm = new Map(); for (const p of P.values()) if (p.n && !newsAuto.nm.has(p.n)) newsAuto.nm.set(p.n, p.id); }   // a name in bold is a man too (rumours, quotes)
+  const bold = [...b.matchAll(/<b>([^<]{4,40})<\/b>/g)].map(m => newsAuto.nm.get(m[1].trim())).filter(Boolean);
+  const ids = [...new Set([...(cur.a && cur.a.id ? [cur.a.id] : []), ...[...b.matchAll(/data-lp="(\d+)"/g)].map(m => +m[1]), ...bold])].filter(id => P.get(id));
+  if (ids.length && ids.length <= 4) return `<div class="ngfx nstks">${ids.map(id => stkMini(P.get(id))).join('')}</div>`;
+  const cl = [...new Set([...b.matchAll(/data-lc="(\d+)"/g)].map(m => +m[1]))].filter(id => C.has(id)).slice(0, 6);
+  return cl.length ? `<div class="ngfx ncrests">${cl.map(id => `<span data-lc="${id}">${crest(id, 'bigcr')}<b>${esc(club(id).name)}</b></span>`).join('')}</div>` : ''; }
+const NEWS_KIND = { staff: 'Staff report', club: 'Club', board: 'The board', scout: 'Scouting', match: 'Match', comp: 'Competitions', injury: 'Injuries', discipline: 'Discipline', social: 'Social' };
 function newsGfx(a){
   let h = '';
   if (a.card){ const c = a.card, [k1, k2] = kitOf(c.h), [q1, q2] = c.a !== c.h ? kitVs(c.a, c.h) : kitOf(c.a), gl = sd => (c.hs || []).filter(g => g[0] === sd).map(g => `${esc(surname((P.get(g[1]) || { n: '?' }).n))} ${g[2]}'`).join(', ');
@@ -5778,6 +5810,7 @@ function newsGfx(a){
       <div class="sc"><span>${gl('h')}</span><span>${gl('a')}</span></div>${c.p ? `<div class="c small"><b>${c.p[0]}-${c.p[1]} on penalties</b></div>` : ''}
       ${c.st ? `<div class="nst">${[['Possession', c.st.poss, '%'], ['Shots', c.st.sh], ['On target', c.st.sot], ['xG', c.st.xg]].filter(x => x[1]).map(([n, v, u]) => { const t = (+v[0] || 0) + (+v[1] || 0) || 1; return `<div><span>${typeof v[0] === 'number' && n === 'xG' ? v[0].toFixed(1) : v[0]}${u || ''}</span><i><em style="width:${Math.round(100 * (+v[0] || 0) / t)}%;background:${k1}"></em><em style="width:${Math.round(100 * (+v[1] || 0) / t)}%;background:${q1}"></em></i><span>${typeof v[1] === 'number' && n === 'xG' ? v[1].toFixed(1) : v[1]}${u || ''}</span><small>${n}</small></div>`; }).join('')}</div>` : ''}</div>`; }
   if (a.tbl){ h += `<table class="ngfx ntbl"><thead><tr><th></th><th></th><th>Club</th><th class="r">P</th><th class="r">GD</th><th class="r">Pts</th></tr></thead><tbody>${a.tbl.map(([pos, id, pl, gd, pts, mv]) => `<tr class="${id === me() ? 'me' : ''}"><td class="r">${pos}</td><td class="c">${mv > 0 ? `<span style="color:#2E9E5B" title="Up ${mv}">▲</span>` : mv < 0 ? `<span style="color:#D0453A" title="Down ${-mv}">▼</span>` : '<span class="dim">•</span>'}</td><td><span class="ntc">${crest(id, 'dcr')}<span class="lk" data-lc="${id}">${esc(club(id).name)}</span></span></td><td class="r">${pl}</td><td class="r">${gd > 0 ? '+' : ''}${gd}</td><td class="r"><b>${pts}</b></td></tr>`).join('')}</tbody></table>`; }
+  if (a.stk){ h += `<div class="ngfx nstks">${a.stk.map(([id, cap]) => stkMini(P.get(id), cap)).join('')}</div>`; }
   if (a.cards){ h += `<div class="ngfx ncards">${a.cards.map(id => { const p = P.get(id); if (!p) return ''; const [k1, k2] = kitOf(p.club), q = ps(p.id), f = recentRt(q);
     return `<div class="ncrd" data-lp="${p.id}" style="--k1:${k1};--k2:${k2}"><div class="top"><span class="no">${p.no || '•'}</span><span class="pos">${cmPos(p.pos, p)}</span></div><b>${esc(p.n)}</b><span class="small">${p.age} · ${flag(p.nat)}${esc(p.nat || '')}</span><span class="small">${crest(p.club)} ${esc(club(p.club).name)}</span><span class="small dim">${known(p) || p.club === me() ? valueOf(p) : 'about ' + cash(roundFee(p.val * 1e6))}${f != null ? ` · form ${f.toFixed(1)}` : ''}</span></div>`; }).join('')}</div>`; }
   if (a.mv){ const m = a.mv, p = P.get(m.id); if (p){ const [f1] = kitOf(m.from), [t1] = kitOf(m.to);
@@ -5897,7 +5930,7 @@ function scrNews(){
     onTab: t => { if (['media', 'trans', 'jobs', 'rec'].includes(t)){ go(t === 'media' ? { s: 'manager', tab: 'con' } : t === 'trans' ? { s: 'transfers' } : t === 'jobs' ? { s: 'managers', tab: 'jobs' } : { s: 'records' }); return; } V = { s: 'news', f: t }; view(); },
     tools: `<span style="flex:1"></span><button class="btn sm" id="nextun" ${S.news.some(n => n.n) ? '' : 'disabled'}>Next Unread</button>`,
     body: L.length ? `<div class="nl">${L.map((n, j) => `<div data-i="${j}" class="${j === i ? 'on' : ''} ${n.n ? 'new' : ''}"><span>${WD[new Date(n.d + 'T12:00:00Z').getUTCDay()].slice(0, 3)} ${shortDate(n.d)}</span><span>${n.tm || slot(n)}</span><b>${esc(n.t)}</b></div>`).join('')}</div>
-      <div class="nmsg"><h2>${linkMe(esc(cur.t))}</h2>${newsAct(cur) ? `<div class="nact"><span>Needs your answer</span><button class="btn sm go" id="nact">${newsAct(cur).btn}</button></div>` : ''}${cur.by ? `<p class="small dim">From ${esc(cur.by)}, for the board</p>` : ''}${cur.go || cur.do ? `<div class="tools" style="margin:6px 0 10px">${(cur.do || []).map((g, k) => `<button class="btn sm y" data-ndo="${k}" ${cur.dn ? 'disabled' : ''}>${esc(g[0])}</button>`).join('')}${(cur.go || []).map((g, k) => `<button class="btn sm" data-ngo="${k}">${esc(g.l)}</button>`).join('')}${cur.dn ? `<span class="small dim">${esc(cur.dn)}</span>` : ''}</div>` : ''}${cur.a && cur.a.xi ? totwHTML(cur.a, cur.t) : ''}${cur.a && !cur.a.xi ? newsGfx(cur.a) : ''}${cur.a && cur.a.xi ? '' : /<br>/.test(cur.b) ? `<p>${linkMe(cur.b)}</p>` : ''}${(cur.a && cur.a.xi || /<br>/.test(cur.b) ? '' : String(linkMe(cur.b))).split(/(?<=\.)\s+(?=[A-Z])/).reduce((a, s, k) => { if (k % 2 === 0) a.push(s); else a[a.length - 1] += ' ' + s; return a; }, []).filter(p => p.trim()).map(p => `<p>${p}</p>`).join('')}</div>` : '<p class="empty">No news.</p>',
+      <div class="nmsg nk-${cur.c}"><div class="nkick">${NEWS_KIND[cur.c] || 'News'}</div><h2>${linkMe(esc(cur.t))}</h2>${newsAct(cur) ? `<div class="nact"><span>Needs your answer</span><button class="btn sm go" id="nact">${newsAct(cur).btn}</button></div>` : ''}${cur.by ? `<p class="small dim">From ${esc(cur.by)}, for the board</p>` : ''}${cur.go || cur.do ? `<div class="tools" style="margin:6px 0 10px">${(cur.do || []).map((g, k) => `<button class="btn sm y" data-ndo="${k}" ${cur.dn ? 'disabled' : ''}>${esc(g[0])}</button>`).join('')}${(cur.go || []).map((g, k) => `<button class="btn sm" data-ngo="${k}">${esc(g.l)}</button>`).join('')}${cur.dn ? `<span class="small dim">${esc(cur.dn)}</span>` : ''}</div>` : ''}${cur.a && cur.a.xi ? totwHTML(cur.a, cur.t) : ''}${cur.a && !cur.a.xi ? newsGfx(cur.a) : ''}${cur.a && (cur.a.xi || cur.a.card || cur.a.cards || cur.a.stk || cur.a.mv || cur.a.tbl) ? '' : newsAuto(cur)}${cur.a && cur.a.xi ? '' : /<br>|<(table|div|ul|p)[\s>]/.test(cur.b) ? `<div class="nbody">${linkMe(cur.b)}</div>` : ''}${(cur.a && cur.a.xi || /<br>|<(table|div|ul|p)[\s>]/.test(cur.b) ? '' : String(linkMe(cur.b))).split(/(?<=\.)\s+(?=[A-Z])/).reduce((a, s, k) => { if (k % 2 === 0) a.push(s); else a[a.length - 1] += ' ' + s; return a; }, []).filter(p => p.trim()).map(p => `<p>${p}</p>`).join('')}</div>` : '<p class="empty">No news.</p>',
     next: i < L.length - 1 ? () => { V = { ...V, i: i + 1 }; view(); } : null });
   document.querySelectorAll('.nl [data-i]').forEach(d => d.addEventListener('click', () => { V = { ...V, i: +d.dataset.i }; view(); }));
   const na = $('#nact'); if (na) na.addEventListener('click', () => { const a = newsAct(cur); if (a) go(a.v); });
