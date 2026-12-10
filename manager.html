@@ -2293,6 +2293,12 @@ function schedRound(i, only){
 // each day: the rounds of the coming fortnight get their days and times, and a set game that now clashes with a European or
 // cup game (a draw made since) moves to a slot clear of it
 function schedTick(){ if (!S || !S.rounds) return;
+  if (S.lc && !S.lc.mw){ S.lc.mw = 1; try { const near = d => S.rounds.some(r => r.m.some(m => !m.p && Math.abs(daysBetween(mD(r, m), d)) <= 1)), W = intlWindows(S.season), soft = d => near(d) || W.some(([a, b]) => d >= a && d <= b) || (S.cupDates || []).includes(d);
+    const euD = new Set(); if (euOn()) for (const c of Object.values(S.eu.c)) for (const x of c.days) if (!x.res) for (const k of [-1, 0, 1]) euD.add(day(x.d, k));
+    for (let i = S.lc.stage; i < S.lc.dates.length - 1; i++){ const d = S.lc.dates[i], w = wdOf(d); if (w === 2 || w === 3 || d <= S.date) continue;
+      const mineB = busyDays(me()).filter(x => x !== d), soft2 = x => soft(x) || mineB.some(y => Math.abs(daysBetween(x, y)) <= 1);   // never the day before or after a game of yours
+      const e = lcMid(d, x => soft2(x) || euD.has(x), soft2, day(S.date, 1)); if (e && (i + 1 >= S.lc.dates.length || e < S.lc.dates[i + 1])){ S.lc.dates[i] = e;
+        const mine = S.lc.alive.concat(i === 1 ? S.lc.wait : []).includes(me()); if (mine) news('comp', `${LC}: a new date`, `The ${LC} ${LC_NAMES[i]} will be played on ${fmtDate(e)}, in midweek.`); } } } catch (e) { console.warn(e); } }
   // a game of yours whose day has passed unplayed (a save from before the league went by date): put back to the first day with room either side
   for (let i = S.round; i < S.rounds.length; i++){ const r = S.rounds[i]; for (const m of r.m) if (!m.p && (m.h === me() || m.a === me()) && mD(r, m) < S.date){
     const busy = [m.h, m.a].flatMap(c => busyDays(c)); let d = day(S.date, 2); for (let k = 0; k < 40 && busy.some(x => Math.abs(daysBetween(x, d)) < 3); k++) d = day(d, 1);
@@ -3285,6 +3291,12 @@ function finishShield(myM){
    between two Championship clubs is settled in the background from their strength; any tie with a league club is a
    full match, live if it is yours. Level after 90 minutes: penalties */
 const LC = 'League Cup', LC_NAMES = ['Second Round', 'Third Round', 'Fourth Round', 'Quarter-final', 'Semi-final', 'Final'];
+// a League Cup round before the final is a midweek game: a Wednesday or a Tuesday, the nearest free one (a Wednesday first,
+// so a club out on the Thursday before still has its weekend game three days either side). busy: every clash, soft: the
+// clashes that matter most (an international window, a league weekend, the other cup), used when nothing clears them all
+function lcMid(d, busy, soft, after){ const C0 = [];
+  for (let k = -21; k <= 21; k++){ const e = day(d, k), w = wdOf(e); if ((w === 2 || w === 3) && (!after || e > after)) C0.push([Math.abs(k) + (w === 2 ? .5 : 0), e]); }
+  C0.sort((a, b) => a[0] - b[0]); return (C0.find(([, e]) => !busy(e)) || C0.find(([, e]) => !soft(e)) || [])[1] || null; }
 function lcSetup(){
   if (!hasCh() || !HL().lc){ S.lc = null; return; }
   const y = S.season, want = [`${y}-08-26`, `${y}-09-23`, `${y}-10-28`, `${y}-12-16`, `${y + 1}-01-20`, `${y + 1}-03-14`];
@@ -3293,7 +3305,9 @@ function lcSetup(){
   const euD = new Set(); if (euOn()) for (const c of Object.values(S.eu.c)) for (const x of c.days) for (const k of [-1, 0, 1]) euD.add(day(x.d, k));
   const near = d => S.rounds.some(r => Math.abs(daysBetween(r.date, d)) <= 1);   // not the day before or after a league round
   const busy = d => inWin(d) || near(d) || (S.cupDates || []).includes(d) || (S.shield && S.shield.date === d) || euD.has(d);
-  const dates = want.map(d => { if (!busy(d)) return d; for (const k of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]){ const e = day(d, k); if (!busy(e)) return e; }
+  const soft = d => inWin(d) || near(d) || (S.cupDates || []).includes(d) || (S.shield && S.shield.date === d);
+  const dates = want.map((d, i) => { if (i < want.length - 1){ const e = lcMid(d, busy, soft); if (e) return e; }   // the rounds before the final: midweek
+    if (!busy(d)) return d; for (const k of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]){ const e = day(d, k); if (!busy(e)) return e; }
     const w = W.find(([a, b]) => d >= a && d <= b); if (w) for (let k = 1; k < 21; k++){ const e = day(w[1], k); if (!busy(e)) return e; } return d; });
   S.lc = { stage: 0, alive: D.second.clubs.map(c => c.id), wait: D.clubs.map(c => c.id), dates, log: [] };
 }

@@ -1593,3 +1593,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - In a friendly the bench is one list: your named substitutes first, then the rest of the fit squad, with no heading between them.
 - A bench for each kind of match: league and domestic cups by the league rule, Europe twelve, friendlies twelve. Each keeps its own substitutes, and the Tactics screen shows the bench for your next match (for league and cups, Europe or friendlies). A new kind is filled by the assistant the first time.
 - When the first team runs out for a bench (twelve places, men hurt), the assistant fills the rest with reserves, so a full bench stays full.
+- League Cup rounds before the final are midweek games, a Wednesday first, then a Tuesday, the nearest one clear of an international window, a league weekend and European nights. In a running save a weekend round moves once to midweek (never the day before or after a game of yours), with news of the new date.
