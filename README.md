@@ -1590,3 +1590,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A league game of yours whose day passed unplayed is put back to the first day with room either side, with news of the new date.
 - Men out on loan at another club show only on the On loan tab, no longer in the whole squad.
 - Staff contract talks stop once the man has signed by another route (your own talks or the monthly renewals), so no false "no deal" news. The monthly renewals leave alone a man whose talks are in hand. The Contract tab says why there is nothing to talk about: signed this season, or when talks open.
+- In a friendly the bench is one list: your named substitutes first, then the rest of the fit squad, with no heading between them.
