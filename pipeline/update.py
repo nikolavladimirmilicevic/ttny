@@ -1357,10 +1357,17 @@ def fetch_fa_careers(meta, careers, people):
                 L = [k for k, e in local.get(key(n), []) if not e.get('age') or abs(e['age'] - age) <= 1]
                 if len(L) == 1: pid = int(L[0])
                 else:
-                    last = (n.split() or [''])[-1]
-                    if len(ascii_name(last)) < 3: tried[n] = TODAY.isoformat(); continue
+                    # the search takes letters, digits and spaces only ('Al-Naimat' -> 'Naimat'): the longest piece of the surname
+                    last = max(re.sub(r'[^A-Za-z0-9 ]', ' ', ascii_name((n.split() or [''])[-1])).split() or [''], key=len)
+                    if len(last) < 3: tried[n] = TODAY.isoformat(); ids[n] = 0; continue
                     hits = []
-                    for x in api('players/profiles', search=ascii_name(last)).get('response') or []:
+                    try:
+                        found = api('players/profiles', search=last).get('response') or []
+                    except OutOfBudget:
+                        raise
+                    except Exception as e:   # one bad name never stops the run
+                        log(f'  free agent {n}: {e!r}'); tried[n] = TODAY.isoformat(); continue
+                    for x in found:
                         pl = x.get('player') or {}
                         full = key(f"{pl.get('firstname') or ''} {pl.get('lastname') or ''}")
                         nm = key(pl.get('name') or '')
@@ -1371,7 +1378,13 @@ def fetch_fa_careers(meta, careers, people):
                 ids[n] = pid; tried[n] = TODAY.isoformat()
             if pid and str(pid) not in careers and days_old((meta.setdefault('fa_tr', {})).get(str(pid))) >= 60:
                 moves = []
-                for x in api('transfers', player=pid).get('response', []):
+                try:
+                    tr = api('transfers', player=pid).get('response', [])
+                except OutOfBudget:
+                    raise
+                except Exception as e:
+                    log(f'  free agent {n}: {e!r}'); continue
+                for x in tr:
                     for t in x.get('transfers') or []:
                         if t.get('date'):
                             moves.append([t['date'], ((t.get('teams') or {}).get('out') or {}).get('id'), ((t.get('teams') or {}).get('out') or {}).get('name'),
