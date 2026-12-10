@@ -1033,7 +1033,18 @@ const capMsg = c => posCap(c) === 1 ? `There is already ${aPos(c)}.` : `No more 
    in their less played ones, and only then the better player. Solved exactly (Hungarian method). A position he is
    not registered in is used only when no squad member can fill it (injuries, bans). */
 // the matchday squad: eleven and nine substitutes, five of whom may come on (Premier League Rule L.29)
-let BENCH = 9;
+let BENCH = 9, BENCH0 = 9;
+/* ---- a bench for each kind of match: league and domestic cups by the league's rule, Europe twelve (UEFA's rule),
+   friendlies twelve (eleven changes are allowed). Each kind keeps its own named substitutes: the one in use is the one
+   for your next match, the others wait in t.bset ---- */
+const benchKind = c => /friendly/i.test(String(c || '')) ? 'fr' : isEuComp(c) ? 'eu' : 'dom';
+const benchSize = k => k === 'eu' || k === 'fr' ? Math.max(12, BENCH0) : BENCH0;
+const BENCH_LBL = { dom: 'league and cups', eu: 'Europe', fr: 'friendlies' };
+function benchNext(){ try { const nf = nextFixture(me()); return nf ? (nf.fr ? 'fr' : benchKind(nf.comp)) : 'dom'; } catch (e) { return 'dom'; } }
+function benchSync(k){ if (!S || !S.tac || CTX) return; const t = S.tac[me()]; if (!t) return; k = k || benchNext(); BENCH = benchSize(k); t.bk = t.bk || 'dom';
+  if (t.bk !== k){ (t.bset = t.bset || {})[t.bk] = t.bench.slice(); const sv = t.bset[k]; t.bench = (sv || t.bench).filter(id => P.get(id) && P.get(id).club === me() && !t.xi.includes(id)).slice(0, BENCH); t.bk = k;
+    if (!sv || t.bench.length < BENCH) try { fillRest(me()); } catch (e) {} }
+  else if (t.bench.length > BENCH) t.bench = t.bench.slice(0, BENCH); }
 const isWeak0 = (p, code) => { if (!p.pc) return code !== p.prim; const i = p.pos.indexOf(code); return i < 0 || p.pc[i] <= Math.max(...p.pc) / 2; };
 const isWeak = (p, code) => typeof posLvl === 'function' && S && S.pl ? posLvl(p, code) < 2 : isWeak0(p, code);
 function fitTier(p, code){ const r = p.pos.indexOf(code), lv = typeof posLvl === 'function' && S && S.pl ? Math.floor(posLvl(p, code) + 1e-9) : 0;
@@ -2913,10 +2924,11 @@ const LG_STYLE = { ESP: { g: .84, c: 1.38, r: 2.7 }, ITA: { g: .9, c: 1.17, r: 2
 function newMatch(h, a, opts = {}){
   const cond = opts.cond || matchConditions(h, a, opts.date || S.date);
   const M = { h, a, min: 0, add1: 1 + Math.floor(Math.random() * 3), add2: 2 + Math.floor(Math.random() * 4), half: 1, feed: [], over: false, live: !!opts.live, cup: opts.cup || null, noPens: !!opts.noPens, agg: opts.agg || null, neutral: !!opts.neutral, mom: null, hs: [], zones: [], inc: [], ...cond };
-  { const b0 = BANK; BANK = isEuComp(opts.cup) ? 'eu' : 'dom'; try { ROT = { cup: opts.cup, h, a }; M.H = sideOf(h, true); M.A = sideOf(a, false); } finally { BANK = b0; ROT = null; } }
+  { const b0 = BANK, n0 = BENCH, bk = benchKind(opts.cup); BANK = isEuComp(opts.cup) ? 'eu' : 'dom'; if (h === me() || a === me()) benchSync(bk); BENCH = benchSize(bk);
+    try { ROT = { cup: opts.cup, h, a }; M.H = sideOf(h, true); M.A = sideOf(a, false); } finally { BANK = b0; ROT = null; if (h !== me() && a !== me()) BENCH = n0; } }
   for (const [sd, op] of [[M.H, a], [M.A, h]]) if (sd.cid !== me() && !ntOfC(sd.cid)) try { aiPlan(sd, op); } catch (e) {}
   // a club friendly: everyone fit who is not in the eleven can come on (a bench of up to 12), so all eleven changes are possible
-  if (subMax(M) > 6) for (const sd of [M.H, M.A]){ sd.bench0 = sd.bench.length; const used = new Set([...sd.on.map(x => x.id != null ? x.id : x), ...sd.bench]); const more = squadOf(sd.cid).filter(p => !used.has(p.id) && avail(p.id) && !onLoan(p)).map(p => p.id); sd.bench = [...sd.bench, ...more].slice(0, 12); }
+  if (subMax(M) > 6) for (const sd of [M.H, M.A]){ if (sd.cid === me()) continue; const used = new Set([...sd.on.map(x => x.id != null ? x.id : x), ...sd.bench]); const more = squadOf(sd.cid).filter(p => !used.has(p.id) && avail(p.id) && !onLoan(p)).map(p => p.id); sd.bench = [...sd.bench, ...more].slice(0, 12); }
   M.derby = derbyOf(h, a);
   // the country's football: Spain and Italy tighter and more cards, Germany more open (a domestic match; Europe and friendlies as they come)
   M.sty = !isEuComp(opts.cup) && !/friendly/i.test(String(opts.cup || '')) && typeof h === 'number' ? LG_STYLE[(club(h) || {}).ctry || 'ENG'] || null : null;
@@ -5194,6 +5206,7 @@ function view(){
   if (!D) return;
   if (!S || SETUP_OPEN){ viewSetup(); return; }
   CTX = LIVE && LIVE.nt && !LIVE.peek ? LIVE.ntC : null;
+  if (!LIVE) benchSync();
   if (LIVE && !LIVE.peek){ viewMatch(); return; }
   const SCR = { home: scrHome, press: scrPress, talk: scrTalk, deal: scrDeal, sale: scrSale, agent: scrAgent, event: scrEvent, deadline: scrDeadline, nt: scrNT, ntjob: scrNTJob, holiday: scrHoliday, friendlies: scrFriendlies, nation: scrNation, news: scrNews, club: scrClub, player: scrPlayer, comp: scrComp, awl: scrAway, eu: scrEU, clubs: scrClubs, find: scrFind, manager: scrManager, options: scrOptions, compare: scrCompare, managers: scrManagers, records: scrRecords, review: scrReview, transfers: scrTransfers, resp: scrResp, onboard: scrOnboard, coach: scrCoach, staffp: scrStaffP, person: scrPerson };
   if (typeof SCR[V.s] !== 'function') V = { s: 'home' };   // an old or unknown screen: home
@@ -6860,7 +6873,7 @@ function boardHTML(B){
       return (A.map(id => row(id, 'bench')).join('') || (X.length ? '' : '<p class="empty">Nobody left on the bench.</p>')) + X.map(id => row(id, 'bench')).join(''); })()}
        ${(B.us.subbed || []).length ? `<div class="ptitle">Substituted</div><table class="small"><tbody>${B.us.subbed.map(([o, n, m]) => { const po = P.get(o), pn = P.get(n); return po ? `<tr><td class="dim" style="width:46px">${m}'</td><td><b>${esc(cmName(po.n))}</b> <span class="dim">off for</span> ${pn ? esc(cmName(pn.n)) : ''}</td><td class="r">${(B.us.rate || {})[o] != null ? `<b style="color:${rtColor(clamp(6.3 + B.us.rate[o], 1, 10))}">${clamp(6.3 + B.us.rate[o], 1, 10).toFixed(1)}</b>` : ''}</td></tr>` : ''; }).join('')}</tbody></table>` : ''}
        <p class="small dim">Drag a substitute onto a player on the pitch to bring him on, or tap one and then the other. Drag one player onto another to swap their places.</p>`
-    : `<div class="ptitle">Substitutes <span class="pill">${B.bench.length}/${BENCH}</span></div>${rowHead}<div class="tbzone" data-drop="bench">${B.bench.map(id => row(id, 'bench')).join('') || '<p class="small dim">Drag players here.</p>'}</div>
+    : `<div class="ptitle">Substitutes <span class="pill">${B.bench.length}/${BENCH}</span>${CTX ? '' : ` <span class="small dim" title="Each kind of match keeps its own substitutes: this is the bench for your next match">for ${BENCH_LBL[(S.tac[me()] || {}).bk || 'dom']}</span>`}</div>${rowHead}<div class="tbzone" data-drop="bench">${B.bench.map(id => row(id, 'bench')).join('') || '<p class="small dim">Drag players here.</p>'}</div>
        <div class="ptitle">Not in the squad</div><div class="tbzone" data-drop="rest">${B.rest.map(id => row(id, 'rest')).join('')}</div>`) + '</div>';
   const seg = (key, Lb) => `<span class="seg" data-tk="${key}">${Lb.map((n, i) => `<button data-v="${i}" class="${(t[key] ?? 1) === i ? 'on' : ''}">${n}</button>`).join('')}</span>`;
   const tog = (k, n) => `<button class="tog ${t[k] ? 'on' : ''}" data-ttg="${k}">${t[k] ? '✓' : '·'} ${n}</button>`;
@@ -13248,7 +13261,7 @@ function run(){
   else try { const r = await fetch('world.json'); if (r && r.ok) worldAdd(await r.json()); } catch (e) { console.warn('world.json', e); }
   euLoad();
   if (D.cup && (D.cup.rounds || []).length >= 5){ CUP_NAMES = D.cup.rounds.slice(-6).map(r => r[0]); CUP = D.cup.name || 'Cup'; }
-  if (D.rules && D.rules.bench) BENCH = D.rules.bench;
+  if (D.rules && D.rules.bench) BENCH = BENCH0 = D.rules.bench;
   adopt(await loadSave());
   if (S) liveLoad();
   view();
