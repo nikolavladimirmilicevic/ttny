@@ -1592,3 +1592,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Staff contract talks stop once the man has signed by another route (your own talks or the monthly renewals), so no false "no deal" news. The monthly renewals leave alone a man whose talks are in hand. The Contract tab says why there is nothing to talk about: signed this season, or when talks open.
 - In a friendly the bench is one list: your named substitutes first, then the rest of the fit squad, with no heading between them.
 - A bench for each kind of match: league and domestic cups by the league rule, Europe twelve, friendlies twelve. Each keeps its own substitutes, and the Tactics screen shows the bench for your next match (for league and cups, Europe or friendlies). A new kind is filled by the assistant the first time.
+- When the first team runs out for a bench (twelve places, men hurt), the assistant fills the rest with reserves, so a full bench stays full.
