@@ -1585,3 +1585,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Every offer and negotiation happens at its table: the Transfer screens show only the door (To the negotiating table), no offer forms or bid lists of their own.
 - Press: a pre-match conference before every competitive game (not some), and a conference left half-made can no longer block the ones after it.
 - News stickers: when two men share a name, the one whose club the story is about (and nobody if that is not clear).
+- News buttons for something already settled (a bid turned down or gone, a sale done) give way to what happened instead.
