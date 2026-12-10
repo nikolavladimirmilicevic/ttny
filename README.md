@@ -1580,3 +1580,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - News: the up and down arrows walk the list of messages.
 - News: clubs a story is about appear as stickers too, the size of the men's (flag, a large crest, the name on the club's colour, its place in the table), found in the headline, in bold or in links.
 - A bid left in your staff's hands (or waiting on the club's answer) no longer stops Continue. The screen before kick-off sets the match up again if the side or bench changed since (the assistant naming the bench), so the line-ups shown are the ones that play.
+- A sale your staff have agreed (going through on a set day unless you stop it) no longer waits on your answer.
