@@ -169,6 +169,7 @@ input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-r
 .chat .cn{align-self:center;font-size:12px;font-style:italic;color:var(--muted);text-align:center;max-width:85%}
 .chat .cwho{display:block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .cfu{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--amber);border:1px solid var(--amber);border-radius:3px;padding:0 4px;margin-right:6px;vertical-align:1px}
+.rup{width:100%;margin:4px 0 8px}.rup td{padding:3px 6px;font-size:13px}.rup td.r{text-align:right}.rup tr.me td{font-weight:700;background:color-mix(in srgb,var(--amber) 12%,transparent)}
 .intl{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}.intl>span{white-space:nowrap}
 .ovsub{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:8px 0 2px}.ovsub:first-of-type{margin-top:2px}.ovgrid>.ovc{break-inside:avoid;margin-bottom:12px;display:block}
 .ovnext{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:6px 2px 10px}.ovnext>div{flex:1;text-align:center}.ovvs{font-size:15px;margin:3px 0}
@@ -3725,11 +3726,19 @@ function clinchCheck(){ if (!S || !S.rounds || !S.rounds.length || S.done) retur
     if (!Z.ucl) done('eur', q.ucl + (q.uel || 0) + (q.uecl || 0), 'European football secured', `${esc(club(me()).name)} will finish high enough for a European place next season.`); }
   if (!Z.ucl && !Z.eur && m.pos > n / 2) done('safe', n - dn, 'Safe', `${esc(club(me()).name)} cannot go down now: ${lg} football next season is secured.`);
   if (!Z.down && m.best > n - dn){ Z.down = 1; news('club', 'Relegated', `${esc(club(me()).name)} can no longer climb out of the bottom ${dn}. The club will go down at the end of the season.`); } }
+/* the round-up: when a round of a competition you are in is over, every result in one piece of news, your game in bold,
+   and where it leaves the table (or who is through) */
+function rupHTML(res, note){ const me0 = me();
+  const rows = res.filter(x => x && x.s).map(x => { const mine = x.h === me0 || x.a === me0, w = x.w; return `<tr class="${mine ? 'me' : ''}"><td class="r">${w === x.h && x.p ? '' : ''}${crest(x.h)}${esc(club(x.h).name)}</td><td class="c" style="white-space:nowrap"><b>${x.s[0]}-${x.s[1]}</b>${x.p ? ` <span class="small dim">(${x.p[0]}-${x.p[1]} pens)</span>` : ''}</td><td>${crest(x.a)}${esc(club(x.a).name)}</td></tr>`; }).join('');
+  return `${rows ? `<table class="rup"><tbody>${rows}</tbody></table>` : ''}${note ? `<p>${note}</p>` : ''}`; }
+function rupLeague(i, res){ if (!LG.has(me()) || !res.length) return; const st = standings(), pos = st.findIndex(r => r.id === me()) + 1, prev = (S.posH || []).filter(x => x.s === S.season).slice(-1)[0], mv = prev ? prev.p - pos : 0;
+  const top = st.slice(0, 4).map((r, k) => `${k + 1}. ${esc(club(r.id).name)} ${r.pts}`).join(', ');
+  news('comp', `${D.league}, round ${i + 1}: the results`, rupHTML(res, `Top of the table: ${top}. ${esc(club(me()).name)} are ${ordinal(pos)}${mv > 0 ? `, up ${plz(mv, 'places')}` : mv < 0 ? `, down ${plz(-mv, 'places')}` : ''}.`), { go: [{ l: 'The table', v: { s: 'comp', tab: 'table' } }] }); }
 function roundFin(){
   while (S.round < S.rounds.length){ const r = S.rounds[S.round]; if (!r.m.length || r.m.some(m => !m.p)) break;
     const res = r.res || [], i = S.round; delete r.res;
     try { if (LG_MS[i]) teamOfWeek(LG_MS[i], i + 1); } catch (e) {} delete LG_MS[i];
-    S.results.push({ k: 'league', n: i + 1, date: r.date, res });
+    S.results.push({ k: 'league', n: i + 1, date: r.date, res }); try { rupLeague(i, res); } catch (e) { console.warn(e); }
     S.round++; splitCheck(); if (!res.some(x => x.h === me() || x.a === me())) afterMatchday(res, 'league');
     // the season round by round: your place and the board's confidence after it (the Board page draws them)
     (S.posH = S.posH || []).push({ s: S.season, r: S.round, p: standings().findIndex(x => x.id === me()) + 1, c: Math.round(S.conf) }); if (S.posH.length > 400) S.posH.splice(0, S.posH.length - 400); }
@@ -3750,6 +3759,7 @@ function finishCup(myM, others){
     const done = myM && t.h === myM.h && t.a === myM.a ? myM : (others || []).find(x => x.h === t.h && x.a === t.a); const M = done ? playOut(done) : playOut(newMatch(t.h, t.a, { cup: cupName(cur.stage), date: S.date })); apply(M, 'cup'); res.push(summary(M)); }
   S.cup.log.push({ stage: cur.stage, res, date: S.date }); S.cup.alive = [...cur.bye, ...res.map(r => r.w)]; S.cup.stage++; delete S.cup.cur;
   afterMatchday(res, 'cup', cupName(cur.stage));
+  try { if (res.some(x => x.h === me() || x.a === me()) || S.cup.alive.includes(me()) || cur.bye.includes(me())) news('comp', `${CUP}, ${cupName(cur.stage).toLowerCase()}: the results`, rupHTML(res, S.cup.stage < CN() ? `Through: ${S.cup.alive.length <= 16 ? S.cup.alive.map(id => esc(club(id).name)).join(', ') : plz(S.cup.alive.length, 'clubs')}.` : ''), { go: [{ l: 'The cup', v: { s: 'comp', tab: 'cup' } }] }); } catch (e) { console.warn(e); }
   if (S.cup.stage === CN()){ const w = S.cup.alive[0]; news('club', `The ${CUP} final`, w === me() ? `You have won the ${esc(CUP)}! ${esc(club(w).name)} lift the trophy, and the board are thrilled.` : `${esc(club(w).name)} win the ${esc(CUP)}.`); if (w === me()){ S.conf = Math.min(100, S.conf + 15); (S.hist = S.hist || []).push({ d: S.date, c: me(), t: `Won the ${CUP}` }); } }
   if (S.round >= S.rounds.length && S.cup.stage >= CN() && euDone() && cwcDone()) endSeason();
   save();
@@ -4359,6 +4369,14 @@ function finishEU(k, myM, others){
   }
   d0.res = res; c.cur++;
   afterMatchday(res, 'eu', label);
+  try { if (euCompOf(me()) === k){ const mine = euTable(c), pos = mine.findIndex(x => x.id === me()) + 1;
+    // a matchday spread over two or three evenings: one piece of news, filled in as the games are played
+    const t = `${label}: the results`, R = S.rupEU = S.rupEU || {}, old = R[t] && daysBetween(R[t].d, S.date) <= 4 ? R[t] : null, all = [...(old ? old.res : []), ...res];
+    const body = rupHTML(all, d0.m.some(m => m.st == null) ? (pos ? `In the league phase table ${esc(club(me()).name)} are ${ordinal(pos)} of ${mine.length}. The top 8 go straight to the round of 16, 9th to 24th to the play-offs.` : '') : '');
+    const it = old && (S.news || []).find(n => n.t === t && daysBetween(n.d, S.date) <= 4);
+    if (it){ it.b = body; it.d = S.date; it.tm = newsTime("comp"); it.n = 1; S.news.splice(S.news.indexOf(it), 1); S.news.unshift(it); }
+    else news('comp', t, body, { go: [{ l: EU_NAME[k], v: { s: 'eu', k } }] });
+    R[t] = { d: S.date, res: all.map(x => ({ h: x.h, a: x.a, s: x.s, p: x.p, w: x.w })) }; for (const key of Object.keys(R)) if (daysBetween(R[key].d, S.date) > 10) delete R[key]; } } catch (e) { console.warn(e); }
   // the league phase done: the knockout rounds; a round done: the next
   if (!c.ko && c.days.every(d => d.res)){ c.ko = { seed: euTable(c).map(x => x.id), ties: [], st: 0 }; euStage(c, 0);
     const pos = c.ko.seed.indexOf(me()) + 1;
