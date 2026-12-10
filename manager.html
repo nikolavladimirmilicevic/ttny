@@ -2287,11 +2287,12 @@ function schedTick(){ if (!S || !S.rounds) return;
     const bad = r.m.filter(m => !m.p && m.d && m.d > S.date && Math.min(99, ...[m.h, m.a].flatMap(c => busyDays(c)).map(x => Math.abs(daysBetween(x, m.d)))) < 3);
     if (bad.length) schedRound(i, bad); } }
 // the league's next game day: yours if you play in the round, else the round's first game still to play
-function leagueEv(){
-  for (let i = S.round; i < S.rounds.length; i++){ const r = S.rounds[i], mine = r.m.find(m => !m.p && (m.h === me() || m.a === me()));
-    if (mine) return { date: mD(r, mine), i, r, mine };
-    if (i === S.round){ const left = r.m.filter(m => !m.p); if (left.length && !r.m.some(m => m.h === me() || m.a === me())) return { date: left.reduce((a, m) => mD(r, m) < a ? mD(r, m) : a, mD(r, left[0])), i, r, mine: null }; } }
-  return null; }
+// by date, not by round: a round put back (a European tie, a postponement in the real calendar) waits for its day while
+// the rounds after it are played on theirs. The earliest day with a league game still to play, and every game on it
+function leagueEv(){ let D0 = null; const G = [];
+  for (let i = S.round; i < S.rounds.length; i++){ const r = S.rounds[i]; for (const m of r.m) if (!m.p){ const d = mD(r, m); if (!d) continue; if (D0 == null || d < D0){ D0 = d; G.length = 0; } if (d === D0) G.push({ i, r, m }); } }
+  if (D0 == null) return null; const my = G.find(g => g.m.h === me() || g.m.a === me()) || null, g0 = my || G[0];
+  return { date: D0, i: g0.i, r: g0.r, mine: my ? my.m : null, games: G }; }
 let CUP_NAMES = ['First round', 'Fourth round', 'Quarter-finals', 'Semi-finals', 'Final'], CUP = 'Cup';
 const CN = () => (S && S.cup && S.cup.n) || 5, cupName = st => CUP_NAMES[CUP_NAMES.length - CN() + st];
 const cupStages = () => hasCh() && CUP_NAMES.length >= 6 ? 6 : 5;   // with the Championship: from the third round, as in January
@@ -3312,7 +3313,7 @@ function events(){
   const L = [];
   if (S.lc && S.lc.stage < 6) L.push({ k: 'lc', date: S.lc.dates[S.lc.stage] });
   if (S.shield && !S.shield.done) L.push({ k: 'shield', date: S.shield.date });
-  { const le = S.round < S.rounds.length && leagueEv(); if (le) L.push({ k: 'league', date: le.date, r: le.r, i: le.i, mine: le.mine }); }
+  { const le = S.round < S.rounds.length && leagueEv(); if (le) L.push({ k: 'league', date: le.date, r: le.r, i: le.i, mine: le.mine, games: le.games }); }
   if (S.cup.stage < CN()) L.push({ k: 'cup', date: S.cupDates[S.cup.stage] });
   L.push(...euEvents());
   if (S.usc && !S.usc.res) L.push({ k: 'usc', date: S.usc.date });
@@ -3559,8 +3560,8 @@ function onContinue(){
     if (mine){ startLive(mine.h, mine.a, { cup: cupName(S.cup.stage), others: ties.filter(x => x !== mine && (LG.has(x.h) || LG.has(x.a))) }); return; }
     finishCup(null); passDays(1); view(); return;
   }
-  const mine = ev.mine && mD(ev.r, ev.mine) === ev.date ? ev.mine : null;
-  if (mine){ startLive(mine.h, mine.a, { others: ev.r.m.filter(m => m !== mine && !m.p && mD(ev.r, m) === ev.date) }); return; }
+  const mine = ev.mine;
+  if (mine){ startLive(mine.h, mine.a, { others: (ev.games || []).map(g => g.m).filter(m => m !== mine) }); return; }
   finishLeague(null); passDays(1); view();
 }
 // the days Continue stops on: the first of a month and the eve of a match; otherwise straight to the match day
@@ -3699,21 +3700,22 @@ function teamOfWeek(Ms, n){
 // game is played (it may be days after yours)
 const LG_MS = {};   // the round's matches as played, for its team of the week (not saved)
 function finishLeague(myM, others, dIn){
-  const le = leagueEv(); if (!le) return; const r = le.r, i = le.i, D0 = dIn || le.date, res = [];
-  r.res = r.res || [];
-  for (const m of r.m){ if (m.p || mD(r, m) !== D0) continue;
-    const done = myM && m.h === myM.h && m.a === myM.a ? myM : (others || []).find(x => x.h === m.h && x.a === m.a); const M = done ? playOut(done) : playOut(newMatch(m.h, m.a, { date: D0 }));
-    apply(M, 'league'); const sm = { ...summary(M), d: D0 }; res.push(sm); r.res.push(sm); m.p = 1; (LG_MS[i] = LG_MS[i] || []).push(M); }
+  const le = leagueEv(); if (!le) return; const D0 = dIn || le.date, res = [];
+  for (let i = S.round; i < S.rounds.length; i++){ const r = S.rounds[i];
+    for (const m of r.m){ if (m.p || mD(r, m) !== D0) continue; r.res = r.res || [];
+      const done = myM && m.h === myM.h && m.a === myM.a ? myM : (others || []).find(x => x.h === m.h && x.a === m.a); const M = done ? playOut(done) : playOut(newMatch(m.h, m.a, { date: D0 }));
+      apply(M, 'league'); const sm = { ...summary(M), d: D0 }; res.push(sm); r.res.push(sm); m.p = 1; (LG_MS[i] = LG_MS[i] || []).push(M); } }
   if (res.some(x => x.h === me() || x.a === me())) afterMatchday(res, 'league');
   roundFin(); try { clinchCheck(); } catch (e) { console.warn(e); }
   save();
 }
 // the days already gone: the games of the league that were due on them (none of them yours) are played, in order
 function leagueCatch(){ if (!S || !S.rounds) return; let n = 0;
-  for (;;){ const r = S.rounds[S.round]; if (!r || n++ > 60) break;
-    const due = r.m.filter(m => !m.p && mD(r, m) < S.date && m.h !== me() && m.a !== me()); if (!due.length) break;
-    const D0 = due.reduce((a, m) => mD(r, m) < a ? mD(r, m) : a, mD(r, due[0])), res = []; r.res = r.res || [];
-    for (const m of r.m){ if (m.p || mD(r, m) !== D0 || m.h === me() || m.a === me()) continue; const M = playOut(newMatch(m.h, m.a, { date: D0 })); apply(M, 'league'); const sm = { ...summary(M), d: D0 }; res.push(sm); r.res.push(sm); m.p = 1; (LG_MS[S.round] = LG_MS[S.round] || []).push(M); }
+  for (;;){ if (n++ > 120) break; let D0 = null;
+    for (let i = S.round; i < S.rounds.length; i++){ const r = S.rounds[i]; for (const m of r.m) if (!m.p && m.h !== me() && m.a !== me()){ const d = mD(r, m); if (d && d < S.date && (D0 == null || d < D0)) D0 = d; } }
+    if (D0 == null) break;
+    for (let i = S.round; i < S.rounds.length; i++){ const r = S.rounds[i];
+      for (const m of r.m){ if (m.p || mD(r, m) !== D0 || m.h === me() || m.a === me()) continue; r.res = r.res || []; const M = playOut(newMatch(m.h, m.a, { date: D0 })); apply(M, 'league'); const sm = { ...summary(M), d: D0 }; r.res.push(sm); m.p = 1; (LG_MS[i] = LG_MS[i] || []).push(M); } }
     roundFin(); try { clinchCheck(); } catch (e) { console.warn(e); } } }
 /* where a club can still finish: its place now, the best and the worst still possible (level on points counts against it) */
 function lgRange(cid, st){ st = st || standings(); const i = st.findIndex(r => r.id === cid); if (i < 0) return null; const me0 = st[i], n = st.length;
