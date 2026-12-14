@@ -2009,11 +2009,16 @@ function ntJobsTick(){
   S.awNt = (S.ntHon || []).length;
   S.ntGone = S.ntGone || {};   // federations whose coach of today has gone in the game (his successor has no name)
   for (const [n, d] of Object.entries(S.ntVac)) if (daysBetween(d, S.date) > 160 || n === ntMine()){ delete S.ntVac[n]; S.ntGone[n] = 1; }
-  if (Object.keys(S.ntVac).length < 5 && r() < .03){ const L = ntWorld().filter(n => ok(n) && !S.ntVac[n]); const n = L[Math.floor(r() * L.length)]; if (n){ S.ntVac[n] = S.date; S.ntGone[n] = 1; } }
+  // the dice are the day's (seeded by the date): thrown once a day, or a federation you turned down comes back with
+  // the same offer every time the day is looked at
+  const daily = S.ntJD !== S.date; S.ntJD = S.date; S.ntNo = S.ntNo || {};
+  if (!S.ntDd){ S.ntDd = 1; const seen = new Set(); S.news = S.news.filter(x => { if (!/want you as their coach$|^You turn .+ down$/.test(x.t)) return true; const k = x.t + '|' + x.d; if (seen.has(k)) return false; seen.add(k); return true; });   // a save with the repeated offers: one of each a day
+    for (const x of S.news) { const m = /^You turn (.+) down$/.exec(x.t); if (m) S.ntNo[m[1]] = S.ntNo[m[1]] && S.ntNo[m[1]] > x.d ? S.ntNo[m[1]] : x.d; } }
+  if (daily && Object.keys(S.ntVac).length < 5 && r() < .03){ const L = ntWorld().filter(n => ok(n) && !S.ntVac[n]); const n = L[Math.floor(r() * L.length)]; if (n){ S.ntVac[n] = S.date; S.ntGone[n] = 1; } }
   if (S.ntOffer && daysBetween(S.ntOffer.d, S.date) > 10){ news('board', `${S.ntOffer.n} look elsewhere`, `You did not answer, and the ${esc(S.ntOffer.n)} federation have gone for someone else.`); delete S.ntVac[S.ntOffer.n]; S.ntOffer = null; }
   const careerD = (S.past || []).length * 38 + (S.round || 0);   // league games managed in this game
-  if (!S.ntOffer && careerD >= 19 && r() < (S.ntJob ? .002 : .012)){
-    const L = Object.keys(S.ntVac).filter(n => ntFits(n) && ntWorth(n) && (!S.ntJob || ntQ(n) > ntQ(S.ntJob.n) + 2)).sort((a, b) => ntQ(b) - ntQ(a));
+  if (daily && !S.ntOffer && careerD >= 19 && r() < (S.ntJob ? .002 : .012)){
+    const L = Object.keys(S.ntVac).filter(n => !(S.ntNo[n] && daysBetween(S.ntNo[n], S.date) < 365) && ntFits(n) && ntWorth(n) && (!S.ntJob || ntQ(n) > ntQ(S.ntJob.n) + 2)).sort((a, b) => ntQ(b) - ntQ(a));
     if (L.length){ const n = L[0]; S.ntOffer = { n, d: S.date }; news('board', `${n} want you as their coach`, `The ${esc(n)} federation would like you to take charge of the national team, alongside your work at ${esc(club(S.club).name)}. ${S.ntJob ? `You would leave ${esc(S.ntJob.n)}.` : ''}`, { id: 'nto' }); }
   }
   const J = S.ntJob; if (!J) return;
@@ -2091,7 +2096,7 @@ function ntJobView(tab, o){
   on('#ntauto', () => { J.sq = ntSquad(J.n).map(p => p.id); save(); view(); toast('Your assistant has named the squad.'); });
   on('#ntclear', () => { J.sq = []; save(); view(); });
   on('#ntacc', () => { const n = S.ntOffer.n; if (pendOf('ntjob', x => x.n === n)) return; const it = pendAdd('ntjob', { n }); toast(`You have said yes. The ${n} federation draw up the contract: done ${pendWhen(it)}.`); });
-  on('#ntdec', () => { news('board', `You turn ${S.ntOffer.n} down`, `You have told the ${esc(S.ntOffer.n)} federation no.`); delete S.ntVac[S.ntOffer.n]; S.ntOffer = null; save(); view(); });
+  on('#ntdec', () => { (S.ntNo = S.ntNo || {})[S.ntOffer.n] = S.date; news('board', `You turn ${S.ntOffer.n} down`, `You have told the ${esc(S.ntOffer.n)} federation no.`); delete S.ntVac[S.ntOffer.n]; S.ntOffer = null; save(); view(); });
   on('#ntquit', () => choice('Resign', `Leave ${esc(J.n)}?`, [['Resign', () => { (S.hist = S.hist || []).push({ d: S.date, c: S.club, t: `Resigned as ${J.n} coach` }); news('board', `You leave ${J.n}`, `You have resigned as ${esc(J.n)} coach.`); S.ntVac[J.n] = S.date; S.ntJob = null; save(); go({ s: 'ntjob' }); }, 'go'], ['Stay', () => {}]]));
   document.querySelectorAll('[data-ntapp]').forEach(b => b.addEventListener('click', () => { const n = b.dataset.ntapp;
     if (pendOf('ntapp', x => x.n === n)) return; const it = pendAdd('ntapp', { n }); toast(`Your application is with the ${n} federation: an answer ${pendWhen(it)}.`, 4000); save(); view(); }));

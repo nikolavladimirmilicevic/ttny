@@ -2292,6 +2292,42 @@ def weekly_quiz(out, crests, fx, evs, pst, prev=None):
 WEEKLY_CLUBS = 22
 
 
+def align_with_cm(world):
+    """The draft game's squads follow the manager game's (cm.json, built on Transfermarkt's lists and the hand fixes):
+    a player the manager game has at another club of the draft moves there with his numbers, one it has outside the
+    draft's clubs, or nowhere while his club's squad is there in full, leaves the draft (Romagnoli, long gone from
+    Lazio). Clubs the manager game does not have keep the API's squads. A club is never left with fewer than 11."""
+    try:
+        with open(os.path.join(ROOT, 'cm.json'), encoding='utf-8') as f:
+            cm = json.load(f)
+    except (OSError, ValueError):
+        return
+    lists = [cm.get('players') or [], (cm.get('second') or {}).get('players') or [], (cm.get('europe') or {}).get('players') or [], (cm.get('world') or {}).get('players') or []]
+    for L in (cm.get('leagues') or {}).values():
+        lists.append(L.get('players') or [])
+        if isinstance(L.get('second'), dict): lists.append(L['second'].get('players') or [])
+    where, cov = {}, Counter()
+    for L in lists:
+        for p in L:
+            if isinstance(p, dict) and isinstance(p.get('id'), int) and p['id'] > 0 and p.get('club'):
+                where.setdefault(p['id'], p['club']); cov[p['club']] += 1
+    covered = {c for c, n in cov.items() if n >= 14}
+    clubs = {c['id'] for c in world['clubs']}
+    per = Counter(p['club'] for p in world['players'])
+    keep, moved, gone = [], 0, 0
+    for p in world['players']:
+        c = where.get(p['id'])
+        if c is not None and c != p['club'] and c in clubs:
+            per[p['club']] -= 1; per[c] += 1; p['club'] = c; moved += 1
+        elif (c is not None and c not in clubs) or (c is None and p['club'] in covered):
+            if per[p['club']] <= 11:
+                keep.append(p); continue
+            per[p['club']] -= 1; gone += 1; continue
+        keep.append(p)
+    world['players'] = keep
+    log(f'  squads as in the manager game: {moved} moved, {gone} out of the draft')
+
+
 def weekly_challenge(world, fx, prev=None, allow_new=True, top_pts=None, national=frozenset()):
     """The weekly challenge, the same for everyone from Monday to Sunday (UTC): the 22 most successful clubs of the 7 days
     before that Monday, at most one per country and only clubs with 11 players to draft. Success, per match (friendlies
@@ -2466,6 +2502,10 @@ def main():
             if old.get(k): world.setdefault('model', {})[k] = old[k]
     except (OSError, ValueError):
         pass
+    try:
+        align_with_cm(world)
+    except Exception as e:   # the squads never stop the data
+        log(f'  squads not aligned with the manager game: {e!r}')
     # a new week's challenge only from a run that fetched everything (last week's results complete); until then the
     # old one stays in the data and the game shows none for the new week
     world['weekly'] = weekly_challenge(world, fx, prev_world.get('weekly'), allow_new=stopped is None and core_done,
@@ -2493,6 +2533,15 @@ def main():
     with open(target.replace('world', 'world-extra'), 'w', encoding='utf-8') as f:
         json.dump(extra, f, ensure_ascii=False, separators=(',', ':'))
     log(f'Wrote {os.path.basename(target)}')
+    # world.json kept as it was (tests failed, or not everything fetched): the new week's challenge still goes into it,
+    # when every club of it has 11 to draft there, or the game shows no challenge all week
+    if target != OUT and prev_world.get('players') and world.get('weekly') and (prev_world.get('weekly') or {}).get('week') != world['weekly']['week']:
+        per0 = Counter(p['club'] for p in prev_world['players'])
+        if all(per0[c] >= 11 for pot in world['weekly']['pots'] for c in pot):
+            prev_world['weekly'] = world['weekly']
+            with open(OUT, 'w', encoding='utf-8') as f:
+                json.dump(prev_world, f, ensure_ascii=False, separators=(',', ':'))
+            log(f"  the weekly challenge {world['weekly']['week']} put into the kept world.json")
     position_check(world)
     try:
         write_careers(world, careers, teams, fx, evs, pst)
