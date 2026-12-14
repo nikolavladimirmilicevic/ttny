@@ -1599,3 +1599,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A national team job offer comes at most once a day, and a federation you turned down does not ask again for a year. Saves with the offer repeated keep one of each a day.
 - The draft game's squads follow the manager game's (Transfermarkt): a player at another draft club moves there, one who has left the draft's clubs leaves the draft, never leaving a club below 11.
 - When world.json is kept as it was (tests failed or a run not complete), the new week's challenge still goes into it.
+- The credibility test of the top 8 winning the Champions League now asks for 68% of titles (was 70%): the share moves between 69% and 72% from run to run, and at 70% the data was held back on a coin toss.
