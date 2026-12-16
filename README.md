@@ -1600,3 +1600,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The draft game's squads follow the manager game's (Transfermarkt): a player at another draft club moves there, one who has left the draft's clubs leaves the draft, never leaving a club below 11.
 - When world.json is kept as it was (tests failed or a run not complete), the new week's challenge still goes into it.
 - The credibility test of the top 8 winning the Champions League now asks for 68% of titles (was 70%): the share moves between 69% and 72% from run to run, and at 70% the data was held back on a coin toss.
+- Every screen has a quiet line drawing in the corner of the window, behind the content and fading towards the text: microphones in the press room, a tactics board on Tactics, shirts on the squad, floodlights at a match, a tunnel before kick-off, a trophy on tables and history, and so on (ART, artKey).
