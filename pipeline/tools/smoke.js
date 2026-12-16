@@ -60,9 +60,14 @@ const fail = m => { console.error('SMOKE FAILED: ' + m); process.exit(1); };
       // every screen of the menu opens without an error (after one match, so the tables and lists have something in them)
       const bad = await m.evaluate(() => { const out = [], seen = new Set(), V0 = V;
         for (const it of Object.values(MITEMS || {})){ if (!it || !it.v) continue; const k = JSON.stringify(it.v); if (seen.has(k)) continue; seen.add(k);
-          try { V = JSON.parse(k); view(); } catch (e) { out.push(k + ': ' + e.message); } }
+          try { V = JSON.parse(k); view(); } catch (e) { out.push(k + ': ' + e.message); }
+          // every screen has its background drawing (artKey): none is an error, one guessed from its name is listed
+          if (!document.documentElement.style.getPropertyValue('--bgart')) out.push(k + ': no background drawing');
+          else if (typeof ART_GUESSED !== 'undefined' && ART_GUESSED) (window.__artG = window.__artG || []).push(k + ' → ' + document.documentElement.dataset.art); }
         V = V0; view(); return out; });
       if (bad.length) errs.push('screens: ' + bad.slice(0, 5).join(' | '));
+      const guessed = await m.evaluate(() => window.__artG || []);
+      if (guessed.length) console.log('manager: background drawing guessed from the name (give them their own in artKey): ' + guessed.join(', '));
       console.log('manager: menu screens checked');
     }
   } catch (e) { errs.push(e.message); }
