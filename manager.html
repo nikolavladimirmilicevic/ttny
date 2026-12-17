@@ -853,11 +853,24 @@ span.flag{display:inline-flex;align-items:center;vertical-align:middle;line-heig
 /* the background art (artSet): at the foot of every pane, under its content */
 body,.pane{background-image:var(--bgart,none);background-repeat:no-repeat;background-attachment:fixed;background-position:right max(26px,calc(50vw - 560px)) bottom 26px;background-size:min(320px,40vw) auto}   /* fixed: it sits in the corner of the window, seen through the pane whatever the scroll */
 @media(max-width:620px){body,.pane{background-size:min(190px,55%) auto}}
-/* a wide window: the drawing goes out into the empty margin right of the page, and off the panes */
-@media(min-width:1560px){.pane{background-image:none}
-  body{background-image:var(--bgartR,none);background-repeat:no-repeat;background-attachment:fixed;
-    background-size:min(360px,calc(50vw - 640px)) auto;
-    background-position:calc(100% - ((50vw - 590px) / 2 - min(180px,calc(25vw - 320px)))) 58%}}
+/* a wide window: the margin right of the page becomes a side column in the paper's style (sideArt): the club's colour
+   in a rule and a kicker, the screen's name set large and upright in outline, a halftone plate with the drawing on it,
+   and a caption under it like a picture's in a newspaper. Off the panes then */
+#mcol{display:none}
+@media(min-width:1560px){.pane,body{background-image:none!important}
+  #mcol{display:grid;position:fixed;z-index:0;pointer-events:none;top:150px;bottom:34px;left:calc(50vw + 590px + max(28px,(50vw - 590px - 360px) / 2));width:min(360px,calc(50vw - 590px - 56px));
+    grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto auto;column-gap:16px;color:var(--text);opacity:0;transform:translateY(10px);transition:opacity .45s ease,transform .45s ease}
+  #mcol.in{opacity:1;transform:none}
+  #mcol .mc-kick{grid-column:1;grid-row:1;display:flex;align-items:center;gap:8px;font:600 11px/1.2 var(--display);letter-spacing:.16em;text-transform:uppercase;color:rgba(21,21,21,.42);border-top:3px solid rgba(21,21,21,.5);padding-top:8px}
+  #mcol .mc-kick i{display:block;width:22px;height:8px;background:var(--mk,#151515);opacity:.75;flex:none}
+  #mcol .mc-title{grid-column:2;grid-row:1/5;writing-mode:vertical-rl;transform:rotate(180deg);font:700 clamp(64px,7.2vh,112px)/.86 var(--display);text-transform:uppercase;letter-spacing:.01em;
+    color:transparent;-webkit-text-stroke:1.2px rgba(21,21,21,.16);white-space:nowrap;overflow:hidden;text-align:end;border-left:1px solid color-mix(in srgb,var(--mk,#151515) 45%,transparent);padding-left:6px}
+  #mcol .mc-fig{grid-column:1;grid-row:2;position:relative;aspect-ratio:1;align-self:center;width:100%}
+  #mcol .mc-dots{position:absolute;inset:6% 0 0 10%;background:radial-gradient(circle,color-mix(in srgb,var(--mk,#151515) 30%,rgba(21,21,21,.35)) 1.1px,transparent 1.5px) 0 0/7px 7px;
+    -webkit-mask:radial-gradient(closest-side,#000 25%,transparent 100%);mask:radial-gradient(closest-side,#000 25%,transparent 100%);opacity:.55}
+  #mcol .mc-fig img{position:relative;width:100%;height:100%;display:block}
+  #mcol .mc-cap{grid-column:1;grid-row:4;align-self:end;font:italic 400 12.5px/1.35 var(--serif,Georgia,serif);color:rgba(21,21,21,.48);border-top:1px solid rgba(21,21,21,.22);padding-top:7px;margin-top:8px}
+  #mcol .mc-cap b{font:600 10.5px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;font-style:normal;margin-right:6px;color:rgba(21,21,21,.55)}}
 </style>
 </head><body>
 <div id="app"><p class="loading">Loading…</p></div>
@@ -5293,18 +5306,37 @@ function artSet(){ try { const k = artKey(); if (!ART_URL[k]) ART_URL[k] = `url(
   const side = (flip, k2) => ART_URL[k2] || (ART_URL[k2] = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><defs><linearGradient id="f" gradientUnits="userSpaceOnUse" x1="120" y1="10" x2="120" y2="230"><stop offset="0" stop-color="#151515" stop-opacity=".05"/><stop offset="1" stop-color="#151515" stop-opacity=".13"/></linearGradient></defs><g fill="none" stroke="url(#f)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"${flip ? ' transform="translate(240 0) scale(-1 1)"' : ''}>${ART[k]}</g></svg>`)}")`);
   document.documentElement.style.setProperty('--bgart', ART_URL[k]); document.documentElement.style.setProperty('--bgartR', side(false, k + ':R')); document.documentElement.style.setProperty('--bgartL', side(true, k + ':L'));
   document.documentElement.dataset.art = k; } catch (e) {} }
+// the side column on a wide window: drawn after each screen, from its title and the club's colours; left alone when
+// nothing in it changes, so it does not flicker while a match ticks along
+const ART_INK = {};
+function sideArt(){ try {
+  let el = document.getElementById('mcol'); if (!el){ el = document.createElement('div'); el.id = 'mcol'; el.setAttribute('aria-hidden', 'true'); document.body.prepend(el); }
+  if (!S){ el.classList.remove('in'); return; }
+  const k = document.documentElement.dataset.art || 'stadium', bns = [...document.querySelectorAll('.banner h1')], bn = bns[bns.length - 1] || document.querySelector('.mast .mtitle'), bar = bn && bn.closest('.banner');
+  const title = ((bn && bn.textContent) || (LIVE && !LIVE.peek ? 'Matchday' : 'Office')).replace(/\s+/g, ' ').trim().slice(0, 34);
+  const k1 = bar && bar.style.getPropertyValue('--k1').trim(), mk = k1 && k1 !== '#151515' ? k1 : kit0(me())[0];
+  const tx = sel => { const e = document.querySelector(sel); return e ? ((e.firstChild && e.firstChild.nodeType === 3 ? e.firstChild.textContent : e.textContent) || '').trim() : ''; };
+  const sect = [tx('.sects .sct.on'), tx('.subn .mi.on')].filter(Boolean).join(' · ');
+  const cap = `<b>${esc(club(me()).name)}</b>${esc(fmtDate ? fmtDate(S.date) : S.date)}`;
+  const sig = [k, title, mk, cap, sect].join('|'); if (el.dataset.sig === sig) return; el.dataset.sig = sig;
+  const img = ART_INK[k] || (ART_INK[k] = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><g fill="none" stroke="#151515" stroke-opacity=".32" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ART[k]}</g></svg>`)}`);
+  el.classList.remove('in'); el.style.setProperty('--mk', mk);
+  el.innerHTML = `<div class="mc-kick"><i></i><span>${esc(sect.trim() || 'This Time Next Year')}</span></div><div class="mc-title">${esc(title)}</div><div class="mc-fig"><div class="mc-dots"></div><img alt="" src="${img}"></div><div class="mc-cap">${cap}</div>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+} catch (e) {} }
 function view(){
   if (!D) return;
   artSet();
   if (!S || SETUP_OPEN){ viewSetup(); return; }
   CTX = LIVE && LIVE.nt && !LIVE.peek ? LIVE.ntC : null;
   if (!LIVE) benchSync();
-  if (LIVE && !LIVE.peek){ artSet(); viewMatch(); return; }
+  if (LIVE && !LIVE.peek){ artSet(); viewMatch(); sideArt(); return; }
   artSet();
   const SCR = { home: scrHome, press: scrPress, talk: scrTalk, deal: scrDeal, sale: scrSale, agent: scrAgent, event: scrEvent, deadline: scrDeadline, nt: scrNT, ntjob: scrNTJob, holiday: scrHoliday, friendlies: scrFriendlies, nation: scrNation, news: scrNews, club: scrClub, player: scrPlayer, comp: scrComp, awl: scrAway, eu: scrEU, clubs: scrClubs, find: scrFind, manager: scrManager, options: scrOptions, compare: scrCompare, managers: scrManagers, records: scrRecords, review: scrReview, transfers: scrTransfers, resp: scrResp, onboard: scrOnboard, coach: scrCoach, staffp: scrStaffP, person: scrPerson };
   if (typeof SCR[V.s] !== 'function') V = { s: 'home' };   // an old or unknown screen: home
   SCR[V.s]();
   if (ART_GUESSED) artSet();   // guessed before the screen was drawn: again, now its title is there to go by
+  sideArt();
   linkify(document.body); autoSort(); try { pendDecorate(); setTimeout(() => { try { pendDecorate(); } catch (e) {} }, 0); } catch (e) {} try { obSeen(); } catch (e) {} try { nudgeSeen(); } catch (e) {} try { recNote(); } catch (e) {}
 }
 /* every table sorts: a table with a header and no sorting of its own sorts by any column on a click on its head (again
