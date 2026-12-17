@@ -12816,7 +12816,17 @@ function pressFollow(Pz, Q, a){
     case 'Referee': return mk('Are you not worried about a fine for those words?', [A('I said what everyone saw.', 'Defiant', { f: 1, b: -.5 }), A('I will choose my words better next time.', 'Calm', { b: .5 }), A('The fine would be worth it.', 'Bold', { f: 2, b: -1 })]);
     case 'Demanding': return mk('Are the players feeling the pressure?', [A('Pressure comes with the shirt. They can handle it.', 'Confident', { t: 1 }), A('Good players want to be pushed.', 'Demanding', { t: -.5, n: .004 }), A('I protect my players. The pressure is on me.', 'Responsible', { t: 2 })]);
     case 'Responsible': if ((S.conf || 50) < 45 && !Pz.ctx.nt) return mk('Is your job safe?', [A('That is for the board. I just work.', 'Calm', {}), A('I have their full backing.', 'Confident', { b: -.5 }), A('If the results do not come, I know how football works.', 'Honest', { b: .5, t: -.5 })]); return null;
-    case 'Praise': case 'Backing': if (fx.p && fx.p[1] > 0 && P.get(fx.p[0])){ const p = P.get(fx.p[0]); return mk(`Is ${p.n} the best in the league in his position right now?`, [A('Without a doubt.', 'Bold', { p: [p.id, 3], t: -.5 }), A('He is one of the best, and he can get better.', 'Calm', { p: [p.id, 1] }), A('Ask the other managers.', 'Evasive', {})]); } return null;
+    case 'Praise': case 'Backing': if (fx.p && fx.p[1] > 0 && P.get(fx.p[0])){ const p = P.get(fx.p[0]);
+      // a follow-up about the man you praised: what fits him (the best in the league only when he is near it), and not
+      // the same man again for two months
+      S.pfuP = S.pfuP || {}; if (S.pfuP[p.id] && daysBetween(S.pfuP[p.id], S.date) < 60) return null; S.pfuP[p.id] = S.date;
+      const q = ps(p.id), rt = q.rt && q.rt.length ? avgRt(hq(q)) : 0;
+      const top = rt >= 7.2 && (q.apps || 0) >= 8, con = S.con[p.id], L = [];
+      if (top) L.push(() => mk(`Is ${p.n} the best in the league in his position right now?`, [A('Without a doubt.', 'Bold', { p: [p.id, 3], t: -.5 }), A('He is one of the best, and he can get better.', 'Calm', { p: [p.id, 1] }), A('Ask the other managers.', 'Evasive', {})]));
+      if (con && con.y - S.season <= 1) L.push(() => mk(`His contract is running down. Will ${p.n} sign a new one?`, [A('We want him here for a long time.', 'Confident', { p: [p.id, 2] }), A('Talks are for him, his agent and the club.', 'Calm', {}), A('Nobody is bigger than the club.', 'Firm', { p: [p.id, -2] })]));
+      if (p.age <= 23) L.push(() => mk(`How far can ${p.n} go?`, [A('All the way. He has everything.', 'Bold', { p: [p.id, 2], t: -.3 }), A('He is young. Let him grow in peace.', 'Calm', { p: [p.id, 1] }), A('That depends on how hard he works.', 'Demanding', {})]));
+      L.push(() => mk(`Other clubs must be watching ${p.n}. Will you keep him?`, [A('He is not for sale.', 'Firm', { p: [p.id, 2] }), A('He is happy here, and we are happy with him.', 'Calm', { p: [p.id, 1] }), A('Every player has a price.', 'Honest', { p: [p.id, -2] })]));
+      return L[Math.floor(rng(`pfuv-${S.seed}-${Pz.d}-${p.id}`)() * L.length)](); } return null;
   }
   return null; }
 function pressClose(skip){
