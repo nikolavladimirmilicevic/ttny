@@ -6021,8 +6021,13 @@ function newsAuto(cur){ const b = String(cur.b || ''); if (/class="(ngfx|rup|cha
   const ids = [...new Set([...(cur.a && cur.a.id ? [cur.a.id] : []), ...[...b.matchAll(/data-lp="(\d+)"/g)].map(m => +m[1]), ...bold])].filter(id => P.get(id));
   const men = ids.length <= 4 ? ids : [];
   // the clubs: named in links, in bold, or in the headline ("Milan go top", "Bayern watching ...")
-  if (!newsAuto.cn){ newsAuto.cn = new Map(); for (const c of C.values()) if (c && c.name && c.name.length >= 4 && !newsAuto.cn.has(c.name)) newsAuto.cn.set(c.name, c.id); }
-  const reEsc = x => x.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&'), inT = [...newsAuto.cn.entries()].filter(([n]) => new RegExp('(^|[^\\p{L}])' + reEsc(n) + '($|[^\\p{L}])', 'u').test(cur.t)).map(([, id]) => id);
+  /* a name that is also a word, a country or another club's ("Europa" of Gibraltar in "the Europa League", Andorra the
+     nation, Hearts, two clubs called Borac) is no clue on its own: only a link names that club for sure */
+  if (!newsAuto.cn){ newsAuto.cn = new Map(); const seen = new Set(), dup = new Set();
+    for (const c of C.values()) if (c && c.name && c.name.length >= 4){ if (seen.has(c.name)) dup.add(c.name); seen.add(c.name); }
+    for (const c of C.values()) if (c && c.name && c.name.length >= 4 && !dup.has(c.name) && !NEWS_AMBIG.has(c.name) && !ISO[c.name] && ntVal(c.name) == null) newsAuto.cn.set(c.name, c.id); }
+  const tt = String(cur.t || '').replace(NEWS_COMPS, ' ');   // competitions named in the headline are not clubs
+  const reEsc = x => x.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&'), inT = [...newsAuto.cn.entries()].filter(([n]) => new RegExp('(^|[^\\p{L}])' + reEsc(n) + '($|[^\\p{L}])', 'u').test(tt)).map(([, id]) => id);
   const cl = [...new Set([...[...b.matchAll(/data-lc="(\d+)"/g)].map(m => +m[1]), ...[...b.matchAll(/<b>([^<]{3,40})<\/b>/g)].map(m => newsAuto.cn.get(m[1].trim())).filter(Boolean), ...inT])].filter(id => C.has(id) && id !== me()).slice(0, 5);
   const cl2 = cl.filter(id => !men.some(m => (P.get(m) || {}).club === id && !inT.includes(id))).slice(0, Math.max(0, 5 - men.length));   // a man's own club is on his sticker already
   return men.length || cl2.length ? `<div class="ngfx nstks">${men.map(id => stkMini(P.get(id))).join('')}${cl2.map(id => clubStk(id)).join('')}</div>` : ''; }
@@ -6035,6 +6040,8 @@ function ndoStale(g){ const [, k, arg] = g; if (k === 'offerHand' || k === 'sell
 // the picture for a news item that has none: a drawing printed in the club's colour, chosen by what the headline is
 // about (a press conference, a contract, an injury) and else by the kind of news, with a caption under it as in a paper
 const NEWS_ART = { staff: 'whistle', club: 'stadium', board: 'board', scout: 'binoc', match: 'score', comp: 'trophy', injury: 'med', discipline: 'whistle', social: 'talk' };
+const NEWS_AMBIG = new Set(['Europa', 'Magpies', 'Bravo', 'Trans', 'Noah', 'Cosmos', 'Athletic', 'Racing', 'Virtus', 'Progrès']);
+const NEWS_COMPS = /\b(UEFA |FIFA )?((Europa|Champions|Conference|Nations|Premier|Super) (Conference )?League|League Cup|Super Cup|Club World Cup|World Cup|Intercontinental Cup|Cup Winners'? Cup)\b/g;
 function newsPlate(cur){ const t = String(cur.t || '').toLowerCase();
   const k = (ART_GUESS.find(([re]) => re.test(t)) || [])[1] || NEWS_ART[cur.c] || 'paper', mk = inkKit(kit0(me()));
   return `<figure class="nplate"><img alt="" src="${artPrint(k, mk, 1.7)}"><figcaption><b>${esc(NEWS_KIND[cur.c] || 'News')}</b>${esc(fmtDate(cur.d || S.date))}</figcaption></figure>`; }
