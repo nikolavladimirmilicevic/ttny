@@ -1622,3 +1622,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Your first team stays as it is until you move someone: a new man (a signing, a loan back) joins it, a young one from the academy goes to the reserves, and nobody is sent down to make room for him (it was the 25 best, so a signing pushed the 25th down).
 - Penalty shootouts are slower: each kick has its own moment on screen (at least 2.6 s, longer at slow commentary). The qualifying rounds show the shootout's score, not just a p.
 - The supporters: going out of a knockout tie (on penalties or on aggregate) is a defeat to them, whatever the night's score, and going through a win. The "delighted" news never comes after a result that let them down.
+- The squad list beside the tactics board shows at most three positions per man: his best two and a +n for the rest (hover it to see them). A long list no longer squeezes his name down to one letter.
