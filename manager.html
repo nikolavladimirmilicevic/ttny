@@ -2321,6 +2321,8 @@ function clockNow(){ if (S.dd && S.dd.d === S.date && S.dd.h != null) return Str
 function rowKo(x){ const wd = wdOf(x.date); return (x.m && x.m.ko) || (x.rd && S.rounds[x.rd - 1] ? koDefault(S.rounds[x.rd - 1]) : '') || (/Champions|Europa|Conference/.test(String(x.comp)) ? '21:00' : x.comp === 'Friendly' ? '19:00' : wd === 0 || wd === 6 ? '15:00' : HOME === 'ENG' ? '19:45' : '20:45'); }
 function koDefault(r){ const mw = [2, 3, 4].includes(wdOf(r.date)), P = (mw ? KO_MW : KO_WE)[koKey()]; return P.reduce((b, x) => x[2] > b[2] ? x : b, P[0])[1]; }
 // the days a club is busy with something else than the league (Europe, the cups, a super cup), as far as they are known
+// a club's league games still to play, each with its day (a game skipped: the one being placed)
+const lgDays = (cid, skip) => { const out = []; for (let i = S.round; i < S.rounds.length; i++){ const r = S.rounds[i]; for (const m of r.m) if (m !== skip && !m.p && (m.h === cid || m.a === cid)){ const d = mD(r, m); if (d) out.push(d); } } return out; };
 function busyDays(cid){ const out = [];
   try { for (const c of Object.values((S.eu && S.eu.c) || {})) for (const d of c.days) if (!d.res && d.m.some(m => m.h === cid || m.a === cid)) out.push(d.d); } catch (e) {}
   try { if (S.cup && S.cup.stage < CN() && S.cup.alive.includes(cid) && cupDraw().ties.some(t => t.h === cid || t.a === cid)) out.push(S.cupDates[S.cup.stage]); } catch (e) {}   // the cup's next round, if he is in it (a seeded club waits)
@@ -2340,7 +2342,7 @@ function schedRound(i, only){
   const main = P.reduce((b, x) => x[2] > b[2] ? x : b, P[0]);
   while (slots.length > r.m.length){ const k = slots.findIndex(x => daysBetween(base, x.d) === 2) >= 0 ? slots.findIndex(x => daysBetween(base, x.d) === 2) : slots.findIndex(x => daysBetween(base, x.d) === -1) >= 0 ? slots.findIndex(x => daysBetween(base, x.d) === -1) : slots.map(x => x.t === main[1] && x.d === day(base, main[0])).lastIndexOf(true); slots.splice(k >= 0 ? k : slots.length - 1, 1); }
   while (slots.length < r.m.length) slots.push({ d: day(base, main[0]), t: main[1] });
-  const rr = rng(`${S.seed}-ko-${S.season}-${i}`), gap = (m, d) => Math.min(99, ...[m.h, m.a].flatMap(c => [...busyDays(c), ...lgNear(c, i)]).map(x => Math.abs(daysBetween(x, d))));
+  const rr = rng(`${S.seed}-ko-${S.season}-${i}`), gap = (m, d) => Math.min(99, ...[m.h, m.a].flatMap(c => [...busyDays(c), ...lgNear(c, i), ...lgDays(c, m)]).map(x => Math.abs(daysBetween(x, d))));
   const L = (only || r.m.filter(m => !m.p)).slice().sort((a, b) => (club(b.h).q + club(b.a).q) - (club(a.h).q + club(a.a).q) || rr() - .5);
   const free = only ? slots.slice() : slots.filter(x => !r.m.some(m => m.p && m.d === x.d && m.ko === x.t));
   L.forEach((m, k) => { const pool = free.length ? free : slots;
@@ -2360,8 +2362,14 @@ function schedTick(){ if (!S || !S.rounds) return;
         const mine = S.lc.alive.concat(i === 1 ? S.lc.wait : []).includes(me()); if (mine) news('comp', `${LC}: a new date`, `The ${LC} ${LC_NAMES[i]} will be played on ${fmtDate(e)}, in midweek.`); } } } catch (e) { console.warn(e); } }
   // a game of yours whose day has passed unplayed (a save from before the league went by date): put back to the first day with room either side
   for (let i = S.round; i < S.rounds.length; i++){ const r = S.rounds[i]; for (const m of r.m) if (!m.p && (m.h === me() || m.a === me()) && mD(r, m) < S.date){
-    const busy = [m.h, m.a].flatMap(c => busyDays(c)); let d = day(S.date, 2); for (let k = 0; k < 40 && busy.some(x => Math.abs(daysBetween(x, d)) < 3); k++) d = day(d, 1);
+    const busy = [m.h, m.a].flatMap(c => [...busyDays(c), ...lgDays(c, m)]); let d = day(S.date, 2); for (let k = 0; k < 40 && busy.some(x => Math.abs(daysBetween(x, d)) < 3); k++) d = day(d, 1);
     m.d = d; m.ko = m.ko || koDefault(r); news('comp', `${club(m.h).name} v ${club(m.a).name} put back`, `The ${esc(D.league)} game against ${esc(club(m.h === me() ? m.a : m.h).name)} will now be played on ${fmtDate(d)} at ${m.ko}.`); } }
+  // two league games of one club on the same day or on days in a row (a round put back onto another): the later round's game moves
+  { const seen = new Map(); for (let i = S.round; i < S.rounds.length; i++){ const r = S.rounds[i]; for (const m of r.m){ if (m.p) continue; const d = mD(r, m); if (!d || d <= S.date) continue;
+      const hit = [m.h, m.a].some(c => (seen.get(c) || []).some(x => Math.abs(daysBetween(x, d)) < 2));
+      if (hit && m.d){ const busy = [m.h, m.a].flatMap(c => [...busyDays(c), ...lgDays(c, m)]); let e = day(d, 2); for (let k = 0; k < 60 && busy.some(x => Math.abs(daysBetween(x, e)) < 3); k++) e = day(e, 1);
+        m.d = e; m.ko = m.ko || koDefault(r); if (m.h === me() || m.a === me()) news('comp', `${club(m.h).name} v ${club(m.a).name} moved`, `The ${esc(D.league)} game against ${esc(club(m.h === me() ? m.a : m.h).name)} clashed with another of yours and will now be played on ${fmtDate(e)} at ${m.ko}.`); }
+      for (const c of [m.h, m.a]){ if (!seen.has(c)) seen.set(c, []); seen.get(c).push(mD(r, m)); } } } }
   for (let i = S.round; i < S.rounds.length; i++){ const r = S.rounds[i]; if (!r.m.length) continue; if (daysBetween(S.date, r.date) > 14) break;
     if (!r.fx){ schedRound(i); continue; }
     const bad = r.m.filter(m => !m.p && m.d && m.d > S.date && Math.min(99, ...[m.h, m.a].flatMap(c => busyDays(c)).map(x => Math.abs(daysBetween(x, m.d)))) < 3);
