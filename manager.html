@@ -3517,7 +3517,8 @@ function bidders(p){ const o = ovrNow(p), w0 = lgWealth(); let L = [];
   return L; }
 function pendingActs(){
   const out = [], mineP = id => { const p = P.get(id); return p && p.club === me(); };
-  for (const o of S.offers || []) if (o.st === 'open' && mineP(o.id)){ const p = P.get(o.id), oi = S.offers.indexOf(o); if (o.agD || pendOf('ohand', x => x.i === oi) || pendOf('sctr', x => x.i === oi) || pendOf('sell', x => x.i === oi)) continue;   // in your staff's hands, or waiting on their answer
+  for (const o of S.offers || []) if (o.st === 'open' && mineP(o.id)){ const p = P.get(o.id), oi = S.offers.indexOf(o); if (o.agD || pendOf('ohand', x => x.i === oi) || pendOf('sctr', x => x.i === oi) || pendOf('sell', x => x.i === oi)) continue;
+    if (whoDoes('sell') === 'dof' && !o.dofRef && !o.loan && !o.mine) continue;   // your director answers it tomorrow (dofTick), unless he left it to you   // in your staff's hands, or waiting on their answer
     out.push({ txt: `${esc(club(o.from).name)} have bid ${cash(o.fee)} for <b>${esc(p.n)}</b>. Accept or reject it.`, btn: 'To the negotiating table', v: { s: 'sale', id: p.id } }); }
   for (const b of S.bids || []) if (['counter', 'yes'].includes(b.st)){ const p = P.get(b.id); if (!p || p.club === me()){ b.st = 'off'; continue; }
     if (b.ag && dealOf(b.id)) continue;   // your staff are on it
@@ -11229,7 +11230,7 @@ const RESP_SEC = [
     ['scas', 'Scouting assignments', 'Keeps your two scouts busy: one looking for players ready for your side, one for young talent.', ['scout'], 'ju'],
     ['recruit', 'Recruitment', 'Each month, three targets for your weakest position on your short list.', ['dof'], 'ju'],
     ['buy', 'Signings', 'In the windows he decides for himself whom to buy: the men he judges would improve the side, within the budget, short list or not. You can still make offers yourself.', ['dof', 'ass'], 'ju'],
-    ['sell', 'Bids for fringe players', 'Answers bids for players outside your first team: a fair price, he sells.', ['dof'], 'mm'],
+    ['sell', 'Bids for your players', 'Answers bids for players outside your first team: a fair price, he sells. Turns down bids for your first team, unless one is far above his price for a man outside your best eleven, which he leaves to you.', ['dof'], 'mm'],
     ['loan', 'Loans for youngsters', 'Sends young players who are not playing out on loan, in the windows.', ['dof'], 'ju']]],
   ['Contracts', [
     ['con', 'Contract renewals', 'Renews the players he thinks worth keeping, in their last season (a director of football gets better terms).', ['ass', 'dof'], 'mm'],
@@ -11606,6 +11607,11 @@ function dofTick(){
   const d = dofOf(); if (!d) return; const ft = firstTeam(me());
   // bids for the men outside the first team: a fair price agreed, the sale goes through two days later unless you stop it
   sellAgreed(false);
+  // bids for the first team: turned down, as you would, unless one is far above his price for a man outside your best
+  // eleven, which is yours to decide (left on your desk)
+  if (whoDoes('sell') === 'dof'){ let b11 = null; for (const o of S.offers || []){ const p = P.get(o.id); if (o.st !== 'open' || o.loan || o.agD || o.mine || !p || p.club !== me() || !ft.has(p.id)) continue;
+    b11 = b11 || new Set((bestXI(me(), (S.tac[me()] || {}).form || FORM_ORDER[0]).xi || []).filter(Boolean).map(x => typeof x === 'object' ? x.id : x)); if (!b11.has(p.id) && o.fee >= askingPrice(p) * 1.8){ o.dofRef = 1; continue; }
+    o.st = 'rej'; try { bidRefused(o); } catch (e) {} news(SR, 'Bid turned down', `${esc(d.n)} has turned down ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b>: he is part of your first team.`); } }
   if (whoDoes('sell') === 'dof') for (const o of S.offers || []){ const p = P.get(o.id); if (o.st !== 'open' || o.loan || o.agD || o.mine || !p || p.club !== me() || ft.has(p.id) || ((roleCnt().get(me()) || {})[ROLEK(p)] || 0) <= ROLEMIN[ROLEK(p)]) continue;   // he would leave the squad short in his line
     const want = askingPrice(p) * (1 - (d.mm - 10) * .012), i = S.offers.indexOf(o);
     if (o.fee >= want * .92){ o.agD = windowOpen() ? [day(S.date, 2), winEnd()].sort()[0] : S.date; news(SR, `${p.n}: a sale agreed`, `${esc(d.n)} has agreed to sell <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}: a fair price for a man outside your first team. The deal goes through on ${fmtDate(o.agD)} unless you stop it.`, { do: [['Stop the sale', 'sellStop', i]], go: [{ l: 'His Transfer screen', v: { s: 'player', id: p.id, tab: 'tr' } }] }); }
@@ -11819,6 +11825,8 @@ function evtMonth(){
   if (k === 'bet'){ if (r() > .3) return; const q = ps(p.id); q.sus = (q.sus || 0) + 6; q.mor = clamp(q.mor - 10, 15, 100); news('club', `${p.n} banned`, `<b>${esc(p.n)}</b> has been banned for six matches after an investigation into bets he placed on football.`, { id: p.id }); return; }
   const x = k === 'row' ? sq.filter(y => y.id !== p.id)[Math.floor(r() * (sq.length - 1))] : null; if (k === 'row' && !x) return;
   S.evt = { k, id: p.id, x: x ? x.id : null, d: S.date };
+  if (respAss('word')){ const a = assOf(), o = k === 'night' ? EVT.night.o[EVT.night.o.length - 1][0] : k === 'row' ? 'both' : 'yes';   // the assistant has the players' words: he deals with it, quietly and fairly
+    news('club', k === 'night' ? `${p.n} in the papers` : k === 'row' ? 'A fight in training' : `${p.n} asks for time off`, EVT[k].t(p, x) + ` ${a ? esc(a.n) : 'Your assistant'} dealt with it for you.`); evtAnswer(o); return; }
   news('club', k === 'night' ? `${p.n} in the papers` : k === 'row' ? 'A fight in training' : `${p.n} asks for time off`, EVT[k].t(p, x) + ' It needs your answer.');
 }
 function evtAnswer(o){
