@@ -1083,6 +1083,13 @@ def unify(out, world, people, squads, lastseen, season, today):
             model_one(x, _pe(x), _pw(x), season, today, level=lv.get(pmap.get(x['id'], x['id'])))
     # transfers the API's squads show: a player of the game in another game club's fresh squad moves there; a new face in
     # a game club's squad joins it
+    # one man, one club: a player listed twice (in two sections, or twice in one, as a world club and the league club he
+    # has moved to) keeps his first place, the league sections before Europe, the Club World Cup and the world clubs
+    _seen = set()
+    for S_ in [out] + secs:
+        L_ = S_.get('players') or []
+        keep_ = [x for x in L_ if not (x['id'] in _seen or _seen.add(x['id']))]
+        if len(keep_) != len(L_): S_['players'] = keep_
     allsec = [out] + secs
     where = {}
     for S_ in allsec:

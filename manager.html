@@ -3930,7 +3930,7 @@ function worldAdd(W){
   if (D.world && Array.isArray(D.world.clubs) && D.world.clubs.length){ if (E._wx) return; E._wx = 1;
     const have = new Set([...C.keys(), ...E.clubs.map(c => c.id)]), pid = new Set([...P.keys(), ...E.players.map(p => p.id)]), keep = new Set();
     for (const c of D.world.clubs) if (!have.has(c.id)){ E.clubs.push({ ...c, kit: c.kit || WX_KIT[c.id % WX_KIT.length] }); keep.add(c.id); }
-    for (const p of D.world.players) if (keep.has(p.club) && !pid.has(p.id)) E.players.push({ ...p, inj: p.inj || 1 + (p.id % 3) });
+    for (const p of D.world.players) if (keep.has(p.club) && !pid.has(p.id)){ pid.add(p.id); E.players.push({ ...p, inj: p.inj || 1 + (p.id % 3) }); }   // one man, one club: a player listed twice keeps his first
     return; }
   if (!W || !Array.isArray(W.clubs) || !Array.isArray(W.players)) return;
   const have = new Set([...C.keys(), ...E.clubs.map(c => c.id)]), pid = new Set([...P.keys(), ...E.players.map(p => p.id)]);
@@ -3987,7 +3987,7 @@ function euFill(E){
 function euLoad(){
   const E = D.europe; D.eu = null; EU = new Set(); EUP = new Set();
   if (!E || !Array.isArray(E.comps) || !E.comps.length || !Array.isArray(E.clubs)) return;
-  if (D.cwc && !E._cw){ E._cw = 1; E.clubs.push(...(D.cwc.clubs || [])); E.players.push(...(D.cwc.players || [])); }   // the Club World Cup's clubs from outside Europe live with the foreign clubs
+  if (D.cwc && !E._cw){ E._cw = 1; E.clubs.push(...(D.cwc.clubs || [])); const pid = new Set([...P.keys(), ...E.players.map(p => p.id)]); for (const p of D.cwc.players || []) if (!pid.has(p.id)){ pid.add(p.id); E.players.push(p); } }   // the Club World Cup's clubs from outside Europe live with the foreign clubs
   try { euFill(E); } catch (e) { console.warn('euFill', e); }
   D.eu = E; D.euAll = E.players.slice();
   for (const c of E.clubs){ C.set(c.id, c); EU.add(c.id); c._q = c.q; }
@@ -4100,7 +4100,7 @@ function faAiTick(){
     const p = D.fa[Math.floor(Math.random() * D.fa.length)], o = ovrNow(p);
     const L = (D.allClubs || D.clubs).filter(c => c && c.id !== me() && c.q && o >= c.q - 7 && o <= c.q + 3 && squadOf(c.id).length < 30);
     if (!L.length) continue;
-    const pref = L.filter(c => { const n = ctryName(c); return p.lg.startsWith(n) || p.nat === n; }), from = pref.length && Math.random() < .7 ? pref : L;
+    const pref = L.filter(c => { const n = ctryName(c); return (p.lg || '').startsWith(n) || p.nat === n; }), from = pref.length && Math.random() < .7 ? pref : L;
     const to = from[Math.floor(Math.random() * from.length)];
     for (const b of S.bids || []) if (b.id === p.id && b.st !== 'done') b.st = 'off';
     S.con[p.id] = { y: S.season + (p.age < 30 ? 2 : 1), w: faWage(p) };
@@ -5060,10 +5060,17 @@ function newSeason(){
   for (const p of D.players) if (p.lo && was === D.season && p.club === me() && !S.news.some(n => n.d === S.date && n.t === `${p.n} returns`)) news('club', `${p.n} is back`, `<b>${esc(p.n)}</b> returns from his loan at ${esc(p.lo)}.`);
   retireAndIntake();
   // contracts ending 30 June: your players whose deals have run out leave on a free; the other clubs renew theirs
-  for (const p of D.pool){ const c = S.con[p.id]; if (!c || c.y > S.season) continue;   // 'until 30.6.y': the season that just ended ran to 30 June of S.season
-    if (p.club === me()){ const to = D.clubs.filter(x => x.id !== me())[Math.floor(Math.random() * (D.clubs.length - 1))].id; S.con[p.id] = { y: S.season + 1 + Math.floor(Math.random() * 3), w: wageDemand(p) };
-      news('club', `${p.n} leaves on a free`, `<b>${esc(p.n)}</b>'s contract has run out, and he joins ${esc(club(to).name)}.`); moveP(p, to, 0); }
-    else S.con[p.id] = { y: S.season + 1 + Math.floor(Math.random() * 3), w: c.w }; }
+  // the other clubs let go some of theirs too (the fringe men of a big squad, the old ones who hardly played): they are the
+  // summer's free agents, as in life, so the market has men without a club in every season and not only the first
+  { const rel = {}, n0 = {}, exp = D.pool.filter(p => { const c = S.con[p.id]; return c && c.y <= S.season; });
+    for (const p of exp){ const c = S.con[p.id], cid = p.club;
+      if (cid === me()){ delete S.con[p.id]; toFA(p, club(me()).name);
+        news('club', `${p.n} leaves on a free`, `<b>${esc(p.n)}</b>'s contract has run out, and he has left the club. He is a free agent.`, { id: p.id }); continue; }
+      if (!cid || !C.has(cid) || EU.has(cid) || (C.get(cid) || {}).nt){ S.con[p.id] = { y: S.season + 1 + Math.floor(Math.random() * 3), w: c.w }; continue; }
+      if (n0[cid] == null) n0[cid] = squadOf(cid).length; const r = squadRank(p), left = n0[cid] - (rel[cid] || 0);
+      const go = left > 22 && (rel[cid] || 0) < 4 && (r >= 20 || (p.age >= 33 && r >= 14) || (left > 32 && r >= 16)) && rng(`exp-${p.id}-${S.season}`)() < .7;
+      if (go){ rel[cid] = (rel[cid] || 0) + 1; delete S.con[p.id]; toFA(p, club(cid).name); }
+      else S.con[p.id] = { y: S.season + 1 + Math.floor(Math.random() * 3), w: c.w }; } }
   const cn = cupStages(), { rounds, cupDates } = schedule(ids, `${S.seed}-${S.season}`, S.season, cn);
   Object.assign(S, { rounds, cupDates, round: 0, cup: { stage: 0, alive: cupEntrants(cn), log: [], n: cn }, results: [], done: false, next: false, ultimatum: null,
     table: Object.fromEntries(ids.map(id => [id, { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, form: [] }])), date: (() => { const j1 = `${S.season}-07-01`, nx = day(S.date, 1), lim = day(rounds[0].date, -6); return nx > lim ? lim : nx > j1 ? nx : j1; })(), split: null });
@@ -8372,6 +8379,16 @@ const ROLEPOS = { GK: ['GK'], CB: ['CB'], FB: ['LB', 'RB'], CM: ['DMF', 'CMF'], 
 function youthPrim(cid, rr, POSS){ const o = roleCnt().get(cid) || {}, need = Object.keys(ROLEMIN).filter(k => k !== 'GK' && (o[k] || 0) < ROLEMIN[k] + 1);
   if (need.length && rr() < .75){ const L = ROLEPOS[need[Math.floor(rr() * need.length)]]; return L[Math.floor(rr() * L.length)]; }
   return POSS[Math.floor(rr() * POSS.length)]; }
+// a squad of yours run down below sixteen (contracts let run out, men sold and none bought) cannot field a side: the club
+// signs free agents to fill it, the lines that are shortest first, a keeper before anyone if there are fewer than two
+function myFloor(){
+  if (S.mfD === S.date) return; S.mfD = S.date; const sq = squadOf(me()); if (sq.length >= 16 || !(D.fa || []).length) return;
+  const cnt = {}; for (const p of sq) cnt[ROLEK(p)] = (cnt[ROLEK(p)] || 0) + 1; const top = (club(me()).q || 65) + 2, got = [];
+  for (let n = sq.length; n < 16 && D.fa.length; n++){
+    const k = Object.keys(ROLEMIN).sort((a, b) => ((cnt[a] || 0) - ROLEMIN[a]) - ((cnt[b] || 0) - ROLEMIN[b]) || (a === 'GK' ? -1 : 1))[0];
+    const L = D.fa.filter(p => p.age >= 18 && p.age <= 34 && ovrNow(p) <= top), M = L.filter(p => ROLEK(p) === k), pick = (M.length ? M : L).sort((a, b) => ovrNow(b) - ovrNow(a))[0];
+    if (!pick) break; S.con[pick.id] = { y: S.season + 1, w: faWage(pick) }; const q = moveP(pick, me(), 0) || P.get(pick.id); cnt[ROLEK(q)] = (cnt[ROLEK(q)] || 0) + 1; got.push(q); }
+  if (got.length){ const a = assOf(); news('club', `${plz(got.length, 'emergency signings')}`, `The squad was down to ${plz(sq.length, 'players')}, too few to get through the season. ${a ? esc(a.n) + ', your assistant,' : 'The club'} has signed ${got.map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span> (${cmPos(p.pos, p)}, ${p.age})`).join(', ')} on free transfers, on contracts to the end of next season.`); } }
 // in a window, a club under its minimum in a line (centre-backs, central midfield, wide men, forwards) signs a squad player there
 function aiRoleFix(){
   if (S.rfW && daysBetween(S.rfW, S.date) < 7) return; S.rfW = S.date;
@@ -8438,6 +8455,7 @@ function transferTick(){
   for (const o of S.offers) if (o.st === 'open' && !o.agD && (daysBetween(o.d, S.date) > 7 || !open)){ o.st = 'gone'; try { bidRefused(o, true); } catch (e) { console.warn(e); } }
   rumours(open);
   try { faAiTick(); } catch (e) { console.warn(e); }
+  try { myFloor(); } catch (e) { console.warn(e); }
   try { aiGkFix(); } catch (e) { console.warn(e); }
   if (!open) return;
   const days = Math.max(1, Math.min(14, daysBetween(S.lastTr || S.date, S.date))); S.lastTr = S.date;
@@ -8707,6 +8725,13 @@ function relMutual(p){ const q = ps(p.id), cs = concerns(p).map(c => c.k), wants
   if (!wants) return null; const r = rng(`relm-${p.id}-${S.date.slice(0, 7)}`)(); return clamp(.35 + r * .25 + (hid(p).amb - 10) * .01, .3, .7); }
 function relAttach(){ for (const id of Object.keys(S.relFA || {})){ const p = P.get(+id); if (!p || (S.moves || {})[id] !== 0){ delete S.relFA[id]; continue; } p.club = 0; if (!FAP.has(p.id)){ FAP.add(p.id); D.fa.push(p); } } }
 function relUnFA(p){ FAP.delete(p.id); D.fa = (D.fa || []).filter(x => x !== p); delete (S.relFA || {})[p.id]; return p; }
+// a man whose contract ran out and was not renewed: no club, on the free-agent list, his place in any side cleared
+function toFA(p, from){
+  for (const [cid, t] of Object.entries(S.tac || {})){ if (!t || !t.xi) continue; t.xi = t.xi.map(x => x === p.id ? null : x); t.bench = (t.bench || []).filter(x => x !== p.id); }
+  if (p.club === me()){ if (S.tl) delete S.tl[p.id]; if (S.role) delete S.role[p.id]; S.prom = (S.prom || []).filter(x => x.id !== p.id); S.ment = (S.ment || []).filter(x => x.m !== p.id && x.y !== p.id); try { friendGone(p); } catch (e) {} }
+  const ix = D.players.indexOf(p); if (ix >= 0) D.players.splice(ix, 1);
+  p.club = 0; p.last = from; CLUBV++; (S.moves = S.moves || {})[p.id] = 0; (S.relFA = S.relFA || {})[p.id] = { d: S.date }; FAP.add(p.id); D.fa = D.fa || []; if (!D.fa.includes(p)) D.fa.push(p);
+  (S.transfers = S.transfers || []).push({ d: S.date, n: p.n, from, to: 'Free agent', fee: 'Free', id: p.id }); }
 function releaseP(p, how){
   const full = relCost(p), share = how === 'mut' ? relMutual(p) : 1; if (share == null) return false;
   const pay = Math.round(full * share / 1e3) * 1e3, from = club(me()).name;
