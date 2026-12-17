@@ -8488,6 +8488,11 @@ function transferTick(){
 }
 // how he feels, for the Transfer screen: yours from what he tells you (morale, what is on his mind, whether he would sign
 // again); another club's man from what is known around the game (his place there, his ambition, his club's level)
+// how ready a man of yours is to go (above 0) or to stay (below): a transfer request, his mood, his place in the side, his
+// ambition and loyalty, the years left on his contract, whether he has outgrown the club, his age
+function stayLean(p){ const q = ps(p.id), h = hid(p), r = squadRank(p), cy = (S.con[p.id] || {}).y, left = cy != null ? cy - S.season : 3;
+  const lean = (q.req === S.season ? 3 : 0) + (q.mor < 40 ? 1.5 : q.mor >= 70 ? -1 : 0) + (r >= 16 ? 1.5 : r < 11 ? -.5 : .5) + (h.amb - 10) / 4 - (h.loy - 10) / 4 + (left <= 1 ? 1 : 0) + (ovrNow(p) > (club(me()).q || 60) + 6 ? 1 : 0) + (p.age >= 32 ? -.5 : 0);
+  return { lean, h, r, left }; }
 function feelHTML(p){
   const q = ps(p.id), L = [];
   if (p.club === me()){ const cs = concerns(p), wo = wantsOut(p);
@@ -8500,8 +8505,7 @@ function feelHTML(p){
     const stW = o => o.st === 'open' ? '<span class="yel">waiting for your answer</span>' : o.st === 'counter' ? 'you asked for more' : ['rej', 'no'].includes(o.st) ? 'turned down' : ['acc', 'done', 'yes'].includes(o.st) ? '<span class="win">accepted</span>' : 'no deal';
     L.push(['Clubs after him', RU.length || OF.length ? [...RU.map(x => `${crest(x.c)}${esc(club(x.c).name)} <span class="dim">watching him, said the papers on ${shortDate(x.d)}</span>`), ...OF.map(o => `${crest(o.from)}${esc(club(o.from).name)} <span class="dim">${o.loan ? 'asked to loan him' : `bid ${cash(o.fee)}`} on ${shortDate(o.d)}: ${stW(o)}</span>`)].join('<br>') : '<span class="dim">Nobody, as far as anyone knows</span>']);
     // and whether he would go: his ambition and loyalty, his place in the side, his mood, his contract
-    const h = hid(p), r = squadRank(p), cy = (S.con[p.id] || {}).y, left = cy != null ? cy - S.season : 3, big = OF.concat(RU.map(x => ({ from: x.c }))).some(o => (club(o.from).q || 0) > (club(me()).q || 0) + 2);
-    const lean = (q.req === S.season ? 3 : 0) + (q.mor < 40 ? 1.5 : q.mor >= 70 ? -1 : 0) + (r >= 16 ? 1.5 : r < 11 ? -.5 : .5) + (h.amb - 10) / 4 - (h.loy - 10) / 4 + (left <= 1 ? 1 : 0) + (ovrNow(p) > (club(me()).q || 60) + 6 ? 1 : 0) + (p.age >= 32 ? -.5 : 0);
+    const { lean, h, r, left } = stayLean(p), big = OF.concat(RU.map(x => ({ from: x.c }))).some(o => (club(o.from).q || 0) > (club(me()).q || 0) + 2);
     L.push(['If a bigger club came in', lean >= 2.5 ? '<span class="loss">He would want to go</span>' : lean >= 1 ? '<span class="yel">He would be tempted</span>' : lean > -1 ? 'He would listen, but he is not pushing for it' : '<span class="win">He wants to stay</span>']);
     L.push(['Why', [h.amb >= 15 ? 'ambitious' : h.amb <= 6 ? 'not one to chase a bigger stage' : '', h.loy >= 15 ? 'loyal to the club' : h.loy <= 6 ? 'no great attachment to the club' : '', r < 11 ? 'a regular here' : r >= 16 ? 'not playing enough' : 'in and out of the side', q.mor < 40 ? 'unhappy' : q.mor >= 70 ? 'happy' : '', left <= 1 ? (left <= 0 ? 'his contract ends this season' : 'one year left on his contract') : '', big ? 'a bigger club is interested' : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) + '.']);
   } else { const c = club(p.club), h = hid(p), r = squadRank(p), step = ovrNow(p) - (c.q || 60);
@@ -9888,9 +9892,10 @@ const PEND_DO = {
     if (ln.opt > S.fin.budget){ news('club', `${p.n} stays a loan`, `The money to buy <b>${esc(p.n)}</b> outright is no longer in the budget.`, { id: p.id }); return; } loanBuy(p, ln); },
   // you said yes to a bid: the buying club still has to agree terms with him
   sell(x){ const o = (S.offers || [])[x.i], p = o && P.get(o.id); if (!o || o.id !== x.id || o.from !== x.c || o.st !== 'open' || !p || p.club !== me()) return;
-    const q = ps(p.id), r = squadRank(p), down = (club(o.from).q || 60) < (club(me()).q || 60) - 6;
-    const no = down && r < 11 && q.mor >= 60 && Math.random() < .3;
-    if (no){ o.st = 'rej'; news('club', `${p.n} stays`, `<b>${esc(p.n)}</b> could not agree terms with ${esc(club(o.from).name)}: he does not want to drop down. The deal is off.`, { id: p.id }); return; }
+    // he has his say, as his Transfer tab tells it: one who wants to stay may turn the move down, the more so if it is a step down
+    const { lean } = stayLean(p), gap = (club(o.from).q || 60) - (club(me()).q || 60), down = gap < -6, up = gap > 4;
+    const pNo = o.loan ? 0 : lean <= -1 ? (up ? .3 : down ? .85 : .6) : lean < 1 ? (down ? .45 : up ? 0 : .15) : lean < 2.5 ? (down ? .2 : 0) : 0;
+    if (rng(`say-${p.id}-${o.from}-${o.d}`)() < pNo){ o.st = 'rej'; news('club', `${p.n} stays`, `<b>${esc(p.n)}</b> has turned down the move to ${esc(club(o.from).name)}: ${down ? 'he does not want to drop down' : lean <= -1 ? 'he wants to stay' : 'he is not ready to leave'}. The deal is off.`, { id: p.id }); return; }
     if (o.loan){ o.st = 'acc'; (S.loans = S.loans || {})[p.id] = { from: me(), to: o.from }; moveP(p, o.from, 0, 'Loan'); if (S.tl) delete S.tl[p.id]; news('club', `${p.n} goes on loan`, `<b>${esc(p.n)}</b> joins ${esc(club(o.from).name)} on loan until the end of the season.`); return; }
     sellDone(o, p); },
   sctr(x){ const o = (S.offers || [])[x.i]; if (!o || o.id !== x.oid || o.from !== x.c || o.st !== 'open') return; const say = sellCounter(o, x.t), p = P.get(o.id);
