@@ -3837,14 +3837,22 @@ function leagueCatch(){ if (!S || !S.rounds) return; let n = 0;
     roundFin(); try { clinchCheck(); } catch (e) { console.warn(e); } } }
 /* where a club can still finish: its place now, the best and the worst still possible (level on points counts against it) */
 function lgRange(cid, st){ st = st || standings(); const i = st.findIndex(r => r.id === cid); if (i < 0) return null; const me0 = st[i], n = st.length;
-  const left = id => S.rounds.slice(S.round).reduce((t, r) => t + r.m.filter(m => !m.p && (m.h === id || m.a === id)).length, 0);   // the rounds already over count as played, whatever their games say
-  const L = left(cid), best = 1 + st.filter(r => r.id !== cid && r.pts > me0.pts + 3 * L).length, worst = Math.min(n, 1 + st.filter(r => r.id !== cid && r.pts + 3 * left(r.id) >= me0.pts).length);
+  // a league that splits (Serbia: the top six and the rest after 26 rounds): the rounds after the split have no games yet,
+  // and every club still has them to play, as many as the larger group has (the points carry over). Once split, the top
+  // group can finish no lower than its size and the rest no higher
+  const R = LG_RULES[HOME] || {}, sa = R.split && R.split.a, sp = S.split && S.split.A ? S.split : null;
+  const spLeft = S.rounds.slice(S.round).filter(r => r.sp && !r.m.length).length ? (sa ? Math.max(sa - 1, n - sa - 1) : 0) : 0;
+  const left = id => spLeft + S.rounds.slice(S.round).reduce((t, r) => t + r.m.filter(m => !m.p && (m.h === id || m.a === id)).length, 0);   // the rounds already over count as played, whatever their games say
+  const grp = id => sp ? (sp.A.includes(id) ? 0 : 1) : null, g0 = grp(cid), rival = r => r.id !== cid && (g0 == null || grp(r.id) === g0);
+  const off = g0 === 1 ? sp.A.length : 0;
+  const L = left(cid), best = off + 1 + st.filter(r => rival(r) && r.pts > me0.pts + 3 * L).length, worst = Math.min(g0 === 0 ? sp.A.length : n, off + 1 + st.filter(r => rival(r) && r.pts + 3 * left(r.id) >= me0.pts).length);
   return { pos: i + 1, best, worst, L, n, pts: me0.pts, p: me0.p }; }
 /* the moment a place is settled in the maths, not only at the end: the title (yours or a rival's), a Champions League or a
    European place, safety, or going down. Once each, with the news on the day */
-function clinchCheck(){ if (!S || !S.rounds || !S.rounds.length || S.done) return; const st = standings(), n = st.length, R = LG_RULES[HOME] || LG_RULES.ENG, q = R.quota || { ucl: 4, uel: 1, uecl: 1 }, dn = R.down || 3;
+function clinchCheck(){ if (!S || !S.rounds || !S.rounds.length || S.done) return; const st = standings(), n = st.length, R = LG_RULES[HOME] || LG_RULES.ENG, q = R.quota || { ucl: 4, uel: 1, uecl: 1 }, dn = downN(HOME, n);   // Serbia this season: four go down, as the league shrinks to 12
   S.clz = S.clz && S.clz.s === S.season ? S.clz : { s: S.season }; const Z = S.clz, lg = esc(theLg(D.league, 1));
-  const lead = lgRange(st[0].id, st); if (lead && lead.worst === 1 && !Z.champ){ Z.champ = st[0].id; const g = lead.L;
+  const lead = lgRange(st[0].id, st); if (Z.champ && !S.done){ const c = lgRange(Z.champ, st); if (c && c.worst > 1) delete Z.champ; }   // called too soon (the rounds after a split were not counted): open again
+  if (lead && lead.worst === 1 && !Z.champ){ Z.champ = st[0].id; const g = lead.L;
     if (st[0].id === me()){ S.conf = Math.min(100, (S.conf || 50) + 4); pressEvent('honour', { h: 'title', lab: D.league }); news('club', `Champions of ${D.league}!`, `<b>${esc(club(me()).name)} are champions.</b> Nobody can catch you now${g ? `, with ${g} game${g === 1 ? '' : 's'} still to play` : ''}. The players, the board and the supporters are celebrating. The trophy is presented after the last game.`); }
     else news('comp', `${club(st[0].id).name} are champions`, `${esc(club(st[0].id).name)} have won ${lg}${g ? ` with ${g} game${g === 1 ? '' : 's'} to spare` : ''}. Nobody can catch them now.`); }
   if (!LG.has(me())) return; const m = lgRange(me(), st); if (!m) return;
@@ -6666,7 +6674,7 @@ function seasonSnap(cid){ const rows = [], nm = id => esc(club(id).name);
   const shortSt = st => { const x = String(st || ''); if (/play-?off/i.test(x)) return 'PO'; if (/round of (\d+)/i.test(x)) return 'R' + x.match(/round of (\d+)/i)[1]; if (/quarter/i.test(x)) return 'QF'; if (/semi/i.test(x)) return 'SF'; if (/final/i.test(x)) return 'Final'; const m = x.match(/(\w+) round/i); return m && ORD[m[1].toLowerCase()] ? 'R' + ORD[m[1].toLowerCase()] : x.slice(0, 5); };
   const bar = (pos, best, worst, n, zones) => `<div class="ssbar" title="Every place in the table: shaded, the ones still within reach">${Array.from({ length: n }, (_, k) => { const p = k + 1; return `<i class="${p >= best && p <= worst ? 'in' : ''} ${p === pos ? 'cur' : ''} ${zones && zones.includes(p) ? 'zl' : ''}"></i>`; }).join('')}</div><div class="ssax"><span>1st</span><span>${ordinal(n)}</span></div>`;
   try { if (LG.has(cid) && S.rounds.length){ const st = standings(), i = st.findIndex(r => r.id === cid), me0 = st[i], n = st.length;
-      const g = lgRange(cid, st), L = g.L, best = g.best, worst = g.worst, R = LG_RULES[HOME] || LG_RULES.ENG, dn = R.down || 3;
+      const g = lgRange(cid, st), L = g.L, best = g.best, worst = g.worst, R = LG_RULES[HOME] || LG_RULES.ENG, dn = downN(HOME, st.length);
       if (!L && S.round >= S.rounds.length) rows.push({ t: D.league, big: i === 0 ? 'Won' : ordinal(i + 1), tone: i === 0 ? 'win' : i >= n - dn ? 'out' : 'done', line: i === 0 ? `Champions with ${me0.pts} points` : `Finished ${ordinal(i + 1)} with ${me0.pts} points` });
       else if (best === 1 && worst === 1) rows.push({ t: D.league, big: 'Won', tone: 'win', line: `Champions, with ${L} game${L === 1 ? '' : 's'} still to play`, ext: `<div class="small dim">${me0.pts} pts from ${me0.p} games. Nobody can catch you now</div>` });
       else if (best > n - dn) rows.push({ t: D.league, big: ordinal(i + 1), tone: 'out', line: `Relegated, with ${L} game${L === 1 ? '' : 's'} still to play`, ext: bar(i + 1, best, worst, n) });
@@ -12798,7 +12806,7 @@ function clinchInfo(nx){
   let T = null, left = null, targets = [], where = '';
   if (nx.comp === 'League' && LG.has(cid)){ const st = standings(), R = LG_RULES[HOME] || LG_RULES.ENG, n = st.length, q = R.quota || { ucl: 4, uel: 1, uecl: 1 };
     T = st; left = id => S.rounds.slice(S.round).reduce((t, r) => t + r.m.filter(m => !m.p && (m.h === id || m.a === id)).length, 0); where = theLg(D.league);
-    targets = [[1, 'the title'], [q.ucl, 'a Champions League place'], [q.ucl + (q.uel || 0) + (q.uecl || 0), 'a European place'], [n - (R.down || 3), 'safety']]; }
+    targets = [[1, 'the title'], [q.ucl, 'a Champions League place'], [q.ucl + (q.uel || 0) + (q.uecl || 0), 'a European place'], [n - downN(HOME, n), 'safety']]; }
   else if (/matchday/i.test(comp)){ const k = euCompOf(cid), c = k && S.eu.c[k]; if (!c || c.ko) return null; const n = c.mds || 8; T = euTable(c); left = id => { const r = T.find(x => x.id === id); return r ? n - r.p : 0; }; where = `the ${EU_NAME[k]}`;
     targets = [[8, 'a top-8 place and a straight route to the round of 16'], [24, 'a place in the knockout play-offs']]; }
   if (!T) return null; const me0 = T.find(r => r.id === cid); if (!me0) return null;
