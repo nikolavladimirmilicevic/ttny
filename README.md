@@ -1645,3 +1645,8 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Position news: at most two a day, the rest on the days after, and the squad no longer starts fading at its positions all in the same week.
 - DMF and AMF can become a man's main position: the weekly position check did not know them (the stock formations do not name them), so a man played at DMF all season never made it his main, and a regular DMF or AMF never faded. Played there more than half the time of his last ten games, it now becomes his main.
 - After the split the table shows the championship round and the relegation round as two groups, on the league screen, in the other leagues and in the live table during a match (which also counts point deductions now).
+- The position tag on the pitch shows his level there as it is now: a position he has made his main is green, even one that was not in his record.
+- Contract talks with your own players whenever you want, not only in the last two years of a contract.
+- Jedinstvo Ub's crest (the data had only a placeholder).
+- A man at a club whose league the game does not play (Kuopio, Ludogorets, Flamengo) gets, at the end of each season, about what he would have played there (marked est. in his career), from his place in the squad and his position. This season's row there says the league is not followed instead of zeros.
+- Back from a loan: to the reserves, until you bring him up.
