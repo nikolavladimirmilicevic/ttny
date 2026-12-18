@@ -2584,7 +2584,14 @@ function newsMerge(cat, title, body){ const g = NEWS_GRP.findIndex(([re]) => re.
   if (!top || top.d !== S.date || !top.n || top.c !== cat || top.do || top.go || (top.grp !== g && !NEWS_GRP[g][0].test(top.t))) return false;
   top.cnt = (top.cnt || 1) + 1; if (top.grp == null){ top.b = `<p>${top.b}</p>`; } top.grp = g; top.t = NEWS_GRP[g][1](top.cnt); top.b += `<p>${body}</p>`; delete top.a; return true; }
 const NEWS_KEEP = 200;   // about three months of news kept
-function news(cat, title, body, a){ try { body = body + newsMore(cat, title, body, a); } catch (e) {}
+// news that should not all land on one day (the 1st of the month, a week's position changes): written now, delivered on
+// the day set in NEWS_AT (the next time the calendar passes it)
+let NEWS_AT = null;
+const atDay = (k, f) => { const o = NEWS_AT; NEWS_AT = k > 0 ? day(S.date, k) : null; try { return f(); } finally { NEWS_AT = o; } };
+function newsDue(){ if (!S.newsQ || !S.newsQ.length) return; const due = S.newsQ.filter(x => x.at <= S.date); if (!due.length) return; S.newsQ = S.newsQ.filter(x => x.at > S.date);
+  for (const x of due.sort((a, b) => a.at < b.at ? -1 : 1)) try { if (x.sr) staffRep(...x.sr); else news(...x.x); } catch (e) { console.warn(e); } }
+function news(cat, title, body, a){ if (NEWS_AT && NEWS_AT > S.date){ (S.newsQ = S.newsQ || []).push({ at: NEWS_AT, x: [cat, title, body, a] }); return; }
+  try { body = body + newsMore(cat, title, body, a); } catch (e) {}
   try { if (newsMerge(cat, title, body)) return; } catch (e) {}
   if (a && (a.go || a.do)){ const { go: g0, do: d0, ...rest } = a; a = Object.keys(rest).length ? rest : null; S.news.unshift({ c: cat, t: title, b: body, d: S.date, tm: newsTime(cat), n: 1, ...(a ? { a } : {}), ...(g0 ? { go: g0 } : {}), ...(d0 ? { do: d0 } : {}) }); S.news = S.news.slice(0, NEWS_KEEP); newsPlace(); return; }
   const by = cat === 'board' && S.club && !/^Back from holiday/.test(title) && (mgOf(S.club, 'pres') || mgOf(S.club, 'ceo')); S.news.unshift({ c: cat, t: title, b: body, d: S.date, tm: newsTime(cat), n: 1, ...(a ? { a } : {}), ...(by ? { by: `${by.n}, ${MG_ROLES[by.r].toLowerCase()}` } : {}) }); S.news = S.news.slice(0, NEWS_KEEP); newsPlace(); }
@@ -3453,6 +3460,7 @@ function passDays(n){
   const to = day(S.date, n);
   while (daysBetween(f.last, to) >= 7){ f.last = day(f.last, 7); trainWeek(f.last); try { mentWeek(f.last); medWeek(); dynWeek(); staffWeek(); posWeek(); resWeek(); u21Week(f.last); scoutWeek(f.last); famWeek(); trWeek(); licWeek(); xsWeek(f.last); loanWeek(f.last); } catch (e) { console.warn(e); } }
   S.date = to;
+  try { newsDue(); } catch (e) { console.warn(e); }
   chTick(); awTick();
   scoutTick();
   transferTick();
@@ -3704,10 +3712,11 @@ function monthly(){
   // it a big club banked half its income. A share of what came in this month, so a small club is not run into the ground
   const incNow = (S.fin.gate || 0) + (S.fin.tv || 0) + (S.fin.spon || 0), inc = incNow >= (S.fin.incAt || 0) ? incNow - (S.fin.incAt || 0) : incNow;
   S.fin.incAt = incNow; const ops = Math.round(inc * .26); S.fin.bal -= ops; S.fin.ops = (S.fin.ops || 0) + ops;
-  try { instMonth(); devSnap(); youthMonth(); loanMonth2(); relMonth(); retMonth(); revMonth(); staffMonth(); } catch (e) { console.warn(e); }
-  try { spEnsure(); spMonth(); loanMonth(); ownerMonth(); mgrMonth(); coachYear(); debtMonth(); evtMonth(); } catch (e) { console.warn(e); }
+  // the month's mail, spread over the first fortnight instead of all on the 1st (what needs an answer still comes at once)
+  const M1 = [[instMonth, 0], [devSnap, 0], [youthMonth, 5], [loanMonth2, 6], [relMonth, 5], [retMonth, 11], [revMonth, 8], [staffMonth, 3], [spEnsure, 0], [spMonth, 12], [loanMonth, 6], [ownerMonth, 10], [mgrMonth, 4], [coachYear, 13], [debtMonth, 1], [evtMonth, 0]];
+  for (const [f, k] of M1) try { atDay(k, f); } catch (e) { console.warn(e); }
   S.fin.wk.push({ m: S.date.slice(0, 7), bal: S.fin.bal }); if (S.fin.wk.length > 24) S.fin.wk.splice(0, S.fin.wk.length - 24);
-  if (S.round >= 3) news('board', 'A word from the board', boardComment());
+  if (S.round >= 3) atDay(2, () => news('board', 'A word from the board', boardComment()));
 }
 /* awards: Player and Manager of the Month on the 1st (the best average rating over at least three league games that
    month; the most points), and at the end of the season the Golden Boot, the Playmaker award, the Player and the
@@ -3729,10 +3738,12 @@ function monthAwards(){
     const up = T.map((r, k) => [r.id, was[r.id] ? was[r.id] - (k + 1) : 0]).sort((a, b) => b[1] - a[1])[0], dn = T.map((r, k) => [r.id, was[r.id] ? was[r.id] - (k + 1) : 0]).sort((a, b) => a[1] - b[1])[0];
     news('comp', `The table after ${mon}`, `${esc(club(T[0].id).name)} lead ${esc(theLg(D.league))} with ${plz(ptsOf(T[0].id), 'points')}${T[1] ? `, ${ptsOf(T[0].id) - ptsOf(T[1].id)} ahead of ${esc(club(T[1].id).name)}` : ''}. ${at >= 0 ? `${esc(club(me()).name)} are ${ordinal(at + 1)}${was[me()] ? (was[me()] > at + 1 ? `, up from ${ordinal(was[me()])} a month ago` : was[me()] < at + 1 ? `, down from ${ordinal(was[me()])} a month ago` : ', where they were a month ago') : ''}.` : ''}${up && up[1] > 1 ? ` The climbers of the month: ${esc(club(up[0]).name)}, up ${up[1]} places.` : ''}${dn && dn[1] < -1 ? ` Falling: ${esc(club(dn[0]).name)}, down ${-dn[1]}.` : ''}`, { tbl: rows });
     S.tblPos = Object.fromEntries(T.map((r, k) => [r.id, k + 1])); } catch (e) { console.warn(e); }
+  const o0 = NEWS_AT; NEWS_AT = day(S.date, 1);   // the awards the day after the table
   if (best && P.has(best.id)){ const p = P.get(best.id); S.awards.push({ s: S.season, k: `Player of the Month (${mon})`, id: p.id, c: p.club });
     news('club', `Player of the Month: ${p.n}`, `<b>${esc(p.n)}</b> (${esc(club(p.club).name)}) is the ${esc(D.league)} Player of the Month for ${mon}, with an average rating of ${best.avg.toFixed(1)}.`, { cards: [p.id] }); }
   if (mgr && mgr.d > 0){ const nm = mgr.c === me() ? S.manager : coachOf(mgr.c) || club(mgr.c).name; S.awards.push({ s: S.season, k: `Manager of the Month (${mon})`, c: mgr.c, mgr: nm, me: mgr.c === me() });
     news('club', `Manager of the Month: ${nm}`, `${mgr.c === me() ? `You are` : `<b>${esc(nm)}</b> of ${esc(club(mgr.c).name)} is`} the Manager of the Month for ${mon}: ${plz(mgr.d, 'points')}.`); }
+  NEWS_AT = o0;
 }
 function seasonAwards(){
   const L = D.players.filter(p => LG.has(p.club)).map(p => ({ p, q: S.pl[p.id] })).filter(x => x.q && x.q.apps);   // the league's awards go to the league's men
@@ -8963,7 +8974,7 @@ const MG_ROLES = { pres: 'President', hon: 'Honorary President', vp: 'Vice-Presi
 const mgOf = (cid, r) => ((club(cid) || {}).mgmt || []).find(x => x.r === r) || null;
 function staffBy(role){ const L = (S.staff || []).filter(x => x.role === role); return L.length ? L.sort((a, b) => (b.head || b.chief || 0) - (a.head || a.chief || 0) || Math.max(b.co, b.ju, b.ph, b.cg) - Math.max(a.co, a.ju, a.ph, a.cg))[0] : null; }
 // a report: who sends it, the points, and where to go
-function staffRep(role, title, lines, go, from){ if (!lines.length || S.noTips) return; const x = role === 'scout' ? null : staffBy(role), a = assOf();
+function staffRep(role, title, lines, go, from){ if (!lines.length || S.noTips) return; if (NEWS_AT && NEWS_AT > S.date){ (S.newsQ = S.newsQ || []).push({ at: NEWS_AT, sr: [role, title, lines, go, from] }); return; } const x = role === 'scout' ? null : staffBy(role), a = assOf();
   const who = role === 'scout' ? `${esc(scStaff()[0].n)}, your chief scout` : role === 'club' ? (mgOf(me(), 'sec') ? `${esc(mgOf(me(), 'sec').n)}, the club secretary` : 'The club secretary') : x ? `${esc(x.n)}, your ${x.head ? 'head of medical' : STAFF_ROLES[role][0].toLowerCase()}` : a ? `${esc(a.n)}, your assistant manager` : 'Your coaches';
   const sec = `<p><b>${esc(title)}</b>: ${from || who}<br>${lines.map(l => `• ${l}`).join('<br>')}</p>`, top = S.news.find(n => n.d === S.date && n.sr && n.n) || S.news[0];
   // the month's reports from the staff arrive together: one message with a part for each, not a column of them
@@ -9087,6 +9098,7 @@ const posCanLearn = (p, pos) => pos !== 'SS' && pos !== mainOf(p) && posLvl(p, p
 function posRate(p, pos){ const ag = p.age <= 21 ? 1.5 : p.age <= 24 ? 1.2 : p.age <= 28 ? 1 : p.age <= 31 ? .7 : .45, near = p.pos.some(x => (POS_NEAR[x] || []).includes(pos)) ? 1 : .55, co = staffBest('coach', 'co');
   return .025 * ag * near * (co ? .8 + co.co / 50 : .8); }
 function posWeek(){
+  let pn = 0; const pAt = f => { const k = Math.floor(pn / 2); pn++; return atDay(k, f); };   // two a day: a busy week's position news over the days that follow
   if (!me() || !S.club) return; S.posT = S.posT || {}; const t = S.tac[me()], slots = t ? slotsOf(t) : [];
   // the coaches choose for the men they look after (Responsibilities: position training)
   if (whoDoes('postr') !== 'me' && S.posM !== S.date.slice(0, 7)){ S.posM = S.date.slice(0, 7);
@@ -9115,7 +9127,7 @@ function posWeek(){
     // holding: a position that is not his main needs games there (or training); short of them for long, he drops a step
     q.rust = q.rust || {}; q.pk0 = q.pk0 || {}; const mn = mainOf(p);
     for (const k of ALLP){ if (k === mn) { delete q.rust[k]; continue; } const L = posLvl(p, k); if (L < 1) continue;
-      if (!q.pk0[k]){ q.pk0[k] = S.date; continue; } if (daysBetween(q.pk0[k], S.date) < 56) continue;   // a grace of two months from when we start to count
+      if (!q.pk0[k]){ q.pk0[k] = S.date; continue; } if (daysBetween(q.pk0[k], S.date) < 56 + p.id % 28) continue;   // staggered, so the whole squad does not start fading in the same week   // a grace of two months from when we start to count
       if (Math.floor(L + 1e-9) < 2) { delete q.rust[k]; continue; }   // occasional (red) is never lost
       const ok = k === tp || (q.pml[k] || []).some(x => daysBetween(x[0], S.date) <= 56);   // regular (yellow): kept while he plays there or trains there
       q.rust[k] = Math.max(0, (q.rust[k] || 0) + (ok ? -2 : p.age >= 30 ? 1.3 : 1)); if (!q.rust[k]) delete q.rust[k];
@@ -9124,13 +9136,13 @@ function posWeek(){
     // a new step reached: the news says which, and the training goes on to the next unless he is now as good as in his main
     for (const k of Object.keys(q.pv)){ const n = Math.floor(posLvl(p, k) + 1e-9), was = q.pvN[k] ?? posBase(p, k); if (n === was) continue; q.pvN[k] = n;
       const lk = `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`, x = cmPos([k]);
-      if (n < was){ if (S.posT[p.id] !== k) news('club', n <= 0 ? `${p.n} no longer plays ${x}` : `${p.n} is losing touch at ${x}`, n <= 0 ? `${lk} has not played ${x} for so long that it is no longer one of his positions.` : `${lk} has hardly played ${x} for months and is not what he was there: it is now ${n >= 2 ? 'a regular' : 'only an occasional'} position for him. Games there or training it bring it back.`, { id: p.id }); continue; }
+      if (n < was){ if (S.posT[p.id] !== k) pAt(() => news('club', n <= 0 ? `${p.n} no longer plays ${x}` : `${p.n} is losing touch at ${x}`, n <= 0 ? `${lk} has not played ${x} for so long that it is no longer one of his positions.` : `${lk} has hardly played ${x} for months and is not what he was there: it is now ${n >= 2 ? 'a regular' : 'only an occasional'} position for him. Games there or training it bring it back.`, { id: p.id })); continue; }
       if (n >= 2 && (S.posA || {})[p.id] && S.posT[p.id] === k){ delete S.posT[p.id]; delete S.posA[p.id]; }   // the coaches' own choice stops at a regular position: a new main is yours to decide
       let old = null; if (n >= 3){ if (S.posT[p.id] === k) delete S.posT[p.id]; old = mainOf(p); if (old !== k){ q.pv[old] = Math.min(posLvl(p, old), 2); if (k === p.prim) delete q.pm; else q.pm = k;   /* the old main down first: with no q.pm set, pvOf would take the old green for the main again */ q.pvN[old] = 2; q.pk0[old] = S.date; delete q.rust[old]; } }
-      news('club', n >= 3 ? `${x} is now ${p.n}'s main position` : n === 2 ? `${p.n} is at home at ${x}` : `${p.n} can fill in at ${x}`,
+      pAt(() => news('club', n >= 3 ? `${x} is now ${p.n}'s main position` : n === 2 ? `${p.n} is at home at ${x}` : `${p.n} can fill in at ${x}`,
         n >= 3 ? `${lk} has played ${x} for more than half the time of his last ten games: it is now his main position.${old && old !== k ? ` ${cmPos([old])} is now a regular one for him: a man has only one main position.` : ''}`
         : n === 2 ? `${lk} now plays ${x} as one of his own positions.${S.posT[p.id] === k ? ' The coaches carry on, but to make it his main he also needs games there.' : ''}`
-        : `${lk} can now play ${x} at a pinch.${S.posT[p.id] === k ? ' The coaches carry on, and games there make it one of his own.' : ''}`, { id: p.id }); } }
+        : `${lk} can now play ${x} at a pinch.${S.posT[p.id] === k ? ' The coaches carry on, and games there make it one of his own.' : ''}`, { id: p.id })); } }
 }
 const POS_STEP = ['new position, to occasional', 'occasional, to regular', 'regular, to main'];
 const posStage = (p, x) => { const nd = posNeed(p, x); return nd ? POS_STEP[nd.L] : 'done'; };   // the step only: how much it takes stays the coaches' business
