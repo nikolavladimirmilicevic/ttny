@@ -2127,9 +2127,27 @@ def write_careers(world, careers, teams, fx=None, evs=None, pst=None):
     people = {frozenset(norm(p['name']).replace('-', ' ').split()) for p in world['players'] if len(norm(p['name']).split()) >= 2}
     name_id = {}   # each club as the careers show it, and its team id (for its crest)
     canon = club_canon(world, careers)
+    def clean_mv(mv):
+        """A move the rest of the history contradicts is left out: one (not a loan) to a club he never left, the next
+        move taking him from the club he was said to have gone from ('Lorient to Tomori Berat', then 'Lorient to
+        Crvena Zvezda' the next summer, the API mixing up men or listing a reserve-side registration)."""
+        mv = sorted(mv, key=lambda t: t[0])
+        out_ = []
+        for i, t in enumerate(mv):
+            ty = (t[5] or '').lower()
+            nxt = next((u for u in mv[i + 1:] if u[0] > t[0] and (u[1] is not None or u[2])), None)
+            if nxt and 'loan' not in ty:
+                frm_n = (nxt[1] is not None and nxt[1] == t[1]) or (nxt[1] is None and t[2] and same_club(nxt[2] or '', t[2]))
+                to_n = (nxt[1] is not None and t[3] is not None and nxt[1] == t[3]) or (t[4] and nxt[2] and same_club(nxt[2], t[4]))
+                dup = (nxt[3] is not None and nxt[3] == t[3]) or (t[4] and nxt[4] and same_club(nxt[4], t[4]))   # the same move listed twice
+                if frm_n and not to_n and not dup:
+                    continue
+            out_.append(t)
+        return out_ or mv
     def build_st(pname, cur, mv):
         """His stints, oldest first, from his transfer history (cur: his club's name today, the last stint)."""
         st = []
+        mv = clean_mv(mv)
         who = set(norm(pname).split())
         def add(cid, cname, y0, y1, loan):
             nm = club_name.get(cid) or canon(short_club(cname))

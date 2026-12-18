@@ -1637,3 +1637,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Free agents released by a club no longer stop the other clubs from signing free agents (an error with a missing league).
 - A dressing-room matter (a night out in the papers, a fight in training, a request for time off) has a Deal with it button on its news item.
 - A new arrival judges you on the games from the day he joined: his games for his old club and the rounds before he came no longer count, so he does not complain about his playing time the day after he signs.
+- Club histories: a move the rest of a man's history contradicts is left out (one that is not a loan, to a club he never left, the next move taking him from the club he was said to have gone from). Bamba Dieng no longer shows a spell at Tomori Berat.
