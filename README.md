@@ -1636,3 +1636,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - One man, one club: a player listed twice in the data (a world club and the club he has moved to, or twice in one squad) keeps only his first place, in the game and in the data build.
 - Free agents released by a club no longer stop the other clubs from signing free agents (an error with a missing league).
 - A dressing-room matter (a night out in the papers, a fight in training, a request for time off) has a Deal with it button on its news item.
+- A new arrival judges you on the games from the day he joined: his games for his old club and the rounds before he came no longer count, so he does not complain about his playing time the day after he signs.
