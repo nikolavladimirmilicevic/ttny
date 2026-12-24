@@ -3546,10 +3546,11 @@ function trainWeek(wk){
    the foreign clubs) those a few points below him up to well above, from a league at least as rich as yours; a star in a
    small league draws the big clubs */
 // the most a foreign club could pay: a big club in a rich league tens of millions, a small one in a poor league next to nothing
-const feeCap = c => 1.5e8 * lgWealth(c.id) ** .8 * clamp(((c.q || 60) - 60) / 30, .05, 1.2) ** 2;   // Arsenal about 100 million, Porto or Flamengo 20 to 25, Partizan 3
+const feeCap = c => 1.5e8 * lgWealth(c.id) ** .8 * Math.min(1.6, 2 ** (((c.q || 60) - 86) / 3));   // steep with the club's standing, as record fees are: Arsenal about 110 million, Freiburg or Hull 20 to 35, Porto 14, Zvezda 2   // Arsenal about 100 million, Porto or Flamengo 20 to 25, Partizan 3
 function bidders(p){ const o = ovrNow(p), w0 = lgWealth(); let L = [];
   for (const c of C.values()){ if (!c || c.id === me() || c.fa || isRes(c.id)) continue; const q = c.q || 0;
     if (feeCap(c) < p.val * 1e6 * .9) continue;   // a club that cannot find the money does not bid (no 100 million from Brazil)
+    if (derbyOf(c.id, me()) && squadRank(p) < 16) continue;   // nor a rival across a derby for a regular of yours
     if (LG.has(c.id)){ if (q >= o - 6) L.push(c); continue; }
     if (q >= o - 7 && q <= o + 8 && (lgWealth(c.id) >= w0 * .9 || (EU.has(c.id) && askingPrice(p) <= feeCap(c)))) L.push(c); }
   return L; }
@@ -8154,7 +8155,7 @@ function rumours(open){
   const x = pool[Math.floor(Math.pow(Math.random(), 1.5) * pool.length)].p;
   // a club a step up, for whom he would be good enough (no Real Madrid for a squad man of a middling side)
   const ov = ovrNow(x), big = everyClub().filter(c => c.id !== me() && (c.q || 0) >= myq + .5 && (c.q || 0) <= ov + 3 && !(c.cwc && !c.conf)
-    && (lgWealth(c.id) <= lgWealth() * 1.5 || (x.age <= 28 && ov >= (c.q || 0) - 1)) && feeCap(c) >= x.val * 1e6 * .8);   // and a club that could pay for him   // a club from a much richer league looks only at a young man good enough to start for it
+    && (lgWealth(c.id) <= lgWealth() * 1.5 || (x.age <= 28 && ov >= (c.q || 0) - 1)) && feeCap(c) >= x.val * 1e6 * .8 && !derbyOf(c.id, me()));   // and a club that could pay for him, not across a derby   // a club from a much richer league looks only at a young man good enough to start for it
   if (!big.length) return;
   // not the same suitor again and again: clubs linked lately step aside while there are others
   const fresh = big.filter(c => !S.rum.some(r => r.c === c.id)), B = fresh.length ? fresh : big;
@@ -8499,7 +8500,8 @@ function aiShed(cid){
 // (a fringe player, one past 30) and never its first-choice men: Sevilla's keeper does not join IMT
 function stepOK(p, to){ const from = p.club; if (!from || !C.has(from)) return true; const fq = club(from).q || 60, tq = club(to).q || 60, wf = lgWealth(from), wt = lgWealth(to);
   if (p.val * 1e6 > feeCap(club(to))) return false;   // and never a man the buyer could not pay for
-  const sp = S.aiSp && S.aiSp.s === S.season ? S.aiSp.m[to] || 0 : 0; if (sp + p.val * 1e6 > feeCap(club(to)) * 1.5) return false;   // a season's spending: about one and a half record fees
+  const sp = S.aiSp && S.aiSp.s === S.season ? S.aiSp.m[to] || 0 : 0; if (sp + p.val * 1e6 > feeCap(club(to)) * 2.5) return false;   // a season's spending: about two and a half record fees
+  if (squadRank(p) < 16 && derbyOf(from, to)) return false;   // no regular crosses a derby (Real Madrid and Barcelona do not trade)
   if (fq >= 78 && squadRank(p) < 11 && tq < fq + 3) return false;   // a big club's regular goes only to a clearly bigger one (Liverpool do not sell Szoboszlai to Arsenal)
   const spare = squadRank(p) >= 16 || (p.age >= 31 && squadRank(p) >= 11);   // a fringe man, or an old one out of the side
   if (tq < fq - 4 && !spare) return false;
