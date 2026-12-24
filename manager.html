@@ -8424,8 +8424,10 @@ const DEPTH = { GK: 3, DEF: 8, MID: 8, FWD: 5 };
 function depthTarget(seen){
   const sq = squadOf(me()).filter(p => !onLoan(p) && p.age >= 18 && !(S.loans || {})[p.id]), g = p => p.prim === 'GK' ? 'GK' : GROUP[p.prim];
   let eu = 0; try { eu = euOn() && EU_KEYS.some(k => S.eu.c[k] && S.eu.c[k].teams.includes(me())) ? 1 : 0; } catch (e) {}   // a side in Europe plays twice a week: one more defender and midfielder
-  if (sq.length >= 25 + 2 * eu) return null;
-  const short = Object.keys(DEPTH).map(k => [k, DEPTH[k] + (eu && (k === 'DEF' || k === 'MID') ? 1 : 0) - sq.filter(p => g(p) === k).length]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1])[0]; if (!short) return null;
+  // the men in the first team count (reserves and academy boys are not cover), and a big squad is no reason to go
+  // without a second keeper, six defenders, six midfielders or three forwards
+  const ft = firstTeam(me()), cnt = k => sq.filter(p => g(p) === k && ft.has(p.id)).length, MINI = { GK: 2, DEF: 6, MID: 6, FWD: 3 };
+  const full = sq.length >= 25 + 2 * eu, short = Object.keys(DEPTH).map(k => [k, (full ? MINI[k] : DEPTH[k] + (eu && (k === 'DEF' || k === 'MID') ? 1 : 0)) - cnt(k)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1])[0]; if (!short) return null;
   const mine = sq.filter(p => g(p) === short[0]).map(ovrNow).sort((a, b) => b - a), bar = (mine[Math.min(mine.length - 1, short[0] === 'GK' ? 1 : 4)] ?? (club(me()).q - 6)) - (short[0] === 'GK' ? 12 : 6);   // a squad man, not a starter (a third keeper least of all)
   const q0 = club(me()).q, no = S.dealNo || {}, cap = Math.max(S.fin.budget * .3, Math.min(S.fin.budget, 2e6 * Math.sqrt(lgWealth())));
   const L = [...P.values()].filter(p => p && p.club && p.club !== me() && C.has(p.club) && g(p) === short[0] && !onLoan(p) && !FAP.has(p.id) && p.age >= 19 && p.age <= 30 && ((S.rpt || {})[p.id] || known(p))
