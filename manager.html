@@ -4396,7 +4396,7 @@ function euqFinal(){
   for (const [k, map] of Object.entries(maps)) euRemap(k, map);
   euFixRounds();
   const mine = euCompOf(me()); if (mine && Q.ties.some(t => t.a === me() || t.b === me())){ const pr = EU_PRIZE[mine].start; S.fin.tv += pr; S.fin.bal += pr;
-    news('club', `Into the ${EU_NAME[mine]}`, `${esc(club(me()).name)} are in the ${EU_NAME[mine]} league phase: ${plz(S.eu.c[mine].mds, 'games')}, the first on ${fmtDate((S.eu.c[mine].days.find(d => d.m.some(m => m.h === me() || m.a === me())) || {}).d || S.date, true)}. Taking part is worth ${cash(pr)} to the club.`); }
+    news('club', `${EU_NAME[mine]}: the league phase ahead`, `${esc(club(me()).name)} are in the ${EU_NAME[mine]} league phase: ${plz(S.eu.c[mine].mds, 'games')}, the first on ${fmtDate((S.eu.c[mine].days.find(d => d.m.some(m => m.h === me() || m.a === me())) || {}).d || S.date, true)}. Taking part is worth ${cash(pr)} to the club.`); }
   news('comp', 'The European league phases are set', `Qualifying is over: ${EU_KEYS.filter(k => S.eu.c[k]).map(k => `${EU_NAME[k]} (${plz(S.eu.c[k].teams.length, 'clubs')})`).join(', ')}.`);
 }
 // the qualifying ties of the summer, for the cups' screens and the match's Table tab: all of a cup's (full), or only
@@ -4462,7 +4462,22 @@ function frFind(d, home, lvl){ const my = club(me()).q || 70, want = lvl === 'we
   const tried = new Set((S.frReq || []).filter(x => x.d === d).map(x => x.o)); const L = frOpps().map(id => club(id)).filter(c => !tried.has(c.id) && (lvl === 'big' ? (c.q || 70) >= want - 3 : Math.abs((c.q || 70) - want) <= 5) && (lvl === 'local' ? ctryName(c) === ours : lvl === 'abroad' || lvl === 'big' ? ctryName(c) !== ours : true))
     .sort((a, b) => (ctryName(b) === ctryName(club(me())) ? 1 : 0) - (ctryName(a) === ctryName(club(me())) ? 1 : 0) || Math.abs(a.q - want) - Math.abs(b.q - want));
   return L[Math.floor(rng(`frf-${d}-${S.seed}-${tried.size}`)() * Math.min(6, L.length))] || null; }
-function frTick(){
+// a long winter break (five weeks or more without a league game, as in Serbia, Russia or Scandinavia): once the last
+// game before it is played, the board book a few friendlies for the last three weeks before the league comes back,
+// against foreign clubs at about your level, as at a winter training camp
+// countries whose leagues stop for the winter too, so their clubs are free for friendlies in January
+const WINTER_C = new Set(['Serbia', 'Croatia', 'Slovenia', 'Bosnia and Herzegovina', 'Montenegro', 'North Macedonia', 'Albania', 'Kosovo', 'Bulgaria', 'Romania', 'Hungary', 'Slovakia', 'Czech Republic', 'Czechia', 'Poland', 'Ukraine', 'Russia', 'Belarus', 'Moldova', 'Georgia', 'Armenia', 'Azerbaijan', 'Kazakhstan', 'Switzerland', 'Austria', 'Denmark', 'Norway', 'Sweden', 'Finland', 'Latvia', 'Lithuania', 'Estonia', 'Iceland', 'Ireland', 'Northern Ireland']);
+function frWinter(){ if (!S.club || !S.rounds) return; const R = S.rounds.map(x => x.date).filter(Boolean);
+  for (let i = 0; i + 1 < R.length; i++){ const a = R[i], b = R[i + 1], m = +a.slice(5, 7); if (daysBetween(a, b) < 35 || !(m >= 11 || m <= 1)) continue;
+    if (S.date <= a || S.date >= day(b, -24)) return; const key = `${S.season}-${i}`; S.frW = S.frW || {}; if (S.frW[key]) return; S.frW[key] = 1;
+    const r = rng(`frw-${S.seed}-${key}`), q = club(me()).q, used = new Set(), L = frOpps().filter(id => { if (LG.has(id)) return false; try { return WINTER_C.has(clubCountry(club(id))); } catch (e) { return false; } }); let d = day(b, -22), n = 0; const got = [];
+    while (n < 4 && d < day(b, -4)){ const wd = new Date(d + 'T12:00:00Z').getUTCDay();
+      if ((wd === 6 || wd === 3) && !frBusy(d)){ const tgt = q - 6 + n * 2 + (r() - .5) * 4, near = L.filter(id => !used.has(id)).sort((x, y) => Math.abs(club(x).q - tgt) - Math.abs(club(y).q - tgt)).slice(0, 5), o = near[Math.floor(r() * near.length)];
+        if (o){ used.add(o); const f = { d, h: o, a: me(), res: null, pre: 1 }; S.frs = S.frs || []; S.frs.push(f); got.push(f); n++; d = day(d, 3); continue; } }
+      d = day(d, 1); }
+    if (got.length) news('club', 'Winter friendlies', `The league is back on ${fmtDate(b, true)}. To get the men match-fit, the board have arranged ${got.length} friendlies at a winter training camp: ${got.map(f => `${shortDate(f.d)} against ${esc(club(f.h).name)}`).join(', ')}. Change them on the Friendlies screen.`);
+    return; } }
+function frTick(){ try { frWinter(); } catch (e) { console.warn(e); }
   for (const x of (S.frReq || []).filter(x => !x.done && S.date >= x.due)){ x.done = 1; const c = club(x.o), [ok, why] = frBusy(x.d) ? [false, 'you have another match too close to it'] : frAnswer(x.o, x.d, x.home), a = assOf();
     const who = x.by === 'ass' && a ? `${esc(a.n)}, your assistant` : null;
     if (ok){ (S.frs = S.frs || []).push({ d: x.d, h: x.home ? me() : x.o, a: x.home ? x.o : me(), res: null });

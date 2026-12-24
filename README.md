@@ -1685,3 +1685,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Running the club costs a little more (close to a third of income), so the bank no longer fills up season after season.
 - Europe: the menu marks the tab that is shown (Knockout once the knockout rounds are on).
 - On Loan: a man out on loan shows his club once, in the Loan tag.
+- Winter break: in a league that stops for five weeks or more (Serbia), the board book three or four friendlies for the last weeks before the league comes back, against clubs from countries that also stop for the winter.
+- The second Europe message after the draw is titled "the league phase ahead".
