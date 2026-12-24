@@ -1691,3 +1691,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Free moves for the summer: from January, on the Transfer tab of a player whose contract ends in June, you can talk to his agent about joining you on a free. Once agreed, he comes on 1 July and his wage starts then. Other clubs leave a man who has agreed with you alone.
 - In January the assistant lists players you know of who are out of contract in the summer and would come. A man at a bigger club, or in a richer league, waits for something better.
 - With buying left to the director of football, he agrees free summer moves too: up to two a season, one for each part of the pitch, men who would walk into the side, on a wage the club already pays its best men.
+- The press ask about a player who has just agreed to leave on a free.
