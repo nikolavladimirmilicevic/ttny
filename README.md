@@ -1675,3 +1675,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The director of football keeps a second keeper, six defenders, six midfielders and three forwards in the first team even when the whole squad is big. Reserves and academy boys no longer count as cover.
 - Youth intake: the month to decide counts from the day the intake news comes, and the head of youth offers contracts only after it.
 - Other managers remember a deal done with you at a fair fee. Their reactions after a game are told as what they did, never as words put in their mouths, and press questions about them are the reporters' own. The Last column in Relationships reads right.
+- League team stats count league games only, so the games played match the table.
