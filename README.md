@@ -1655,3 +1655,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The injury-risk warning on match day names only the men picked to start (it came before almost every game, about tired reserves).
 - A club whose squad has run thin brings more of its own youngsters through in the summer.
 - Signing a man from a bigger club: the bigger the step down for him (in standing, and in the money of the football he would join), the surer the no. A Real Madrid regular all but never moves to Belgrade, a Ligue 1 squad man might, a Serie B one gladly.
+- Contract renewals left to your staff: an old regular (32 or more, among the first eleven) gets a one-year deal instead of being let go (Real Madrid lost Rüdiger, their captain, for nothing). Old reserves and men of 36 are still let go.
