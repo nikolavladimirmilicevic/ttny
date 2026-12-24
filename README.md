@@ -1684,3 +1684,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A few more injuries in matches, about seven a season for each club.
 - Running the club costs a little more (close to a third of income), so the bank no longer fills up season after season.
 - Europe: the menu marks the tab that is shown (Knockout once the knockout rounds are on).
+- On Loan: a man out on loan shows his club once, in the Loan tag.
