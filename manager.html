@@ -8151,6 +8151,8 @@ function moveP(p, to, fee, note){
   // across the divisions: a player going to the Championship leaves the league's list, one coming up joins it
   const ix = D.players.indexOf(p); if (LG.has(to) && ix < 0) D.players.push(p); else if (!LG.has(to) && ix >= 0) D.players.splice(ix, 1);
   if (to === me() && S.pl){ const q = ps(p.id); q.tkp = { a: q.apps || 0, r: S.round, s: S.season }; }
+  // a deal done with a manager's club: a fair fee is remembered kindly
+  if (S.club && from && to && from !== to && (from === me() || to === me()) && fee > 0 && !/Loan/.test(note || '')) try { const o = from === me() ? to : from; relAdd(coachOf(o), Math.min(1.5, .5 + fee / 3e7), from === me() ? 'sold him a player' : 'bought a player from him'); } catch (e) {}
   if (fee > 0 && to && to !== me()){ if (!S.aiSp || S.aiSp.s !== S.season) S.aiSp = { s: S.season, m: {} }; S.aiSp.m[to] = (S.aiSp.m[to] || 0) + fee; }   // a new man judges you on the games from his arrival
   const used = new Set(squadOf(to).filter(x => x !== p).map(x => x.no));
   if (!p.no || used.has(p.no)){ const n = numsFor(p.prim).find(k => !used.has(k) && !(k === 1 && p.prim !== 'GK')) || 99; p.no = n; (S.nos = S.nos || {})[p.id] = n; }   // as in the draft game: his old number if free, else the one his position wears most
@@ -8972,8 +8974,8 @@ const relWord = v => v >= 6 ? ['Likes you', 'var(--win)'] : v >= 2 ? ['Gets on w
 const relPrice = cid => { const v = relOf(coachOf(cid)); return v < 0 ? 1 - v * .015 : 1 - v * .008; };   // a manager's say in what his club asks of you
 const thinSkin = n => rng(`skin-${n}`)() < .45;   // some take mind games to heart, others feed on them
 function relQ(ctx, r){ if (!ctx.opp) return null; const n = coachOf(ctx.opp); if (!n || / manager$/.test(n)) return null;
-  const said = [`says his side have nothing to fear`, `says your side are there to be beaten`, `says it will be a hard game for both sides`, `has praised your work`][Math.floor(r() * 4)];
-  return { q: `${n} ${said}. Your response?`, a: [{ t: 'I have a lot of respect for him and his work.', tone: 'Respectful', fx: { rel: 3 } }, { t: 'All the pressure is on them, not on us.', tone: 'Mind games', fx: { rel: -2, mg: 1 } },
+  const said = [`What do you make of ${n} and his side?`, `Are ${n}'s side the toughest test you face this month?`, `How do you rate the job ${n} is doing?`, `A word on ${n}, your opposite number?`][Math.floor(r() * 4)];
+  return { q: said, a: [{ t: 'I have a lot of respect for him and his work.', tone: 'Respectful', fx: { rel: 3 } }, { t: 'All the pressure is on them, not on us.', tone: 'Mind games', fx: { rel: -2, mg: 1 } },
     { t: 'He should worry about his own team.', tone: 'Combative', fx: { rel: -4, mg: 2, t: 1 } }, { t: 'No comment.', tone: 'Evasive', fx: {} }] }; }
 function relAnswer(Pz, fx){ const opp = Pz.ctx.opp, n = coachOf(opp); if (!n) return null;
   if (fx.rel) relAdd(n, fx.rel, fx.rel > 0 ? 'praised him in the press' : fx.mg >= 2 ? 'had a go at him in the press' : 'played mind games');
@@ -8982,9 +8984,9 @@ function relAnswer(Pz, fx){ const opp = Pz.ctx.opp, n = coachOf(opp); if (!n) re
 // after a game against a manager: a handshake, a swipe, or praise
 function relAfter(x){ if (!x || !me()) return; const us = x.h === me(), opp = us ? x.a : x.h, n = coachOf(opp); if (!n || / manager$/.test(n)) return;
   const v = relOf(n), gd = x.s[us ? 0 : 1] - x.s[us ? 1 : 0], r = rng(`rela-${S.seed}-${S.date}-${opp}`);
-  if (v <= -5 && r() < .35){ relAdd(n, -.5, 'had a swipe at you'); news('club', `${n} hits out`, `${esc(n)} of ${esc(club(opp).name)} has had a go at you after the game: ${gd > 0 ? '"They got lucky today, and he knows it."' : gd < 0 ? '"Maybe now he will keep quiet."' : '"He sets his teams up not to lose."'}`); }
-  else if (v >= 5 && r() < .2) news('club', `${n} praises your side`, `${esc(n)} of ${esc(club(opp).name)} had kind words for your side after the game.`);
-  else if (gd >= 4 && r() < .4) relAdd(n, -1, 'his side took a beating from yours'); }
+  if (v <= -5 && r() < .35){ relAdd(n, -.5, 'were snubbed at the final whistle'); news('club', `No handshake with ${n}`, `${esc(n)} of ${esc(club(opp).name)} walked straight past you at the final whistle. ${gd > 0 ? 'Losing to your side has not helped.' : gd < 0 ? 'Winning has not made him any warmer.' : 'Things between you are no better.'}`); }
+  else if (v >= 5 && r() < .2) news('club', `A warm handshake with ${n}`, `${esc(n)} of ${esc(club(opp).name)} sought you out at the final whistle. You get on well.`);
+  else if (gd >= 4 && r() < .4) relAdd(n, -1, 'gave his side a beating'); }
 function favHTML(){ const F = S.fav || {}; if (F.c == null && F.p == null) return '';
   return `<div class="ptitle">Your favourites</div><dl class="kv" style="max-width:640px;margin:0 auto 14px">${F.c != null && club(F.c) ? `<dt>Club</dt><dd>${crest(F.c)}<span class="lk" data-lc="${F.c}">${esc(club(F.c).name)}</span>${F.c === me() ? ' <span class="small dim">(you manage them)</span>' : ''}</dd>` : ''}${F.p != null && P.get(F.p) ? `<dt>Player</dt><dd><span class="lk" data-lp="${F.p}">${esc(P.get(F.p).n)}</span> <span class="small dim">${esc(P.get(F.p).club ? club(P.get(F.p).club).name : 'Free agent')}</span></dd>` : ''}</dl>`; }
 function relHTML(){
