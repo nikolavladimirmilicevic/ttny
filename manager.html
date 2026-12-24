@@ -4941,13 +4941,23 @@ function awInit(k){
   S.aw[k] = { t: newTbl(ids), fx: rounds.map(r => ({ d: r.date, m: r.m.map(x => [x.h, x.a]) })), n: 0, log: [], ch: sec.length >= 4 ? { t: newTbl(sec), fx: rrFix(sec, rng(seed + '-ch')), n: 0 } : null };
 }
 function awInitAll(){ S.aw = {}; for (const k of awayKs()) awInit(k); }
+// the other leagues' boards are no more patient than yours: a side far below where it should be, or on a bad run, can
+// cost its manager his job. The news only of the bigger clubs
+function awSackings(k, A, d){ if (A.n < 8 || !S.club) return; S.vac = S.vac || {}; const st = sortTbl(A.t), ids = st.map(x => x.id), byQ = ids.slice().sort((a, b) => club(b).q - club(a).q), nT = ids.length;
+  const r = rng(`aws-${S.seed}-${k}-${S.season}-${A.n}`);
+  for (const id of ids){ if (id === me() || S.vac[id] || ((S.mgIn || {})[id] && daysBetween(S.mgIn[id], d) < 100)) continue; const c = club(id), nm = coachOf(id); if (!nm || / manager$/.test(nm)) continue;
+    const pos = ids.indexOf(id) + 1, diff = pos - (byQ.indexOf(id) + 1), f5 = A.log.slice(-5).map(l => (l.res.find(x => x[0] === id || x[1] === id) || null)).filter(Boolean);
+    const run = f5.length >= 5 ? f5.reduce((t, [h, a, x, y]) => { const g = h === id ? x - y : y - x; return t + (g > 0 ? 3 : g === 0 ? 1 : 0); }, 0) : 9;
+    if ((diff >= 7 && r() < .06) || (diff >= 4 && pos > nT - 3 && r() < .04) || (diff >= 2 && run <= 2 && r() < .1) || (run === 0 && r() < .12)){
+      S.vac[id] = { d, prev: nm }; mgOut(nm, c); ((S.mgLeft = S.mgLeft || {})[id] = S.mgLeft[id] || []).push({ n: nm, s: S.season });
+      if (c.q >= 80) news('comp', `${nm} sacked`, `${esc(c.name)} have parted company with <b>${esc(nm)}</b>, with the club ${ordinal(pos)} in the ${esc(D.lgs[k].league || 'league')}.`); } } }
 function awTick(all, only){
   for (const k of awayKs()){ const A = S.aw && S.aw[k]; if (!A || (only && only !== k)) continue;
     while (A.n < A.fx.length && (all || A.fx[A.n].d <= S.date)){ if (A.fx[A.n].sp && !A.fx[A.n].m.length && !A.split){ const pre = sortTbl(A.t).map(x => x.id), pr = splitPairs(k, pre);
         A.split = { A: pre.slice(0, LG_RULES[k].split.a), pre }; A.fx.slice(A.n).forEach((r, i) => { r.m = pr[i] || []; }); }
       const R = A.fx[A.n++], r = rng(`awm-${S.seed}-${k}-${S.season}-${A.n}`), res = [];
       for (const [h, a] of R.m){ const [x, y] = simLg(h, a, R.d, D.lgs[k].league); addRes(A.t, h, a, x, y); res.push([h, a, x, y]); }
-      A.log.push({ n: A.n, d: R.d, res }); if (A.log.length > 46) A.log.shift(); }   /* the whole season, so its fixtures show every result */
+      A.log.push({ n: A.n, d: R.d, res }); if (A.log.length > 46) A.log.shift(); if (!all) try { awSackings(k, A, R.d); } catch (e) { console.warn(e); } }   /* the whole season, so its fixtures show every result */
     const B = A.ch; if (!B) continue;
     const due = all ? B.fx.length : Math.floor(B.fx.length * A.n / Math.max(1, A.fx.length));
     while (B.n < due){ const k2 = B.n++; for (const [h, a] of B.fx[k2]){ const [x, y] = simLg(h, a, S.date, secNameOf(k)); addRes(B.t, h, a, x, y); } } }
