@@ -3486,19 +3486,33 @@ function passDays(n){
   transferTick();
   try { pendTick(); } catch (e) { console.warn(e); }
   try { promTick(); sqPromTick(); relTick(); visEnsure(); } catch (e) { console.warn(e); }
-  try { cgTick(); fanTick(); affTick(); agTick(); respTick(); wordTick(); backToSide(); dofTick(); delegTick(); frTick(); stTick(); jobAppTick(); nudgeTick(); totwTick(); euDrawTick(); cupDrawTick(); deadlineTick(); buildTick(); trialTick(); } catch (e) { console.warn(e); }
+  try { cgTick(); fanTick(); affTick(); agTick(); respTick(); wordTick(); backToSide(); dofTick(); delegTick(); frTick(); stTick(); jobAppTick(); try { preConTick(); } catch (e) { console.warn(e); } nudgeTick(); totwTick(); euDrawTick(); cupDrawTick(); deadlineTick(); buildTick(); trialTick(); } catch (e) { console.warn(e); }
   contractWarn(); try { capTick(); medDay(); } catch (e) { console.warn(e); }
   if (!S.mstat || S.mstat.m !== S.date.slice(0, 7)) monthAwards();
   intlTick(); ntTick();
   try { pressTick(); } catch (e) { console.warn(e); }
 }
 // a word from the assistant when your players' contracts are in their last season: at the start of it and in January
+// from January a man whose contract ends in June may agree to join another club on a free in the summer (a
+// pre-contract): a club at about his level (a little above for a young man, not above for one past 30), from a league as rich as yours or a bigger club, never a
+// derby rival for a regular. A loyal man waits longer, one whose talks with you broke down goes sooner. Once he has
+// agreed, there is no new contract with you
+function preConTick(){ if (!S.club || new Date(S.date + 'T12:00:00Z').getUTCDay() !== 1) return; const y = S.season + 1;
+  if (S.date < `${y}-01-02` || S.date > `${y}-05-31`) return; S.pre = S.pre || {}; const w0 = lgWealth(), myq = club(me()).q;
+  for (const p of squadOf(me())){ const c = S.con[p.id]; if (!c || c.y > y || S.pre[p.id] || onLoan(p) || (S.loans || {})[p.id] || p.age > 32) continue;
+    const rk = squadRank(p); if (rk >= 22) continue; const o = ovrNow(p), r = rng(`pre-${p.id}-${S.date}`);
+    const pr = (.035 + ((S.renew || {})[p.id] === S.season && c.y <= y ? .05 : 0)) * Math.max(.3, 1.4 - (hid(p).loy || 10) / 20);
+    if (r() > pr) continue;
+    const L = everyClub().filter(x => x && x.q && x.id !== me() && !x.nt && !x.fa && !isRes(x.id) && x.q >= o - 4 && x.q <= o + (p.age >= 30 ? 0 : p.age <= 23 ? 4 : 2) && (lgWealth(x.id) >= w0 * .9 || x.q >= myq + 3) && !(rk < 16 && derbyOf(x.id, me())));
+    if (!L.length) continue; const to = L[Math.floor(r() * L.length)];
+    S.pre[p.id] = { to: to.id, d: S.date }; (S.renew = S.renew || {})[p.id] = S.season; if (S.cn) delete S.cn[p.id]; if (S.cdeal) delete S.cdeal[p.id];
+    news('club', `${p.n} agrees to join ${to.name}`, `<b>${esc(p.n)}</b>, whose contract with us ends on 30 June, has agreed to join ${esc(to.name)}. He will go on a free transfer in the summer.`, { id: p.id }); } }
 function contractWarn(){
   for (const [k, d] of [['a', `${S.season}-08-01`], ['j', `${S.season + 1}-01-02`], ['m', `${S.season + 1}-04-01`]]){
     const key = `${S.season}${k}`; if (S.date < d || (S.ctrWarn || []).includes(key)) continue;
     (S.ctrWarn = S.ctrWarn || []).push(key);
     const L = squadOf(me()).filter(p => S.con[p.id] && S.con[p.id].y <= S.season + 1 && (S.renew || {})[p.id] !== S.season).sort((a, b) => ovrNow(b) - ovrNow(a));
-    if (L.length) news('club', 'Contracts running out', `These players' contracts end on 30 June ${S.season + 1}, and they will leave on a free unless they sign again: ${L.map(p => `<b>${esc(p.n)}</b>`).join(', ')}. Offer new deals on their Contract screens.`);
+    if (L.length) news('club', 'Contracts running out', `These players' contracts end on 30 June ${S.season + 1}, and they will leave on a free unless they sign again: ${L.map(p => `<b>${esc(p.n)}</b>`).join(', ')}. Offer new deals on their Contract screens.${k === 'j' ? ' From now on other clubs can agree with them to join on a free in the summer.' : ''}`);
   }
 }
 const FOCUS = { General: null, Fitness: ['st', 'sp', 'ac', 'pc', 'ju', 'ba'], Tactics: ['da', 'oa', 'bw', 'lp'], Skills: ['bc', 'dr', 'tp', 'lp', 'lf', 'cu'], Shooting: ['fi', 'kp', 'cu', 'pk', 'oa'], Goalkeeping: GK_KEYS };
@@ -5173,6 +5187,8 @@ function newSeason(){
   // summer's free agents, as in life, so the market has men without a club in every season and not only the first
   { const rel = {}, n0 = {}, exp = D.pool.filter(p => { const c = S.con[p.id]; return c && c.y <= S.season; });
     for (const p of exp){ const c = S.con[p.id], cid = p.club;
+      if (cid === me() && (S.pre || {})[p.id] && C.has(S.pre[p.id].to) && S.pre[p.id].to !== me()){ const to = S.pre[p.id].to; delete S.pre[p.id]; moveP(p, to, 0, 'Free (pre-contract)'); S.con[p.id] = { y: S.season + 2 + Math.floor(Math.random() * 3), w: Math.round((c.w || 1e4) * 1.25) };
+        news('club', `${p.n} joins ${club(to).name}`, `<b>${esc(p.n)}</b>'s contract has run out, and he has joined ${esc(club(to).name)} on a free transfer, as agreed in the spring.`, { id: p.id }); continue; }
       if (cid === me()){ delete S.con[p.id]; toFA(p, club(me()).name);
         news('club', `${p.n} leaves on a free`, `<b>${esc(p.n)}</b>'s contract has run out, and he has left the club. He is a free agent.`, { id: p.id }); continue; }
       if (!cid || !C.has(cid) || EU.has(cid) || (C.get(cid) || {}).nt){ S.con[p.id] = { y: S.season + 1 + Math.floor(Math.random() * 3), w: c.w }; continue; }
@@ -7450,7 +7466,8 @@ function scrPlayer(){
     let neg = '';
     if (mineP && !(S.loans || {})[p.id] && !onLoan(p)){   // talks whenever you want them, not only in the last two years
       const out = ren === S.season ? null : wantsOut(p);
-      if (ren === S.season) neg = `<p class="c dim">${((S.neg || {})[p.id] || {}).tries >= 3 || ((S.cn || {})[p.id] || {}).end === 2 ? 'His agent broke off the talks. Try again next season.' : left > 1 ? 'He has signed a new contract this season.' : 'He will not talk about a new contract this season.'}</p>`;
+      if ((S.pre || {})[p.id] && club(S.pre[p.id].to)) neg = `<p class="c dim">He has agreed to join ${esc(club(S.pre[p.id].to).name)} on a free transfer when his contract ends.</p>`;
+      else if (ren === S.season) neg = `<p class="c dim">${((S.neg || {})[p.id] || {}).tries >= 3 || ((S.cn || {})[p.id] || {}).end === 2 ? 'His agent broke off the talks. Try again next season.' : left > 1 ? 'He has signed a new contract this season.' : 'He will not talk about a new contract this season.'}</p>`;
       else if (out) neg = `<div class="ptitle">New Contract</div><p class="c dim">${out}</p>`;
       else neg = (S.cdeal || {})[p.id] ? cdealHTML(p) : `<div class="ptitle">New Contract</div><div class="tools" style="justify-content:center;margin:6px 0"><button class="btn y" data-hv='${JSON.stringify({ s: 'agent', id: p.id, ctx: 'renew' })}'>Sit down with ${esc(agentOf(p).n)}, his agent</button></div>${cdealHTML(p)}`;
     }

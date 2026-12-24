@@ -1687,3 +1687,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - On Loan: a man out on loan shows his club once, in the Loan tag.
 - Winter break: in a league that stops for five weeks or more (Serbia), the board book three or four friendlies for the last weeks before the league comes back, against clubs from countries that also stop for the winter.
 - The second Europe message after the draw is titled "the league phase ahead".
+- Pre-contracts: from January a player whose contract ends in June can agree to join another club on a free in the summer. The club is at about his level, from a league at least as rich or a bigger club. After that there is no new deal with you, and he goes to them when the season ends. The January contract warning says so.
