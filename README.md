@@ -1669,3 +1669,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A home friendly's gate follows the country's ticket prices, as league games do (a friendly at the Marakana brought in more than a league game).
 - Media predictions for a league your club is not in (after the drop) no longer show a NaN price or a 0th place for you.
 - Commentary: more ways to miss (ten more shots wide, over or blocked, three more headers), so a match does not repeat the same line.
+
+- Cup and European final news give the score from the winner's side, so a winner is no longer shown beating someone 0-3.
