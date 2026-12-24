@@ -1673,3 +1673,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Cup and European final news give the score from the winner's side, so a winner is no longer shown beating someone 0-3.
 - National teams look close to home first: your own country, the country you work in, or their own continent. A federation from another continent calls only a manager with a name well above what it needs.
 - The director of football keeps a second keeper, six defenders, six midfielders and three forwards in the first team even when the whole squad is big. Reserves and academy boys no longer count as cover.
+- Youth intake: the month to decide counts from the day the intake news comes, and the head of youth offers contracts only after it.
