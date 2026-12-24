@@ -1671,3 +1671,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Commentary: more ways to miss (ten more shots wide, over or blocked, three more headers), so a match does not repeat the same line.
 
 - Cup and European final news give the score from the winner's side, so a winner is no longer shown beating someone 0-3.
+- National teams look close to home first: your own country, the country you work in, or their own continent. A federation from another continent calls only a manager with a name well above what it needs.

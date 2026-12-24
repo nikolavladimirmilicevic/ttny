@@ -2063,6 +2063,10 @@ function ntAfter(f){
 // before he has managed half a season
 const ntBar = () => (S.rep === 'Unproven' || !S.rep ? -8 : 0) + club(S.club).q + 2 + 2 * (REP_SCORE[S.rep] ?? 1) + Math.min(6, (S.ntJob && S.ntJob.hon || 0) * 2) + Math.min(4, (typeof cgPts === 'function' && S.cg ? cgPts() : 0) / 15);   // a career's goals count with the federations
 const ntFits = n => ntQ(n) <= ntBar();
+// federations look close to home first: their own man, the man working in their league, or one from their own continent.
+// A coach from another continent gets the call only with a name well above what they need
+const ntNear = n => { const cf = NT_CONF(), at = (() => { try { return clubCountry(club(S.club)); } catch (e) { return ''; } })(); if (n === S.nat || n === at) return true;
+  if (cf[n] && (cf[n] === cf[S.nat] || cf[n] === cf[at] || (!cf[at] && cf[n] === 'UEFA'))) return true; return ntQ(n) <= ntBar() - 12; };
 const ntWorth = n => ntQ(n) >= ntBar() - 20;   // the manager of a top club is not offered San Marino: federations far below his level do not ask
 // who coaches a national team: you, today's man (cm.json nt_coaches) while he is still there, or nobody named
 const ntCoachOf = n => { if (n === ntMine()) return 'you'; const c = Object.entries(D.nt_coaches || {}).find(([k]) => ntName(k) === n)?.[1], gone = (S.ntGone || {})[n];
@@ -2098,7 +2102,7 @@ function ntJobsTick(){
   if (S.ntOffer && daysBetween(S.ntOffer.d, S.date) > 10){ news('board', `${S.ntOffer.n} look elsewhere`, `You did not answer, and the ${esc(S.ntOffer.n)} federation have gone for someone else.`); delete S.ntVac[S.ntOffer.n]; S.ntOffer = null; }
   const careerD = (S.past || []).length * 38 + (S.round || 0);   // league games managed in this game
   if (daily && !S.ntOffer && careerD >= 19 && r() < (S.ntJob ? .002 : .012)){
-    const L = Object.keys(S.ntVac).filter(n => !(S.ntNo[n] && daysBetween(S.ntNo[n], S.date) < 365) && ntFits(n) && ntWorth(n) && (!S.ntJob || ntQ(n) > ntQ(S.ntJob.n) + 2)).sort((a, b) => ntQ(b) - ntQ(a));
+    const L = Object.keys(S.ntVac).filter(n => !(S.ntNo[n] && daysBetween(S.ntNo[n], S.date) < 365) && ntFits(n) && ntWorth(n) && ntNear(n) && (!S.ntJob || ntQ(n) > ntQ(S.ntJob.n) + 2)).sort((a, b) => (b === S.nat) - (a === S.nat) || ntQ(b) - ntQ(a));
     if (L.length){ const n = L[0]; S.ntOffer = { n, d: S.date }; news('board', `${n} want you as their coach`, `The ${esc(n)} federation would like you to take charge of the national team, alongside your work at ${esc(club(S.club).name)}. ${S.ntJob ? `You would leave ${esc(S.ntJob.n)}.` : ''}`, { id: 'nto' }); }
   }
   const J = S.ntJob; if (!J) return;
