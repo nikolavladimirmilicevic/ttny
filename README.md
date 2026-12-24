@@ -1679,3 +1679,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Bigger clubs with a vacancy can come to you: once for each vacancy, when your name is big enough for them, you have been at your club a while and the board is happy (or you are out of work). They hold the job for ten days while they wait for your answer.
 - Managers in the other leagues can be sacked too, by the same rules as at home. The news covers only the bigger clubs, and their jobs are open to you while they look for someone.
 - Board requests (facilities, a new stadium) cost less in leagues with less money.
+- A few more red cards, closer to real football (about one in eight games).
