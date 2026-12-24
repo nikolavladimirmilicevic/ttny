@@ -1652,3 +1652,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Back from a loan: to the reserves, until you bring him up.
 - What a club can pay for one man rises steeply with its standing, as record fees do: Arsenal about 110 million, Freiburg or Hull 20 to 35, Porto 14, Zvezda 2 (Freiburg no longer pays 63 million for Havertz). A season's spending stops at about two and a half of that. A season comes out at about 55 million a club in England, 35 to 40 in Germany, Italy and France, 30 in Spain.
 - No regular crosses a derby: Real Madrid and Barcelona, Arsenal and Tottenham do not trade first-team men, and do not bid for yours.
+- The injury-risk warning on match day names only the men picked to start (it came before almost every game, about tired reserves).
+- A club whose squad has run thin brings more of its own youngsters through in the summer.
