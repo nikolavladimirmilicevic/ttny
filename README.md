@@ -1694,3 +1694,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The press ask about a player who has just agreed to leave on a free.
 - No free moves across a derby (Partizan to Zvezda).
 - Fewer position messages: a lost step at a second position is news only for a man of the first team.
+- Running costs: a quarter of income in the poorer leagues, close to a third in the richest, so a club like Zvezda is not slowly drained.
