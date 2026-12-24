@@ -1664,3 +1664,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The pre-season advice to add friendlies counts the whole summer's, so it does not ask for more after four have been played.
 - Mail held back over the summer (a friendship news for a man who has since retired) is dropped, and the month's held-back mail goes out before the season turns.
 - A league title's career goals come on the day the season ends, not a month later.
+- A big club does not sell one of its best men (its top seven) to a much smaller club, whatever the bid: Real Madrid do not take Zvezda's money for Mbappé.
