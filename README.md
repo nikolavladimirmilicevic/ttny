@@ -1680,3 +1680,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Managers in the other leagues can be sacked too, by the same rules as at home. The news covers only the bigger clubs, and their jobs are open to you while they look for someone.
 - Board requests (facilities, a new stadium) cost less in leagues with less money.
 - A few more red cards, closer to real football (about one in eight games).
+- Free agents find clubs over the summer, the better ones first. A good player no longer waits all summer without a club.
