@@ -1692,3 +1692,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - In January the assistant lists players you know of who are out of contract in the summer and would come. A man at a bigger club, or in a richer league, waits for something better.
 - With buying left to the director of football, he agrees free summer moves too: up to two a season, one for each part of the pitch, men who would walk into the side, on a wage the club already pays its best men.
 - The press ask about a player who has just agreed to leave on a free.
+- No free moves across a derby (Partizan to Zvezda).
