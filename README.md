@@ -1693,3 +1693,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - With buying left to the director of football, he agrees free summer moves too: up to two a season, one for each part of the pitch, men who would walk into the side, on a wage the club already pays its best men.
 - The press ask about a player who has just agreed to leave on a free.
 - No free moves across a derby (Partizan to Zvezda).
+- Fewer position messages: a lost step at a second position is news only for a man of the first team.
