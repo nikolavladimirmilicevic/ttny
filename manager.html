@@ -2374,6 +2374,10 @@ function schedRound(i, only){
 // each day: the rounds of the coming fortnight get their days and times, and a set game that now clashes with a European or
 // cup game (a draw made since) moves to a slot clear of it
 function schedTick(){ if (!S || !S.rounds) return;
+  // a friendly of yours that a competitive game has come up next to (a European qualifier drawn, a cup tie, a game put back): called off
+  try { const comp = [...busyDays(me()), ...lgDays(me()), ...((S.euq && S.euq.fx) || []).filter(x => !x.res && (x.h === me() || x.a === me())).map(x => x.d)];
+    for (const f of S.frs || []){ if (f.x || f.res || f.d <= S.date) continue; const c = comp.find(d => Math.abs(daysBetween(d, f.d)) < 3); if (!c) continue; f.x = 1;
+      news('club', `Friendly v ${club(f.h === me() ? f.a : f.h).name} off`, `The friendly ${f.h === me() ? 'against' : 'at'} ${esc(club(f.h === me() ? f.a : f.h).name)} on ${fmtDate(f.d)} is called off: it was too close to a competitive game on ${fmtDate(c)}.`); } } catch (e) {}
   if (S.lc && !S.lc.mw){ S.lc.mw = 1; try { const near = d => S.rounds.some(r => r.m.some(m => !m.p && Math.abs(daysBetween(mD(r, m), d)) <= 1)), W = intlWindows(S.season), soft = d => near(d) || W.some(([a, b]) => d >= a && d <= b) || (S.cupDates || []).includes(d);
     const euD = new Set(); if (euOn()) for (const c of Object.values(S.eu.c)) for (const x of c.days) if (!x.res) for (const k of [-1, 0, 1]) euD.add(day(x.d, k));
     for (let i = S.lc.stage; i < S.lc.dates.length - 1; i++){ const d = S.lc.dates[i], w = wdOf(d); if (w === 2 || w === 3 || d <= S.date) continue;
@@ -2592,8 +2596,9 @@ const NEWS_KEEP = 200;   // about three months of news kept
 document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('.pqm'); document.querySelectorAll('.pqm.open').forEach(x => { if (x !== t) x.classList.remove('open'); }); if (t){ t.classList.toggle('open'); e.stopPropagation(); e.preventDefault(); } }, true);
 let NEWS_AT = null;
 const atDay = (k, f) => { const o = NEWS_AT; NEWS_AT = k > 0 ? day(S.date, k) : null; try { return f(); } finally { NEWS_AT = o; } };
+// mail held back over a long jump (the summer) is old news by then: dropped
 function newsDue(){ if (!S.newsQ || !S.newsQ.length) return; const due = S.newsQ.filter(x => x.at <= S.date); if (!due.length) return; S.newsQ = S.newsQ.filter(x => x.at > S.date);
-  for (const x of due.sort((a, b) => a.at < b.at ? -1 : 1)) try { if (x.sr) staffRep(...x.sr); else news(...x.x); } catch (e) { console.warn(e); } }
+  for (const x of due.sort((a, b) => a.at < b.at ? -1 : 1).filter(x => daysBetween(x.at, S.date) <= 10)) try { if (x.sr) staffRep(...x.sr); else news(...x.x); } catch (e) { console.warn(e); } }
 function news(cat, title, body, a){ if (NEWS_AT && NEWS_AT > S.date){ (S.newsQ = S.newsQ || []).push({ at: NEWS_AT, x: [cat, title, body, a] }); return; }
   try { body = body + newsMore(cat, title, body, a); } catch (e) {}
   try { if (newsMerge(cat, title, body)) return; } catch (e) {}
@@ -5081,6 +5086,7 @@ function retireAndIntake(){
 }
 // the next season: numbers into each player's history, a year on everyone, contracts that end, a new schedule
 function newSeason(){
+  try { if (S.newsQ && S.newsQ.length){ const d0 = S.date; S.date = S.newsQ.reduce((m, x) => x.at > m ? x.at : m, S.date); newsDue(); S.date = d0; } } catch (e) {}   // the month's held-back mail goes out before the season turns
   if (S.press) S.press.done = true;
   try { careerSnap(); } catch (e) { console.warn(e); }
   // each club's place in the season just ended, for its page ("Last season"); the data's line only until the first season is over
@@ -12419,7 +12425,7 @@ const NUDGES = [
   ['staff', ['c:staff'], 60, () => { const miss = ['phys', 'coach', 'scout'].filter(r => !(S.staff || []).some(x => x.role === r)); return miss.length ? `We have no ${miss.map(r => STAFF_ROLES[r][0].toLowerCase()).join(', ')} on the staff. I would fill the gap.` : null; }, () => ({ s: 'club', cid: me(), tab: 'staff' }), 'hire', 'Staff'],
   ['board', ['c:board'], 60, () => `The board's view of the job changes week by week. Worth a look at what they expect and how they see it going.`, () => ({ s: 'club', cid: me(), tab: 'board' }), null, 'Board'],
   ['goals', ['m:goals'], 75, () => !((S.cg || {}).amb || []).length ? `You have set yourself no ambitions. Pick up to three career goals: they count for your name in the game.` : null, () => ({ s: 'manager', tab: 'goals' }), null, 'Career Goals'],
-  ['frd', ['friendlies'], 21, () => { const first = (S.rounds[0] || {}).date; if (!first || S.date >= day(first, -7)) return null; const n = (S.frs || []).filter(f => !f.x && f.d >= S.date && f.d < first).length; return n < 2 ? `Only ${n} friendl${n === 1 ? 'y' : 'ies'} before the season starts. I would add a game or two to get the legs going.` : null; }, () => ({ s: 'friendlies' }), 'frd', 'Friendlies'],
+  ['frd', ['friendlies'], 21, () => { const first = (S.rounds[0] || {}).date; if (!first || S.date >= day(first, -7)) return null; const n = (S.frs || []).filter(f => !f.x && f.d >= S.date && f.d < first).length, all = (S.frs || []).filter(f => !f.x && f.d >= `${S.season}-06-01` && f.d < first).length; return n < 2 && all < 4 ? `Only ${n} friendl${n === 1 ? 'y' : 'ies'} before the season starts. I would add a game or two to get the legs going.` : null; }, () => ({ s: 'friendlies' }), 'frd', 'Friendlies'],
 ];
 function nudgeTick(){ if (!S.club || S.ntOnly || S.done) return; if (S.nudgeD && daysBetween(S.nudgeD, S.date) < 7) return; S.nudgeD = S.date;
   S.vk = S.vk || {}; S.vk0 = S.vk0 || S.date; const off = S.nudgeOff || {}, last = S.nudgeLast = S.nudgeLast || {};
