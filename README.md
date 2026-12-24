@@ -1681,3 +1681,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Board requests (facilities, a new stadium) cost less in leagues with less money.
 - A few more red cards, closer to real football (about one in eight games).
 - Free agents find clubs over the summer, the better ones first. A good player no longer waits all summer without a club.
+- A few more injuries in matches, about seven a season for each club.
