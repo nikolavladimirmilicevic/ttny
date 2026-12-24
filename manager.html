@@ -12277,7 +12277,7 @@ function relTick(){
 function mgPick(cid){
   const c = club(cid), busy = new Set(everyClub().map(x => coachOf(x.id))), ctry = ctryName(c), r = rng(`mg-${cid}-${S.date}`);
   const L = (D.managers_free || []).filter(m => m.role === 'Manager').map(m => ({ n: m.n, ppm: m.ppm ?? 1.3, nat: m.nat || '' }))
-    .concat(S.mgSacked || []).filter(m => !busy.has(m.n) && m.n !== S.manager && m.n !== ((S.vac || {})[cid] || {}).prev);
+    .concat(S.mgSacked || []).filter(m => !busy.has(m.n) && m.n !== S.manager && m.n !== ((S.vac || {})[cid] || {}).prev && !((S.mgLeft || {})[cid] || []).some(x => x.n === m.n && S.season - x.s < 3));   // nor one this club let go in the last three seasons
   const want = clamp(1.05 + ((c.q || 70) - 65) * .055, .9, 2.3);
   const best = L.map(m => ({ m, s: -Math.abs(m.ppm - want) - (m.ppm > want + .5 ? .3 : 0) + (m.nat === ctry ? .35 : 0) + r() * .35 })).sort((a, b) => b.s - a.s)[0];
   if (best && best.s > -.6){ S.mgSacked = (S.mgSacked || []).filter(x => x.n !== best.m.n); return best.m.n; }
@@ -12316,12 +12316,14 @@ function aiSackings(){
   S.vac = S.vac || {}; S.coachOv = S.coachOv || {};
   for (const [cid, v] of Object.entries(S.vac)) if (+cid !== me() && !(v.aw && S.done) && daysBetween(v.d, S.date) >= 10){
     const nm = mgPick(+cid);
-    S.coachOv[cid] = nm; delete S.vac[cid]; news('club', `${club(+cid).name} appoint ${nm}`, `${esc(club(+cid).name)} have named <b>${esc(nm)}</b> as their new manager.`); }
+    S.coachOv[cid] = nm; (S.mgIn = S.mgIn || {})[cid] = S.date; delete S.vac[cid]; news('club', `${club(+cid).name} appoint ${nm}`, `${esc(club(+cid).name)} have named <b>${esc(nm)}</b> as their new manager.`); }
   if (S.round < 8) return;
   const st = standings(), byQ = D.clubs.slice().sort((a, b) => b.q - a.q).map(c => c.id);
   for (const c of D.clubs){ if (c.id === me() || S.vac[c.id]) continue;
     const diff = (st.findIndex(r => r.id === c.id) + 1) - (byQ.indexOf(c.id) + 1);
-    if (diff >= 7 && Math.random() < .05){ const nm = coachOf(c.id); S.vac[c.id] = { d: S.date, prev: nm }; mgOut(nm, c); news('club', `${nm} sacked`, `${esc(c.name)} have parted company with <b>${esc(nm)}</b>, with the club ${ordinal(st.findIndex(r => r.id === c.id) + 1)} in the league.`); mgRec(c.id, nm); } }   // the sacking first, then what his players say of him
+    const pos = st.findIndex(r => r.id === c.id) + 1, fresh = (S.mgIn || {})[c.id] && daysBetween(S.mgIn[c.id], S.date) < 100;   // a new man gets a few months
+    const f5 = (S.table[c.id].form || []).slice(-5), run = f5.length >= 5 ? f5.reduce((t, x) => t + (x === 'W' ? 3 : x === 'D' ? 1 : 0), 0) : 9;   // a bad run (two points or fewer from five) below where they should be
+    if (!fresh && ((diff >= 7 && Math.random() < .06) || (diff >= 4 && pos > st.length - 3 && Math.random() < .04) || (diff >= 2 && run <= 2 && Math.random() < .1) || (run === 0 && Math.random() < .12))){ const nm = coachOf(c.id); S.vac[c.id] = { d: S.date, prev: nm }; mgOut(nm, c); ((S.mgLeft = S.mgLeft || {})[c.id] = S.mgLeft[c.id] || []).push({ n: nm, s: S.season }); news('club', `${nm} sacked`, `${esc(c.name)} have parted company with <b>${esc(nm)}</b>, with the club ${ordinal(st.findIndex(r => r.id === c.id) + 1)} in the league.`); mgRec(c.id, nm); } }   // the sacking first, then what his players say of him
 }
 const REP_SCORE = { 'Unproven': 1, 'Poor': 0, 'Average': 1, 'Good': 2, 'Very good': 3 };
 function jobOK(cid){ const ak = !LG.has(cid) && leagueOf(cid), CL = ak ? topOf(ak).map(id => club(id)) : D.clubs, rank = CL.slice().sort((a, b) => b.q - a.q).findIndex(c => c.id === cid) + 1; return rank >= [15, 12, 7, 1][REP_SCORE[S.rep] ?? 1]; }

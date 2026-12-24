@@ -1658,3 +1658,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Contract renewals left to your staff: an old regular (32 or more, among the first eleven) gets a one-year deal instead of being let go (Real Madrid lost Rüdiger, their captain, for nothing). Old reserves and men of 36 are still let go.
 - The +n position card opens with a tap too, for touch screens.
 - Academy boys come from the country and its neighbours: a Serbian club's are nine in ten Serbian, the rest Montenegrin, Bosnian or Macedonian (no more Scots at Zvezda); an English club's others are Irish, Scottish, Welsh, French or Dutch.
+- Managers in your league: a club does not take back a man it let go in the last three seasons (Chelsea re-hired Xabi Alonso four months after sacking him), a new man gets about three months before he can be sacked, and a bad run (two points or fewer from five games) below where the club should be can cost a manager his job too.
