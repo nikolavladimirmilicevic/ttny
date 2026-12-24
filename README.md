@@ -1665,3 +1665,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Mail held back over the summer (a friendship news for a man who has since retired) is dropped, and the month's held-back mail goes out before the season turns.
 - A league title's career goals come on the day the season ends, not a month later.
 - A big club does not sell one of its best men (its top seven) to a much smaller club, whatever the bid: Real Madrid do not take Zvezda's money for Mbappé.
+- Values follow the football more: ratings are measured against the game's own average (about 6.5, not 6.8), a regular (25 games or more) is worth a little more, and a season's verdict stays in his value when the next season starts (it was lost on 1 July). Kostov after a 17-goal season: 21 to 35 million; Estêvão 68 to 109.

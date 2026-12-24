@@ -936,13 +936,19 @@ let D = null; const P = new Map(), C = new Map();
    values: young men are worth more at the same level, and from the mid-twenties a year costs more each year) and, once
    he has played enough this season, his form. Every player in the game gets it as he enters P */
 const VB = [.1947, .1583, -.005558];
+// at the end of a season his value keeps what the season said (the ratings, the games): the market does not forget a
+// good year when the new one starts
+function valFold(p){ if (!p || !(p._v0 > 0)) return; const v = valCalc(p), dq = S.pl[p.id], ks = typeof KEYS_OF !== 'undefined' ? KEYS_OF[ROLE[p.prim]] || [] : [], dev = dq && dq.d && ks.length ? ks.reduce((t, x) => t + (dq.d[x] || 0), 0) / ks.length : 0;
+  if (dq) dq.vf = { v, a: p.age, o: p.ovr + dev }; }   // kept in the save, with his record
 function valCalc(p){
-  const v0 = p._v0; if (!(v0 > 0) || typeof S === 'undefined' || !S || !S.pl) return v0 || 0;
-  const a0 = p._va ?? (p._a0 != null ? p._a0 + (p.yth ? p.yth - D.season : 0) : p.age), o0 = p._vo ?? p.ovr, g = x => VB[1] * x + VB[2] * x * x;
+  if (!(p._v0 > 0) || typeof S === 'undefined' || !S || !S.pl) return p._v0 || 0;
+  const vf = S.pl[p.id] && S.pl[p.id].vf && p._va == null ? S.pl[p.id].vf : null, v0 = vf ? vf.v : p._v0;   // a season folded in (valFold), unless set since
+  const a0 = vf ? vf.a : p._va ?? (p._a0 != null ? p._a0 + (p.yth ? p.yth - D.season : 0) : p.age), o0 = vf ? vf.o : p._vo ?? p.ovr, g = x => VB[1] * x + VB[2] * x * x;
   // his development since the data (the game's training and playing), not the small spread every game starts with: on the first day the value is Transfermarkt's
   const dq = S.pl[p.id], ks = typeof KEYS_OF !== 'undefined' ? KEYS_OF[ROLE[p.prim]] || [] : [], dev = dq && dq.d && ks.length ? ks.reduce((t, x) => t + (dq.d[x] || 0), 0) / ks.length : 0;
   let k = VB[0] * (p.ovr + dev - o0) + g(p.age) - g(a0);
-  const q = S.pl[p.id]; if (q && q.rt && q.rt.length >= 8){ const av = q.rt.reduce((t, x) => t + (+x.r || +x || 0), 0) / q.rt.length; if (av > 3) k += Math.max(-.15, Math.min(.15, (av - 6.8) * .2)); }
+  const q = S.pl[p.id]; if (q && q.rt && q.rt.length >= 8){ const av = q.rt.reduce((t, x) => t + (+x.r || +x || 0), 0) / q.rt.length; if (av > 3) k += Math.max(-.2, Math.min(.2, (av - 6.5) * .3)); }   // the game's ratings average about 6.5: above it the market notices
+  if (q && (q.apps || 0) >= 25) k += .05;   // a regular, game after game, is worth more than the same man on the bench
   if (k > 0 && p.club && D.lgs && typeof lgWealth === 'function'){ try { const w = lgWealth(p.club); if (w < 1) k *= .7 + .3 * Math.sqrt(w); } catch (e) {} }   // a rise in a small league is priced lower: the market waits for him to do it in a big one
   let v = v0 * Math.exp(Math.max(-3, Math.min(3, k))); { const base = Math.max(v0, 120); if (v > base) v = base * Math.pow(v / base, .45); }   // the market has a ceiling: past about 120m (or his own starting value) a rise counts far less
   return +Math.max(.03, v).toFixed(2);
@@ -5114,6 +5120,7 @@ function newSeason(){
   for (const id in S.pl){ const q = S.pl[id], p = P.get(+id);
     if (q.apps) for (const x of seasonSpells(q, p ? p.club : null)) if (x.apps > 0) (q.hs = q.hs || []).push({ s: was, c: x.c, apps: x.apps, g: x.g, a: x.a, lg: x.lg || 0, la: x.la || 0, rt: x.rt });   // a season split between clubs: a line for each
     try { if (p && p.club && EU.has(p.club) && !(q.hs || []).some(x => x.s === was && x.c === p.club)) { const e = estSeason(p, was); if (e) (q.hs = q.hs || []).push(e); } } catch (e) {}   // a club whose league the game does not play: his season there, as it would have gone
+    if (p && (q.rt || []).length >= 8) try { valFold(p); } catch (e) {}
     delete q.spl;
     if ((q.rt || []).length){ q.rtc = [...(q.rtc || []), ...q.rt].slice(-5); q.rtmc = [...(q.rtmc || []), ...(q.rtm || []).slice(-q.rt.length)].slice(-5); }   // form runs on from last season: his last five games stay with him
     Object.assign(q, { apps: 0, lap: 0, sub: 0, g: 0, a: 0, lg: 0, la: 0, rt: [], rtm: [], mom: 0, yc: 0, eyc: 0, rc: 0, cs: 0, cond: 100, sh: 0, xg: 0, miss: 0, min: 0 }); }
