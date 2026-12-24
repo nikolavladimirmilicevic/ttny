@@ -3258,6 +3258,8 @@ function milestone(id, ev, q, M, s, kind){
   if (g >= 3) news('match', `Hat-trick for ${p.n}`, `${n} scores ${g === 3 ? 'a hat-trick' : g + ' goals'} against ${esc(opp)}. The match ball is his.`);
   const g0 = q.g, g1 = q.g + g; for (const t of [10, 20, 30, 40]) if (g0 < t && g1 >= t) news('match', `${p.n}: ${plz(t, 'goals')}`, `${n} has reached ${plz(t, 'goals')} for the season with his goal${g > 1 ? 's' : ''} against ${esc(opp)}.`);
   if (g && !q.firstG) { q.firstG = S.date; if (g0 === 0 && ((S.moves || {})[id] === me() || p.yth)) news('match', `First goal for ${p.n}`, `${n} opens his account for ${esc(club(me()).name)} against ${esc(opp)}.`); }
+  if (q.cc == null) q.cc = me(); else if (q.cc !== me()){ q.cc = me(); q.capps = 0; q.cgl = 0; }   // counted at the club you manage now
+  q.cgl = (q.cgl || 0) + g;
   q.capps = (q.capps || 0) + 1; for (const t of [50, 100, 200, 300]) if (q.capps === t) news('club', `${p.n}: ${plz(t, 'games')}`, `${n} plays his ${ordinal(t)} game for ${esc(club(me()).name)} since you took over.`);
 }
 const penLevel = M => M.cup && !M.noPens && M.H.goals + (M.agg ? M.agg[0] : 0) === M.A.goals + (M.agg ? M.agg[1] : 0);
@@ -3344,6 +3346,10 @@ function apply(M, kind){
     M.att = Math.round((club(M.h).cap || 30000) * (M.derby ? Math.max(fill, .985) : home ? fill : clamp(fill, .75, 1)));
     // every meeting of yours, by opponent, for the preview's head to head
     { const opp = home ? M.a : M.h, L = ((S.h2h = S.h2h || {})[opp] = S.h2h[opp] || []); if (!L.some(x => x.d === S.date)) { L.push({ d: S.date, h: M.h, a: M.a, s: [M.H.goals, M.A.goals], p: M.pens || null, k: M.cup || (kind === 'league' ? D.league : kind) }); if (L.length > 8) L.shift(); } }
+    // the club's records in your time: the biggest win and the heaviest defeat
+    { const us = home ? M.H.goals : M.A.goals, th = home ? M.A.goals : M.H.goals, R = (S.crec = S.crec || {}), cc = R.c === me() ? R : (S.crec = { c: me() }), opp = home ? M.a : M.h, rec = { d: S.date, h: M.h, a: M.a, s: [M.H.goals, M.A.goals], k: M.cup || (kind === 'league' ? D.league : kind) };
+      if (us > th && (!cc.w || us - th > cc.w.m || (us - th === cc.w.m && us > cc.w.g))) cc.w = { ...rec, m: us - th, g: us };
+      if (th > us && (!cc.l || th - us > cc.l.m || (th - us === cc.l.m && th > cc.l.g))) cc.l = { ...rec, m: th - us, g: th }; }
     // a derby of yours: the result stays with the squad and the fans
     if (M.derby && !M.derbyDone){ M.derbyDone = 1; const us = home ? M.H : M.A, th = home ? M.A : M.H, w = us.goals > th.goals || (M.pens && (home ? M.pens[0] > M.pens[1] : M.pens[1] > M.pens[0])), d = us.goals === th.goals && !M.pens;
       const k = [me(), home ? M.a : M.h].sort().join('-'), rec = (S.derbies = S.derbies || {})[k] = S.derbies[k] || { w: 0, d: 0, l: 0 }; rec[w ? 'w' : d ? 'd' : 'l']++;
@@ -3497,7 +3503,16 @@ function passDays(n){
 // pre-contract): a club at about his level (a little above for a young man, not above for one past 30), from a league as rich as yours or a bigger club, never a
 // derby rival for a regular. A loyal man waits longer, one whose talks with you broke down goes sooner. Once he has
 // agreed, there is no new contract with you
-function preConTick(){ if (!S.club || new Date(S.date + 'T12:00:00Z').getUTCDay() !== 1) return; try { dofPcTick(); } catch (e) { console.warn(e); } const y = S.season + 1;
+// the other clubs' good men in the last months of their contracts: now and then one agrees to join a club at least as
+// big on a free in the summer (the way stars sometimes leave for nothing), and goes when the season ends
+function preAiTick(){ const y = S.season + 1; if (S.date < `${y}-01-02` || S.date > `${y}-05-31`) return; S.preAI = S.preAI || {};
+  const r = rng(`pai-${S.seed}-${S.date}`);
+  for (const p of D.pool){ if (!p.club || p.club === me() || !C.has(p.club) || EU.has(p.club) || (C.get(p.club) || {}).nt) continue; const c = S.con[p.id];
+    if (!c || c.y !== y || S.preAI[p.id] || preAgreed(p.id) || onLoan(p) || p.age < 23 || p.age > 32) continue; const o = ovrNow(p); if (o < 77 || r() > .012) continue;
+    const cq = club(p.club).q || 60, w0 = lgWealth(p.club), L = everyClub().filter(x => x && x.q && x.id !== p.club && x.id !== me() && !x.nt && !x.fa && !isRes(x.id) && x.q >= Math.max(cq, o - 3) && x.q <= o + 6 && lgWealth(x.id) >= w0 * .8 && !derbyOf(x.id, p.club));
+    if (!L.length) continue; const to = L[Math.floor(r() * L.length)]; S.preAI[p.id] = { to: to.id, d: S.date };
+    if (o >= 82 || LG.has(p.club) || LG.has(to.id)) news('comp', `${p.n} to join ${to.name}`, `<b>${esc(p.n)}</b> has agreed to join ${esc(to.name)} on a free transfer when his contract with ${esc(club(p.club).name)} ends in the summer.`, { id: p.id }); } }
+function preConTick(){ if (!S.club || new Date(S.date + 'T12:00:00Z').getUTCDay() !== 1) return; try { dofPcTick(); } catch (e) { console.warn(e); } try { preAiTick(); } catch (e) { console.warn(e); } const y = S.season + 1;
   if (S.date < `${y}-01-02` || S.date > `${y}-05-31`) return; S.pre = S.pre || {}; const w0 = lgWealth(), myq = club(me()).q;
   for (const p of squadOf(me())){ const c = S.con[p.id]; if (!c || c.y > y || S.pre[p.id] || onLoan(p) || (S.loans || {})[p.id] || p.age > 32) continue;
     const rk = squadRank(p); if (rk >= 22) continue; const o = ovrNow(p), r = rng(`pre-${p.id}-${S.date}`);
@@ -5225,6 +5240,8 @@ function newSeason(){
         news('club', `${p.n} joins ${club(to).name}`, `<b>${esc(p.n)}</b>'s contract has run out, and he has joined ${esc(club(to).name)} on a free transfer, as agreed in the spring.`, { id: p.id }); continue; }
       if (cid === me()){ delete S.con[p.id]; toFA(p, club(me()).name);
         news('club', `${p.n} leaves on a free`, `<b>${esc(p.n)}</b>'s contract has run out, and he has left the club. He is a free agent.`, { id: p.id }); continue; }
+      if (cid && cid !== me() && (S.preAI || {})[p.id] && C.has(S.preAI[p.id].to) && S.preAI[p.id].to !== me() && !preAgreed(p.id)){ const to = S.preAI[p.id].to; delete S.preAI[p.id];
+        moveP(p, to, 0, 'Free (pre-contract)'); S.con[p.id] = { y: S.season + 2 + Math.floor(Math.random() * 3), w: Math.round((c.w || 1e4) * 1.3) }; continue; }
       if (!cid || !C.has(cid) || EU.has(cid) || (C.get(cid) || {}).nt){ S.con[p.id] = { y: S.season + 1 + Math.floor(Math.random() * 3), w: c.w }; continue; }
       if (n0[cid] == null) n0[cid] = squadOf(cid).length; const r = squadRank(p), left = n0[cid] - (rel[cid] || 0);
       const go = left > 22 && (rel[cid] || 0) < 4 && (r >= 20 || (p.age >= 33 && r >= 14) || (left > 32 && r >= 16)) && rng(`exp-${p.id}-${S.season}`)() < .7;
@@ -8532,7 +8549,7 @@ let RCC = null;
 const roleCnt = () => { const arr = D.pool || D.players, k = CLUBV + ':' + arr.length; if (RCC && RCC.k === k) return RCC.m;
   const m = new Map(); for (const p of arr){ if (!p.club) continue; let o = m.get(p.club); if (!o) m.set(p.club, o = {}); const r = ROLEK(p); o[r] = (o[r] || 0) + 1; } RCC = { k, m }; return m; };
 // a man of another club in the last six months of his contract: you can agree a free move for the summer with him
-const pcOK = p => !!(p && p.club && p.club !== me() && !FAP.has(p.id) && S.con[p.id] && S.con[p.id].y === S.season + 1 && S.date >= `${S.season + 1}-01-02` && S.date <= `${S.season + 1}-05-31` && !preAgreed(p.id) && !(S.pre || {})[p.id] && !(C.get(p.club) || {}).nt);
+const pcOK = p => !!(p && p.club && p.club !== me() && !FAP.has(p.id) && S.con[p.id] && S.con[p.id].y === S.season + 1 && S.date >= `${S.season + 1}-01-02` && S.date <= `${S.season + 1}-05-31` && !preAgreed(p.id) && !(S.pre || {})[p.id] && !(S.preAI || {})[p.id] && !(C.get(p.club) || {}).nt);
 // a free move is still a step: a man at a bigger club, or from a richer league, waits for something better than yours
 // (unless he is past 30 and his options are fewer)
 const pcNo = p => { if (derbyOf(p.club, me())) return 'He would not cross to the other side of the derby.'; const gap = (club(p.club).q || 60) - club(me()).q + Math.log2(Math.max(.02, lgWealth(p.club)) / Math.max(.02, lgWealth())) * 3; return gap > (p.age >= 31 ? 9 : 4) ? 'He is waiting for a bigger club than yours.' : willJoin(p, {}); };
@@ -8755,7 +8772,7 @@ function transferTab(p){
   else if (b.st === 'yes'){ const n = (S.cn || {})[p.id], live = n && n.s === S.season && n.ctx === 'sign' && !n.end;
     act = `<p>${b.pc ? 'No fee: his contract ends in June, and he would join you then.' : b.fa ? 'No fee: he is a free agent.' : `${esc(c.name)} have accepted ${cash(b.fee)}${dealCl(b)}.`}</p><div class="ptitle">Contract Talks</div>${live ? (V.s === 'agent' ? cnHTML(p, 'sign', b) : `<div class="tools"><button class="btn y" data-hv='${JSON.stringify({ s: 'agent', id: p.id, ctx: 'sign' })}'>To the table with ${esc(agentOf(p).n)}</button></div>`) : `<p>Sit down with ${esc(agentOf(p).n)}, his agent, to agree his personal terms: wage, length, squad status, bonuses and the agent's own fee.</p><div class="tools"><button class="btn sm y" id="cnopen">Open talks</button><button class="btn sm" id="bidoff">Walk away</button></div>`}`; }
   const room = V.s !== 'deal' && (open || nx || FAP.has(p.id)) && !S.embargo ? `<div class="tools" style="margin:6px 0 10px"><button class="btn y" data-hv='${JSON.stringify({ s: 'deal', id: p.id })}'>To the negotiating table</button><span class="small dim">They answer on the spot there, offer by offer.</span></div>` : '';
-  const pcB = (!b || b.st === 'no' || b.st === 'done') && pcOK(p) && !S.embargo && !derbyOf(p.club, me()) ? `<div class="negres"><b>His contract ends on 30 June.</b> From January you can agree with him to join you on a free transfer in the summer, with no fee for his club.</div><div class="tools" style="margin:6px 0"><button class="btn sm y" id="pcgo">Talk to his agent about a free move</button></div>` : '';
+  const pcB = (S.preAI || {})[p.id] && club(S.preAI[p.id].to) ? `<p class="small dim">He has agreed to join ${esc(club(S.preAI[p.id].to).name)} on a free transfer when his contract ends.</p>` : (!b || b.st === 'no' || b.st === 'done') && pcOK(p) && !S.embargo && !derbyOf(p.club, me()) ? `<div class="negres"><b>His contract ends on 30 June.</b> From January you can agree with him to join you on a free transfer in the summer, with no fee for his club.</div><div class="tools" style="margin:6px 0"><button class="btn sm y" id="pcgo">Talk to his agent about a free move</button></div>` : '';
   return `<div class="ptitle">Transfer</div><p>${when}</p>${pcB}${room}<dl class="kv" style="max-width:520px"><dt>Club</dt><dd>${crest(p.club)}${esc(fullName(p.club))}</dd><dt>Value</dt><dd>${known(p) ? valueOf(p) : 'about ' + cash(roundFee(p.val * 1e6))}</dd><dt>Contract</dt><dd>${S.con[p.id] ? 'until 30.6.' + String(S.con[p.id].y).slice(2) : '-'}</dd><dt>Status</dt><dd>${({ tl: 'Transfer listed', loan: 'Available for loan', free: 'Free agent' })[aiList(p)] || 'Not for sale'}</dd>${wpNeeded(p) ? `<dt>Work permit</dt><dd>${wpHTML(p)}</dd>` : ''}</dl>${FAP.has(p.id) ? '' : feelHTML(p)}${dealOf(p.id) ? '' : V.s === 'deal' || !room ? act : ''}${dealHTML(p)}${trialB}`;   // offers and answers only at the table
 }
 function wireTransfer(p){
@@ -12643,6 +12660,17 @@ function lfClub(nm){ if (!nm) return null; if (LF_ALIAS[nm]) nm = LF_ALIAS[nm]; 
   if (!c && b.length >= 6){ const w = ` ${fold(b)} `, L = A.filter(x => ` ${fold(x.full || '')} `.includes(w)); if (L.length === 1) c = L[0]; }
   const id = c ? c.id : null; if (A.length) LF_C.set(nm, id); return id; }
 const tmName = nm => { const id = lfClub(nm); return id ? club(id).name : nm.replace(/^AFC | FC$/g, ''); };
+/* your club's records in your time: most games and goals (counted from the day you took over), the biggest win and the
+   heaviest defeat, the dearest signing and the biggest sale */
+function recClub(){ const cn = club(me()).name, mine = id => { const q = S.pl[id]; return q && (q.cc == null || q.cc === me()); };
+  const all = Object.keys(S.pl || {}).map(Number).filter(id => P.get(id) && mine(id));
+  const top = (f, n) => all.filter(id => f(S.pl[id]) > 0).sort((a, b) => f(S.pl[b]) - f(S.pl[a])).slice(0, n);
+  const pr = id => { const p = P.get(id); return `<span class="lk" data-lp="${id}">${esc(p.n)}</span>${p.club === me() ? '' : ` <span class="small dim">(${p.club ? esc(club(p.club).name) : 'left'})</span>`}`; };
+  const tab = (L, f, u) => L.length ? `<table><tbody>${L.map((id, i) => `<tr><td class="dim">${i + 1}</td><td>${pr(id)}</td><td class="r"><b>${f(S.pl[id])}</b> ${u}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">Nothing yet.</p>';
+  const R = S.crec && S.crec.c === me() ? S.crec : {}, gm = x => x ? `${esc(club(x.h).name)} ${x.s[0]}-${x.s[1]} ${esc(club(x.a).name)} <span class="small dim">(${esc(x.k)}, ${fmtDate(x.d)})</span>` : '<span class="dim">Nothing yet.</span>';
+  const T = (S.transfers || []), buy = T.filter(t => t.to === cn && t.fee > 0).sort((a, b) => b.fee - a.fee)[0], sell = T.filter(t => t.from === cn && t.fee > 0).sort((a, b) => b.fee - a.fee)[0];
+  return `<p class="small dim">Since you took over at ${esc(cn)}, all competitions.</p><div class="cols2"><div><div class="ptitle">Most games</div>${tab(top(q => q.capps || 0, 10), q => q.capps, '')}</div><div><div class="ptitle">Most goals</div>${tab(top(q => q.cgl || 0, 10), q => q.cgl, '')}</div></div>
+    <dl class="kv"><dt>Biggest win</dt><dd>${gm(R.w)}</dd><dt>Heaviest defeat</dt><dd>${gm(R.l)}</dd><dt>Dearest signing</dt><dd>${buy ? `${esc(buy.n)} from ${esc(buy.from)}, ${cash(buy.fee)}` : '<span class="dim">None yet.</span>'}</dd><dt>Biggest sale</dt><dd>${sell ? `${esc(sell.n)} to ${esc(sell.to)}, ${cash(sell.fee)}` : '<span class="dim">None yet.</span>'}</dd></dl>`; }
 /* transfer records: the game's own biggest fees, the league's 2026/27 signings and the all-time list (Transfermarkt,
    in euros, shown in the game's currency); a fee in this game that would make the all-time list goes into it */
 const EUR = 1.17;
@@ -12698,9 +12726,9 @@ function scrRecords(){
   const sn = y => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
   const res = x => `<tr><td>${crest(x.h)}${esc(club(x.h).name)}</td><td class="c"><span class="pill">${x.s[0]} - ${x.s[1]}</span></td><td>${crest(x.a)}${esc(club(x.a).name)}</td><td class="r dim">${String(x.comp).replace(/^League$/, D.league)}, ${fmtDate(x.date)}</td></tr>`;
   const pl = (x, v) => `<tr class="click" data-pl="${x.p.id}"><td>${flag(x.p.nat)}<b>${esc(x.p.n)}</b></td><td class="dim">${sn(x.s)}${x.cur ? ' (so far)' : ''}</td><td class="r yel"><b>${v}</b></td></tr>`;
-  const rtab = V.tab === 'tr' ? 'tr' : 'r';
-  frame({ title: 'Records', sub: esc(D.league), top: [['r', 'League'], ['tr', 'Transfers']], topOn: rtab, onTab: k => { V = { s: 'records', tab: k }; view(); },
-    body: rtab === 'tr' ? recTransfers() : `${D.league_facts ? `<p class="small dim">Record champions: <b>${esc(D.league_facts.record_champion)}</b>, ${D.league_facts.record_titles} titles${(() => { const n = (S.past || []).filter(x => club(x.champ).name === D.league_facts.record_champion).length; return n ? ` (${D.league_facts.record_titles + n} with this game's)` : ''; })()}.${(D.league_facts.europe || []).length ? ` ${sn(D.season - 1)} in Europe: ${D.league_facts.europe.map(([c, t]) => `<b>${esc(c)}</b> won the ${esc(t)}`).join(', ')}.` : ''}</p>` : ''}<div class="cols2"><div><div class="ptitle">Champions</div><table><tbody>${past.map(x => `<tr><td>${sn(x.s)}</td><td>${crest(x.champ)}<b>${esc(club(x.champ).name)}</b></td><td class="dim">${x.cup ? `${esc(CUP)}: ${esc(club(x.cup).name)}` : ''}${x.lc ? `<br>${LC}: ${esc(club(x.lc).name)}` : ''}${x.shield ? `<br>${SHIELD}: ${esc(club(x.shield).name)}` : ''}</td></tr>`).join('') || '<tr><td class="dim">None yet</td></tr>'}</tbody></table>
+  const rtab = V.tab === 'tr' ? 'tr' : V.tab === 'club' ? 'club' : 'r';
+  frame({ title: 'Records', sub: esc(D.league), top: [['r', 'League'], ['club', esc(club(me()).name)], ['tr', 'Transfers']], topOn: rtab, onTab: k => { V = { s: 'records', tab: k }; view(); },
+    body: rtab === 'tr' ? recTransfers() : rtab === 'club' ? recClub() : `${D.league_facts ? `<p class="small dim">Record champions: <b>${esc(D.league_facts.record_champion)}</b>, ${D.league_facts.record_titles} titles${(() => { const n = (S.past || []).filter(x => club(x.champ).name === D.league_facts.record_champion).length; return n ? ` (${D.league_facts.record_titles + n} with this game's)` : ''; })()}.${(D.league_facts.europe || []).length ? ` ${sn(D.season - 1)} in Europe: ${D.league_facts.europe.map(([c, t]) => `<b>${esc(c)}</b> won the ${esc(t)}`).join(', ')}.` : ''}</p>` : ''}<div class="cols2"><div><div class="ptitle">Champions</div><table><tbody>${past.map(x => `<tr><td>${sn(x.s)}</td><td>${crest(x.champ)}<b>${esc(club(x.champ).name)}</b></td><td class="dim">${x.cup ? `${esc(CUP)}: ${esc(club(x.cup).name)}` : ''}${x.lc ? `<br>${LC}: ${esc(club(x.lc).name)}` : ''}${x.shield ? `<br>${SHIELD}: ${esc(club(x.shield).name)}` : ''}</td></tr>`).join('') || '<tr><td class="dim">None yet</td></tr>'}</tbody></table>
       <div class="ptitle">Most league goals in a season</div><table><tbody>${topG.map(x => pl(x, x.g)).join('') || '<tr><td class="dim">None yet</td></tr>'}</tbody></table>
       <div class="ptitle">Most league assists in a season</div><table><tbody>${topA.map(x => pl(x, x.a)).join('') || '<tr><td class="dim">None yet</td></tr>'}</tbody></table></div>
       <div>${(S.awards || []).filter(a => !/Month/.test(a.k)).length ? `<div class="ptitle">Season awards</div><table><tbody>${(S.awards || []).filter(a => !/Month/.test(a.k)).slice().reverse().map(a => `<tr${a.id ? ` class="click" data-pl="${a.id}"` : ''}><td class="dim">${sn(a.s)}</td><td>${esc(a.k)}</td><td>${a.id && P.has(a.id) ? flag(P.get(a.id).nat) + '<b>' + esc(P.get(a.id).n) + '</b>' : ''} <span class="dim">${a.why || ''}</span></td></tr>`).join('')}</tbody></table>` : ''}
