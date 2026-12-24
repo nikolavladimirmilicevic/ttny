@@ -3497,7 +3497,7 @@ function passDays(n){
 // pre-contract): a club at about his level (a little above for a young man, not above for one past 30), from a league as rich as yours or a bigger club, never a
 // derby rival for a regular. A loyal man waits longer, one whose talks with you broke down goes sooner. Once he has
 // agreed, there is no new contract with you
-function preConTick(){ if (!S.club || new Date(S.date + 'T12:00:00Z').getUTCDay() !== 1) return; const y = S.season + 1;
+function preConTick(){ if (!S.club || new Date(S.date + 'T12:00:00Z').getUTCDay() !== 1) return; try { dofPcTick(); } catch (e) { console.warn(e); } const y = S.season + 1;
   if (S.date < `${y}-01-02` || S.date > `${y}-05-31`) return; S.pre = S.pre || {}; const w0 = lgWealth(), myq = club(me()).q;
   for (const p of squadOf(me())){ const c = S.con[p.id]; if (!c || c.y > y || S.pre[p.id] || onLoan(p) || (S.loans || {})[p.id] || p.age > 32) continue;
     const rk = squadRank(p); if (rk >= 22) continue; const o = ovrNow(p), r = rng(`pre-${p.id}-${S.date}`);
@@ -3507,6 +3507,21 @@ function preConTick(){ if (!S.club || new Date(S.date + 'T12:00:00Z').getUTCDay(
     if (!L.length) continue; const to = L[Math.floor(r() * L.length)];
     S.pre[p.id] = { to: to.id, d: S.date }; (S.renew = S.renew || {})[p.id] = S.season; if (S.cn) delete S.cn[p.id]; if (S.cdeal) delete S.cdeal[p.id];
     news('club', `${p.n} agrees to join ${to.name}`, `<b>${esc(p.n)}</b>, whose contract with us ends on 30 June, has agreed to join ${esc(to.name)}. He will go on a free transfer in the summer.`, { id: p.id }); } }
+// with buying left to the director of football, he looks for these free moves too, from mid-January to May: at most
+// two a season, each a man who would walk into the side (better than your starter in his part of the pitch by a point),
+// 30 or younger, on the wage his agent asks if the wage budget allows it
+function dofPcTick(){ if (whoDoes('buy') !== 'dof' || !dofOf()) return; const y = S.season + 1; if (S.date < `${y}-01-12` || S.date > `${y}-05-20`) return;
+  S.dofPc = S.dofPc || {}; if ((S.dofPc[S.season] || 0) >= 2) return; if ((S.bids || []).some(b => b.st === 'pre' && b.pc && b.dof && b.d >= S.date.slice(0, 8) + '01')) return;   // one a month
+  const g = p => p.prim === 'GK' ? 'GK' : GROUP[p.prim], K = { GK: 0, DEF: 3, MID: 3, FWD: 1 }, sq = squadOf(me()).filter(p => !onLoan(p) && !(S.pre || {})[p.id]);
+  const lvl = k => { const L = sq.filter(p => g(p) === k && (S.con[p.id] || {}).y > S.season + 1).map(ovrNow).sort((a, b) => b - a); return L[K[k]] ?? 0; };
+  const F = D.pool.filter(p => p.club && p.club !== me() && C.has(p.club) && pcOK(p) && p.age <= 30 && (known(p) || (S.rpt || {})[p.id]) && ovrNow(p) >= lvl(g(p)) + 1 && !pcNo(p)).sort((a, b) => (ovrNow(b) - lvl(g(b))) - (ovrNow(a) - lvl(g(a))));
+  const got = new Set((S.bids || []).filter(b => b.pc && b.dof && b.st === 'pre').map(b => g(P.get(b.id)))), W = sq.map(p => (S.con[p.id] || {}).w || 0).sort((a, b) => b - a), wTop = W[Math.min(4, W.length - 1)] || 0;
+  for (const p of F.filter(p => !got.has(g(p))).slice(0, 3)){ const b = { id: p.id, fee: 0, d: S.date, st: 'yes', w: faWage(p), fa: 1, pc: 1, dof: 1 }; const n = cnOpen(p, 'sign', b);
+    // one man for each part of the pitch, and no wage above what your fifth best paid man earns
+    if (wageBill() + n.ask.w > wageB() * 1.08 || n.ask.w > wTop) continue; (S.bids = S.bids || []).push(b);
+    if (cnDone(p, 'sign', b, { w: n.ask.w, y: n.ask.y, role: n.ask.role, ix: {} })){ S.dofPc[S.season] = (S.dofPc[S.season] || 0) + 1;
+      news(SR, `Free move: ${p.n}`, `${esc(dofOf().n)}, your director of football, has agreed a free move for the summer with <span class="lk" data-lp="${p.id}">${esc(p.n)}</span> of ${esc(club(p.club).name)}, on ${wage(n.ask.w)} for ${plz(n.ask.y, 'years')}.`, { id: p.id }); return; }
+    b.st = 'off'; } }
 function contractWarn(){
   for (const [k, d] of [['a', `${S.season}-08-01`], ['j', `${S.season + 1}-01-02`], ['m', `${S.season + 1}-04-01`]]){
     const key = `${S.season}${k}`; if (S.date < d || (S.ctrWarn || []).includes(key)) continue;
@@ -10306,7 +10321,7 @@ function cnDone(p, ctx, b, o){
     const q = ps(p.id); q.mor = clamp(q.mor + 5, 15, 100); opAdd(p.id, 2);
     news('club', `${p.n} signs a new contract`, `${esc(p.n)} has signed until 30.6.${String(S.season + o.y).slice(2)} on ${wage(o.w)}, as a ${roleName(o.role).toLowerCase()}${af ? `. His agent takes ${cash(af)}` : ''}.`, { id: p.id }); return true; }
   if (ctx === 'sign' && b.pc){ b.st = 'pre'; b.preD = `${S.season + 1}-07-01`; b.preO = { ...o, ix: { ...(o.ix || {}) } }; if (n) n.end = 1;
-    news('club', `${p.n} agrees to join`, `<b>${esc(p.n)}</b> has agreed terms with you. His contract with ${esc(club(p.club).name)} ends on 30 June, and he joins you on a free transfer on ${fmtDate(b.preD, true)}: his wage starts then.`, { id: p.id }); return true; }
+    if (!b.dof) news('club', `${p.n} agrees to join`, `<b>${esc(p.n)}</b> has agreed terms with you. His contract with ${esc(club(p.club).name)} ends on 30 June, and he joins you on a free transfer on ${fmtDate(b.preD, true)}: his wage starts then.`, { id: p.id }); return true; }
   if (ctx === 'sign' && !b.fa && !windowOpen() && windowNext()){ b.st = 'pre'; b.preD = windowNext()[0]; b.preO = { ...o, ix: { ...(o.ix || {}) } }; if (n) n.end = 1;
     news('club', `${p.n} agrees to join`, `<b>${esc(p.n)}</b> has agreed terms with you. He joins from ${esc(club(p.club).name)} the day the transfer window opens, ${fmtDate(b.preD, true)}: the fee and his wage start then.`, { id: p.id }); return true; }
   const from = p.club, def = b.fee && (b.up ?? 1) < 1 && b.inst ? roundFee(b.fee * (1 - b.up)) : 0, now = (b.fee || 0) - def + af + (cl.sign || 0);
