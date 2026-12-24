@@ -1682,3 +1682,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A few more red cards, closer to real football (about one in eight games).
 - Free agents find clubs over the summer, the better ones first. A good player no longer waits all summer without a club.
 - A few more injuries in matches, about seven a season for each club.
+- Running the club costs a little more (close to a third of income), so the bank no longer fills up season after season.
