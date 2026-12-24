@@ -3512,6 +3512,9 @@ function contractWarn(){
     const key = `${S.season}${k}`; if (S.date < d || (S.ctrWarn || []).includes(key)) continue;
     (S.ctrWarn = S.ctrWarn || []).push(key);
     const L = squadOf(me()).filter(p => S.con[p.id] && S.con[p.id].y <= S.season + 1 && (S.renew || {})[p.id] !== S.season).sort((a, b) => ovrNow(b) - ovrNow(a));
+    if (k === 'j') try { const bar = squadOf(me()).map(ovrNow).sort((a, b) => b - a)[13] || 0, seen = new Set((S.short || []).map(x => x.id));
+      const F = D.pool.filter(p => p.club && p.club !== me() && C.has(p.club) && (seen.has(p.id) || known(p)) && pcOK(p) && ovrNow(p) >= bar && p.age <= 31 && !pcNo(p)).sort((a, b) => ovrNow(b) - ovrNow(a)).slice(0, 6);
+      if (F.length) news('club', 'Free in the summer', `These players you know of are in the last months of their contracts and could join you on a free in the summer: ${F.map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span> (${esc(club(p.club).name)})`).join(', ')}. Talk to their agents from their Transfer screens.`); } catch (e) { console.warn(e); }
     if (L.length) news('club', 'Contracts running out', `These players' contracts end on 30 June ${S.season + 1}, and they will leave on a free unless they sign again: ${L.map(p => `<b>${esc(p.n)}</b>`).join(', ')}. Offer new deals on their Contract screens.${k === 'j' ? ' From now on other clubs can agree with them to join on a free in the summer.' : ''}`);
   }
 }
@@ -8499,6 +8502,9 @@ const roleCnt = () => { const arr = D.pool || D.players, k = CLUBV + ':' + arr.l
   const m = new Map(); for (const p of arr){ if (!p.club) continue; let o = m.get(p.club); if (!o) m.set(p.club, o = {}); const r = ROLEK(p); o[r] = (o[r] || 0) + 1; } RCC = { k, m }; return m; };
 // a man of another club in the last six months of his contract: you can agree a free move for the summer with him
 const pcOK = p => !!(p && p.club && p.club !== me() && !FAP.has(p.id) && S.con[p.id] && S.con[p.id].y === S.season + 1 && S.date >= `${S.season + 1}-01-02` && S.date <= `${S.season + 1}-05-31` && !preAgreed(p.id) && !(S.pre || {})[p.id] && !(C.get(p.club) || {}).nt);
+// a free move is still a step: a man at a bigger club, or from a richer league, waits for something better than yours
+// (unless he is past 30 and his options are fewer)
+const pcNo = p => { const gap = (club(p.club).q || 60) - club(me()).q + Math.log2(Math.max(.02, lgWealth(p.club)) / Math.max(.02, lgWealth())) * 3; return gap > (p.age >= 31 ? 9 : 4) ? 'He is waiting for a bigger club than yours.' : willJoin(p, {}); };
 const preAgreed = id => (S.bids || []).some(b => b.id === id && b.st === 'pre') || !!((S.deal || {})[id] && S.deal[id].tk && S.deal[id].tk.ok);   // a man who has agreed to join you is no one else's
 const gkSafe = p => !preAgreed(p.id) && (!p.club || p.club === me() || ((roleCnt().get(p.club) || {})[ROLEK(p)] || 0) > ROLEMIN[ROLEK(p)]);
 /* a club left with fewer than two keepers (sold, released, retired, injured for good) signs one straight away: a free
@@ -8736,7 +8742,7 @@ function wireTransfer(p){
   on('#trialgo', () => { if (pendOf('trial', x => x.id === p.id)) return; if (!p.club || FAP.has(p.id)){ (S.trials = S.trials || []).push({ id: p.id, d: S.date, until: day(S.date, 14) }); news('club', `${p.n} on trial`, `<b>${esc(p.n)}</b> is with you on a two-week trial.`, { id: p.id }); return; }
     const it = pendAdd('trial', { id: p.id, c: p.club }); toast(`Asked ${club(p.club).name}: an answer ${pendWhen(it)}.`); });
   on('#faoffer', () => { S.bids.push({ id: p.id, fee: 0, d: S.date, st: 'yes', w: faWage(p), fa: 1 }); });
-  document.querySelectorAll('#pcgo').forEach(el => el.addEventListener('click', () => { if (willJoin(p, {})){ toast(willJoin(p, {})); return; } S.bids.push({ id: p.id, fee: 0, d: S.date, st: 'yes', w: faWage(p), fa: 1, pc: 1 }); save(); go({ s: 'agent', id: p.id, ctx: 'sign' }); }));
+  document.querySelectorAll('#pcgo').forEach(el => el.addEventListener('click', () => { const no = pcNo(p); if (no){ toast(no); return; } S.bids.push({ id: p.id, fee: 0, d: S.date, st: 'yes', w: faWage(p), fa: 1, pc: 1 }); save(); go({ s: 'agent', id: p.id, ctx: 'sign' }); }));
   on('#bidask', () => { const b = cur(); if (b){ b.res = 'counter'; const nb = { ...b, fee: b.ask, ...(b.ct || {}), st: 'yes', res: 'yes', w: wageDemand(p), d: S.date }; delete nb.walk; b.st = 'off'; S.bids.push(nb); } });   // their terms taken: a new line at the table
   on('#rebid', () => { const b = cur(); if (!b) return; const ct = b.ct || {}; V.rebid = 1; V.ob = { id: p.id, t: 'buy', fee: b.ask || b.fee, up: ct.up ?? b.up ?? 1, inst: ct.inst || b.inst || 12, ao: ct.ao ?? b.ao ?? 0, aog: ct.aog ?? b.aog ?? 0, so: ct.so ?? b.so ?? 0, swap: ct.swap ?? b.swap ?? 0, lfee: 0, lw: 1, opt: 0, obl: 0 }; });
   on('#lndone', () => { const b = cur(); if (!b || !b.loan || b.st !== 'yes' || pendOf('lnd', x => x.id === p.id)) return; const it = pendAdd('lnd', { id: p.id, from: p.club }, true); toast(`The loan papers go to ${club(p.club).name}: done ${pendWhen(it)}.`); });

@@ -1689,3 +1689,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The second Europe message after the draw is titled "the league phase ahead".
 - Pre-contracts: from January a player whose contract ends in June can agree to join another club on a free in the summer. The club is at about his level, from a league at least as rich or a bigger club. After that there is no new deal with you, and he goes to them when the season ends. The January contract warning says so.
 - Free moves for the summer: from January, on the Transfer tab of a player whose contract ends in June, you can talk to his agent about joining you on a free. Once agreed, he comes on 1 July and his wage starts then. Other clubs leave a man who has agreed with you alone.
+- In January the assistant lists players you know of who are out of contract in the summer and would come. A man at a bigger club, or in a richer league, waits for something better.
