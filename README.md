@@ -1698,3 +1698,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A club in a poorer league sells up: a fair bid (80% of the asking price) from a much richer league is taken by the director of football for a man outside your best three, and one for your best three is left for you to decide.
 - Level on points: Spain, Italy, Serbia, Portugal, Greece, Turkey and Croatia rank by the games between the clubs level (points, goal difference, goals), once they have all met home and away. The other leagues go by goal difference.
 - The note under the league table says how ties on points are broken.
+- Final news: a final won on penalties reads "on penalties, 5-4, after a 0-0 draw", and the domestic cup final names the opponent and the score.
