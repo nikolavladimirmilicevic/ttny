@@ -1676,3 +1676,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Youth intake: the month to decide counts from the day the intake news comes, and the head of youth offers contracts only after it.
 - Other managers remember a deal done with you at a fair fee. Their reactions after a game are told as what they did, never as words put in their mouths, and press questions about them are the reporters' own. The Last column in Relationships reads right.
 - League team stats count league games only, so the games played match the table.
+- Bigger clubs with a vacancy can come to you: once for each vacancy, when your name is big enough for them, you have been at your club a while and the board is happy (or you are out of work). They hold the job for ten days while they wait for your answer.

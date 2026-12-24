@@ -12338,7 +12338,7 @@ function awardsTab(){
 }
 function aiSackings(){
   S.vac = S.vac || {}; S.coachOv = S.coachOv || {};
-  for (const [cid, v] of Object.entries(S.vac)) if (+cid !== me() && !(v.aw && S.done) && daysBetween(v.d, S.date) >= 10){
+  for (const [cid, v] of Object.entries(S.vac)) if (+cid !== me() && !(v.aw && S.done) && daysBetween(v.d, S.date) >= 10 && !((S.jobOff || {})[cid] && daysBetween(S.jobOff[cid], S.date) < 10)){
     const nm = mgPick(+cid);
     S.coachOv[cid] = nm; (S.mgIn = S.mgIn || {})[cid] = S.date; delete S.vac[cid]; news('club', `${club(+cid).name} appoint ${nm}`, `${esc(club(+cid).name)} have named <b>${esc(nm)}</b> as their new manager.`); }
   if (S.round < 8) return;
@@ -12349,6 +12349,18 @@ function aiSackings(){
     const f5 = (S.table[c.id].form || []).slice(-5), run = f5.length >= 5 ? f5.reduce((t, x) => t + (x === 'W' ? 3 : x === 'D' ? 1 : 0), 0) : 9;   // a bad run (two points or fewer from five) below where they should be
     if (!fresh && ((diff >= 7 && Math.random() < .06) || (diff >= 4 && pos > st.length - 3 && Math.random() < .04) || (diff >= 2 && run <= 2 && Math.random() < .1) || (run === 0 && Math.random() < .12))){ const nm = coachOf(c.id); S.vac[c.id] = { d: S.date, prev: nm }; mgOut(nm, c); ((S.mgLeft = S.mgLeft || {})[c.id] = S.mgLeft[c.id] || []).push({ n: nm, s: S.season }); news('club', `${nm} sacked`, `${esc(c.name)} have parted company with <b>${esc(nm)}</b>, with the club ${ordinal(st.findIndex(r => r.id === c.id) + 1)} in the league.`); mgRec(c.id, nm); } }   // the sacking first, then what his players say of him
 }
+// a bigger club with a vacancy may come to you: once for each vacancy, if your name is big enough for them, you have
+// been at your club a while and things are going well (or you are out of work). They wait ten days for your answer
+function jobApproach(){ if (!S.club && !S.sacked) return; const now = S.date, hired = [...(S.hist || [])].reverse().find(h => /^Hired as/.test(h.t)), since = hired ? daysBetween(hired.d, now) : 999;
+  if (!S.sacked && (since < 150 || (S.conf ?? 60) < 55 || S.rep === 'Unproven' || S.rep === 'Poor')) return;
+  if (Object.entries(S.jobOff || {}).some(([c, d]) => (S.vac || {})[c] && daysBetween(d, now) < 10)) return;   // one approach at a time
+  const myq = S.sacked ? 0 : club(me()).q;
+  for (const [cid, v] of Object.entries(S.vac || {})){ if (v.ask || +cid === me()) continue; v.ask = 1; const c = club(+cid); if (!c || !c.name || ntOfC(+cid)) continue;
+    if (!jobOK(+cid) || (!S.sacked && c.q < myq + 3)) continue;
+    if (rng(`jap-${S.seed}-${cid}-${now}`)() > .25 + .1 * (REP_SCORE[S.rep] ?? 1)) continue;
+    (S.jobOff = S.jobOff || {})[cid] = now;
+    news('board', `${c.name} want to talk to you`, `The ${esc(c.name)} board have been in touch. Their manager's job is open, and they would like you to take it${S.sacked ? '' : `, which would mean leaving ${esc(club(me()).name)}`}. They want an answer within ten days.`, { do: [['Accept the job', 'jobTake', +cid], ['Turn it down', 'jobNo', +cid]] });
+    return; } }
 const REP_SCORE = { 'Unproven': 1, 'Poor': 0, 'Average': 1, 'Good': 2, 'Very good': 3 };
 function jobOK(cid){ const ak = !LG.has(cid) && leagueOf(cid), CL = ak ? topOf(ak).map(id => club(id)) : D.clubs, rank = CL.slice().sort((a, b) => b.q - a.q).findIndex(c => c.id === cid) + 1; return rank >= [15, 12, 7, 1][REP_SCORE[S.rep] ?? 1]; }
 function takeJob(cid){
@@ -12419,7 +12431,8 @@ function scrStaffP(){
   if (f) f.addEventListener('click', () => { V = { s: 'find', tab: 'staff' }; view(); const b = document.querySelector(`[data-fire="${x.id}"]`); if (b) b.click(); });
 }
 // a job application is answered after the board has met, a few days later (at once if you are out of work and wait for it)
-function jobAppTick(all){ for (const x of (S.jobApps || []).filter(x => !x.done && (all || S.date >= x.due))){ x.done = 1; const c = club(x.cid);
+function jobAppTick(all){ try { jobApproach(); } catch (e) { console.warn(e); }
+  for (const x of (S.jobApps || []).filter(x => !x.done && (all || S.date >= x.due))){ x.done = 1; const c = club(x.cid);
     if (!(S.vac || {})[x.cid] || x.cid === me()){ news('board', `${c.name}: the job is gone`, `${esc(c.name)} have appointed someone else.`); continue; }
     if (!jobOK(x.cid)){ news('board', `${c.name} say no`, `${esc(c.name)} have thanked you for your interest but want a manager with a bigger name.`); continue; }
     (S.jobOff = S.jobOff || {})[x.cid] = S.date;
