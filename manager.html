@@ -10142,7 +10142,9 @@ function offerHand(i){
   const o = (S.offers || [])[i], p = o && P.get(o.id); if (!o || o.st !== 'open' || !p || p.club !== me()) return 'Too late: the bid is done or gone.';
   const st = sellerOf(), nm = st ? st.n : 'Your assistant', dof = st && st.role === 'dof', mm = st ? (st.mm || st.ma || 10) : 10;
   if (o.loan){ o.st = 'acc'; (S.loans = S.loans || {})[p.id] = { from: me(), to: o.from }; moveP(p, o.from, 0, 'Loan'); if (S.tl) delete S.tl[p.id]; news(SR, `${p.n} goes on loan`, `${esc(nm)} has agreed the loan of <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} until the end of the season.`); save(); return `${nm} has agreed the loan.`; }
-  const want = askingPrice(p) * (1 - (mm - 10) * .012), top = o.fee * (1.08 + rng(`hand-${S.seed}-${o.id}-${o.d}`)() * .25);   // how far the buyer will go
+  // a club in a poorer league lives by selling up: a bid from a much richer league is met nearer the player's value
+  const up = lgWealth(o.from) > lgWealth() * 2 ? .8 : 1;
+  const want = askingPrice(p) * up * (1 - (mm - 10) * .012), top = o.fee * (1.08 + rng(`hand-${S.seed}-${o.id}-${o.d}`)() * .25);   // how far the buyer will go
   if (o.fee < want * .92 && top < want * .92){ o.st = 'rej'; try { bidRefused(o); } catch (e) {} news(SR, `${p.n} stays`, `${esc(nm)} went back to ${esc(club(o.from).name)} for more than ${cash(o.fee)} for <b>${esc(p.n)}</b>, but they would not go near a fair price, so he turned the bid down.`); save(); return `${nm} turned the bid down: not enough.`; }
   const was = o.fee; if (o.fee < want) o.fee = roundFee(Math.min(top, want)); o.mine = 1;
   const more = o.fee > was ? ` after getting them up from ${cash(was)}` : '';
@@ -11880,6 +11882,7 @@ const dofSpread = () => { const d = dofOf(); return 3 + (20 - (d ? d.ju : 8)) * 
 // a sale your director agreed goes through on its day, and in any case before the window shuts (never left hanging)
 function sellAgreed(all){ const d = dofOf() || assOf();
   for (const o of S.offers || []) if (o.agD && o.st === 'open' && (all || S.date >= o.agD)){ const p = P.get(o.id); if (p && p.club === me()){ sellDone(o, p, 1); news(SR, `${p.n} sold`, `${esc(d ? d.n : 'Your director of football')} has completed the sale of <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}.`); } else o.st = 'gone'; } }
+const upSell = (o, p) => lgWealth(o.from) > lgWealth() * 2 && o.fee >= askingPrice(p) * .8;
 function dofTick(){
   const d = dofOf(); if (!d) return; const ft = firstTeam(me());
   // bids for the men outside the first team: a fair price agreed, the sale goes through two days later unless you stop it
@@ -11888,10 +11891,13 @@ function dofTick(){
   // eleven, which is yours to decide (left on your desk)
   if (whoDoes('sell') === 'dof'){ let b11 = null; for (const o of S.offers || []){ const p = P.get(o.id); if (o.st !== 'open' || o.loan || o.agD || o.mine || !p || p.club !== me() || !ft.has(p.id)) continue;
     b11 = b11 || new Set((bestXI(me(), (S.tac[me()] || {}).form || FORM_ORDER[0]).xi || []).filter(Boolean).map(x => typeof x === 'object' ? x.id : x)); if (!b11.has(p.id) && o.fee >= askingPrice(p) * 1.8){ o.dofRef = 1; continue; }
+    // a poorer league's club sells up: a fair bid from a much richer league for a man outside the best three is his to take
+    // (below), and for one of the best three, yours to decide
+    if (upSell(o, p)){ if (squadRank(p) >= 3) continue; o.dofRef = 1; continue; }
     o.st = 'rej'; try { bidRefused(o); } catch (e) {} news(SR, 'Bid turned down', `${esc(d.n)} has turned down ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b>: he is part of your first team.`); } }
-  if (whoDoes('sell') === 'dof') for (const o of S.offers || []){ const p = P.get(o.id); if (o.st !== 'open' || o.loan || o.agD || o.mine || !p || p.club !== me() || ft.has(p.id) || ((roleCnt().get(me()) || {})[ROLEK(p)] || 0) <= ROLEMIN[ROLEK(p)]) continue;   // he would leave the squad short in his line
-    const want = askingPrice(p) * (1 - (d.mm - 10) * .012), i = S.offers.indexOf(o);
-    if (o.fee >= want * .92){ o.agD = windowOpen() ? [day(S.date, 2), winEnd()].sort()[0] : S.date; news(SR, `${p.n}: a sale agreed`, `${esc(d.n)} has agreed to sell <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}: a fair price for a man outside your first team. The deal goes through on ${fmtDate(o.agD)} unless you stop it.`, { do: [['Stop the sale', 'sellStop', i]], go: [{ l: 'His Transfer screen', v: { s: 'player', id: p.id, tab: 'tr' } }] }); }
+  if (whoDoes('sell') === 'dof') for (const o of S.offers || []){ const p = P.get(o.id); if (o.st !== 'open' || o.loan || o.agD || o.mine || !p || p.club !== me() || (ft.has(p.id) && !(upSell(o, p) && squadRank(p) >= 3)) || ((roleCnt().get(me()) || {})[ROLEK(p)] || 0) <= ROLEMIN[ROLEK(p)]) continue;   // he would leave the squad short in his line
+    const want = askingPrice(p) * (upSell(o, p) ? .8 : 1) * (1 - (d.mm - 10) * .012), i = S.offers.indexOf(o);
+    if (o.fee >= want * .92){ o.agD = windowOpen() ? [day(S.date, 2), winEnd()].sort()[0] : S.date; news(SR, `${p.n}: a sale agreed`, `${esc(d.n)} has agreed to sell <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}: ${ft.has(p.id) ? 'a fair price from a club in a bigger league' : 'a fair price for a man outside your first team'}. The deal goes through on ${fmtDate(o.agD)} unless you stop it.`, { do: [['Stop the sale', 'sellStop', i]], go: [{ l: 'His Transfer screen', v: { s: 'player', id: p.id, tab: 'tr' } }] }); }
     else { o.st = 'rej'; try { bidRefused(o); } catch (e) {} news(SR, 'Bid turned down', `${esc(d.n)} has turned down ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b>: not enough.`); } }
   // the surplus: with the job in his hands he lists the men the side can do without (beyond a squad of about 25, or
   // far below the first team, not young prospects), and the bids that follow he answers as above

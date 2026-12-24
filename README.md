@@ -1695,3 +1695,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - No free moves across a derby (Partizan to Zvezda).
 - Fewer position messages: a lost step at a second position is news only for a man of the first team.
 - Running costs: a quarter of income in the poorer leagues, close to a third in the richest, so a club like Zvezda is not slowly drained.
+- A club in a poorer league sells up: a fair bid (80% of the asking price) from a much richer league is taken by the director of football for a man outside your best three, and one for your best three is left for you to decide.
