@@ -1704,3 +1704,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Each summer one piece of news names the big players who retire around the world.
 - Crowds: grounds fill in the rich leagues, while in the poorer ones a big stadium is half empty on an ordinary day (about 20,000 at Zvezda, a derby still sells out). The gate money is as before.
 - A national team's offer no longer holds the game up: it waits ten days in the news, then the federation looks elsewhere.
+- Faster days: a club's pecking order is worked out once a day instead of thousands of times, so the transfer windows (and deadline day most of all) run about three times as fast.
