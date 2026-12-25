@@ -1734,3 +1734,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A big club from a rich league often goes on a pre-season tour (the United States, Asia, Australia or the Gulf): two friendlies against big names, for a fee from the organisers.
 - The other clubs bring two or three youngsters through each summer, so the world keeps its size and stays young over the years.
 - You can resign from your club on the Contract screen, and look for a new job.
+- A player with 200 games for you in your time gets a testimonial when he retires.
