@@ -12429,6 +12429,13 @@ function relTick(){
    (cm.json managers_free: points per game, nationality; the game starts with today's coaches, so all of them are free
    from the first day), or one sacked in this game; a name of its own only when nobody fits. A bigger club wants a man
    with better results, and a club likes one of its own country ---- */
+// a big club with a vacancy may go for the man doing well at a smaller club in your league: his side well above where
+// its squad should be. Then that club needs a manager
+function poachMg(cid){ const c = club(cid); if (!LG.has(cid) || (c.q || 0) < 76 || !S.round || S.round < 6) return null; if (rng(`poach-${cid}-${S.date}`)() > .35) return null;
+  const st = standings(), byQ = D.clubs.slice().sort((a, b) => b.q - a.q).map(x => x.id);
+  const L = D.clubs.filter(x => x.id !== cid && x.id !== me() && !S.vac[x.id] && x.q <= c.q - 2 && x.q >= c.q - 12 && !derbyOf(x.id, cid)).map(x => { const pos = st.findIndex(r => r.id === x.id) + 1; return { x, pos, d: (byQ.indexOf(x.id) + 1) - pos, n: coachOf(x.id) }; })
+    .filter(o => o.d >= 3 && o.n && !/ manager$| \(caretaker\)$/.test(o.n) && !((S.mgIn || {})[o.x.id] && daysBetween(S.mgIn[o.x.id], S.date) < 120)).sort((a, b) => b.d - a.d);
+  return L.length ? { n: L[0].n, from: L[0].x.id, pos: L[0].pos } : null; }
 function mgPick(cid){
   const c = club(cid), busy = new Set(everyClub().map(x => coachOf(x.id))), ctry = ctryName(c), r = rng(`mg-${cid}-${S.date}`);
   const L = (D.managers_free || []).filter(m => m.role === 'Manager').map(m => ({ n: m.n, ppm: m.ppm ?? 1.3, nat: m.nat || '' }))
@@ -12470,8 +12477,11 @@ function awardsTab(){
 function aiSackings(){
   S.vac = S.vac || {}; S.coachOv = S.coachOv || {};
   for (const [cid, v] of Object.entries(S.vac)) if (+cid !== me() && !(v.aw && S.done) && daysBetween(v.d, S.date) >= 10 && !((S.jobOff || {})[cid] && daysBetween(S.jobOff[cid], S.date) < 10)){
-    const nm = mgPick(+cid);
-    S.coachOv[cid] = nm; (S.mgIn = S.mgIn || {})[cid] = S.date; delete S.vac[cid]; news('club', `${club(+cid).name} appoint ${nm}`, `${esc(club(+cid).name)} have named <b>${esc(nm)}</b> as their new manager.`); }
+    const pch = poachMg(+cid), nm = pch ? pch.n : mgPick(+cid);
+    S.coachOv[cid] = nm; (S.mgIn = S.mgIn || {})[cid] = S.date; delete S.vac[cid];
+    if (pch){ S.vac[pch.from] = { d: S.date, prev: nm };
+      news('club', `${club(+cid).name} take ${nm}`, `${esc(club(+cid).name)} have named <b>${esc(nm)}</b> as their new manager, taking him from ${esc(club(pch.from).name)}, ${ordinal(pch.pos)} in the table. ${esc(club(pch.from).name)} are looking for a new man.`); }
+    else news('club', `${club(+cid).name} appoint ${nm}`, `${esc(club(+cid).name)} have named <b>${esc(nm)}</b> as their new manager.`); }
   if (S.round < 8) return;
   const st = standings(), byQ = D.clubs.slice().sort((a, b) => b.q - a.q).map(c => c.id);
   for (const c of D.clubs){ if (c.id === me() || S.vac[c.id]) continue;
