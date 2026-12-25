@@ -1713,3 +1713,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Free agents past 32 sign for clubs below their level, and the big clubs do not take a 34-year-old.
 - The big clubs of one league do not sell their squad men to a title rival at home (Arsenal do not sell Havertz to Man City).
 - Your own contract: two years from the day you take a job. In its last season a happy board offers a new one (two years, three if they are delighted, with a rise) from February. Turn it down and you leave in the summer. Otherwise, if they keep you, they add a year.
+- The world stays young: the other clubs bring a few more youngsters through, a fading man of 33 or 34 may stop early, and now and then an academy produces a real gem.
+- A man who has agreed to join a club on a free is not sold to another in the meantime.
