@@ -1744,3 +1744,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A player who moved can move again a year later, so the transfer market keeps its size season after season.
 - Clubs keep a man worth real money rather than let his contract run out, and the best free agents find a club within weeks.
 - Your director of football signs at most five men in a summer and two in January, and AI clubs go for the best man they can afford.
+- Your assistant misjudges men by less, and a keeper least: Liverpool no longer start their fourth-choice keeper.
