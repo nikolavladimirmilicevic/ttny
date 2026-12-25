@@ -1701,3 +1701,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Final news: a final won on penalties reads "on penalties, 5-4, after a 0-0 draw", and the domestic cup final names the opponent and the score.
 - Records has a tab for your club: most games and goals since you took over, the biggest win, the heaviest defeat, the dearest signing and the biggest sale.
 - Other clubs' good men in the last months of their contracts sometimes agree to join a club at least as big on a free, and move when the season ends. The big names make the news, and their Transfer screen says where they are going.
+- Each summer one piece of news names the big players who retire around the world.
