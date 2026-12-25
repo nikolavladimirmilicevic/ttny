@@ -5338,7 +5338,7 @@ function endSeason(){
   if (S.mode === 'owner' && !rel) S.next = true;
   // your contract ending: turned down, you go; otherwise a board happy to keep you gives you a year more
   { const g = mgcOf(); if (S.mode !== 'owner' && g.y === S.season + 1 && !g.ok){ if (g.no && S.next){ S.next = false; news('board', 'Your contract ends', `Your contract with ${esc(club(me()).name)} has run out, as you chose. The club thank you for your work.`); }
-      else if (S.next){ g.y++; news('board', 'A year more', `The board have extended your contract by a year, to 30 June ${g.y}.`); } } }
+      else if (S.next){ g.y++; delete g.off; delete g.oy; delete g.ow; news('board', 'A year more', `The board have extended your contract by a year, to 30 June ${g.y}.`); } } }
   if (!S.next && !S.sacked){ S.sacked = true; S.vac = S.vac || {}; S.vac[me()] = { d: S.date }; }
   (S.past = S.past || []).push({ s: S.season, table: st.map(r => [r.id, r.pts]), champ, cup: S.cup.stage >= CN() ? S.cup.alive[0] : null, cupR: (() => { try { const f = S.cup.log.find(l => l.stage === CN() - 1), r = f && f.res[0]; return r ? (r.w === r.h ? r.a : r.h) : null; } catch (e) { return null; } })(), club: me(), pos, aim: aim.pos, aimN: aim.name, ...(S.shield && S.shield.res ? { shield: S.shield.res.w } : {}), ...(S.lc && S.lc.stage >= 6 ? { lc: S.lc.alive[0] } : {}), ...(euOn() ? { eu: Object.fromEntries(Object.values(S.eu.c).map(c => [c.k, c.win])) } : {}), ...(S.usc && S.usc.res ? { usc: S.usc.res.w } : {}), ...(S.fic && S.fic.win ? { fic: S.fic.win } : {}), ...(S.cwc && S.cwc.win ? { cwc: S.cwc.win } : {}), ...(S.ch && S.ch.up ? { up: S.ch.up, down, cht: chTable().map(r => [r.id, r.pts]) } : {}), home: HOME, aw });
   if (S.ch && S.ch.up){ const bar = (S.ch.po || []).find(x => x.bar), nl = L => L.map(id => `<b>${esc(club(id).name)}</b>`), up = nl(S.ch.up);
@@ -11745,7 +11745,7 @@ const NDO = {
   pressAss: () => { if (!S.press || S.press.done) return 'The press conference is over.'; pressClose(true); return 'Your assistant will face the press this time.'; },
   nudgeHand: k => { const it = RESP_ALL.find(x => x[0] === k), r = it && respRec(it); if (!r) return 'Nobody on the staff can do it.'; (S.resp = S.resp || {})[k] = r.role; S.respPre = null; return `${r.x.n} looks after it now (Responsibilities).`; },
   nudgeOff: k => { (S.nudgeOff = S.nudgeOff || {})[k] = 1; return 'No more reminders about this.'; },
-  mgcYes: () => { const g = mgcOf(); if (!g.off || g.ok || g.no) return 'That offer is no longer on the table.'; g.ok = 1; g.y = S.season + 1 + g.oy; S.mw = { c: me(), w: g.ow }; return `You have signed until 30 June ${g.y}.`; },
+  mgcYes: () => { const g = mgcOf(); if (!g.off || g.ok || g.no || g.y !== S.season + 1) return 'That offer is no longer on the table.'; g.y = S.season + 1 + g.oy; delete g.off; S.mw = { c: me(), w: g.ow }; return `You have signed until 30 June ${g.y}.`; },
   mgcNo: () => { const g = mgcOf(); if (!g.off || g.ok) return 'That offer is no longer on the table.'; g.no = 1; return 'You have said no. Your contract ends this summer.'; },
   jobTake: cid => { if (!(S.jobOff || {})[cid] || !(S.vac || {})[cid]) return 'The job is no longer open.'; if (pendOf('job', x => x.c === cid)) return 'They have your answer already.'; const it = pendAdd('job', { c: cid }); return `You have said yes. ${club(cid).name} draw up the contract: done ${pendWhen(it)}.`; },
   jobNo: cid => { if (S.jobOff) delete S.jobOff[cid]; return 'You have turned the job down.'; },
@@ -12171,7 +12171,7 @@ function mWageNew(){ const sq = squadOf(me()).map(p => (S.con[p.id] || contractF
 const mgcOf = () => { if (!S.mgc || S.mgc.c !== me()) S.mgc = { c: me(), y: S.season + 2 }; return S.mgc; };
 function mgcTick(){ if (!S.club || S.sacked || S.mode === 'owner') return; const g = mgcOf(); if (g.y !== S.season + 1 || g.off || g.no || S.date < `${S.season + 1}-02-01` || S.date > `${S.season + 1}-05-15`) return;
   if ((S.conf ?? 60) < 50) return; g.off = 1; g.oy = S.conf >= 75 ? 3 : 2; g.ow = Math.max(mWage() + 500, Math.round(mWage() * (S.conf >= 75 ? 1.25 : 1.12) / 500) * 500);
-  if (S.hol){ g.ok = 1; g.y = S.season + 1 + g.oy; S.mw = { c: me(), w: g.ow }; news('board', 'A new contract', `While you were on holiday the board offered you a new contract, and your assistant signed it for you: until 30 June ${g.y}, on ${wage(g.ow)}.`); return; }   // on holiday it is signed for you
+  if (S.hol){ g.y = S.season + 1 + g.oy; delete g.off; S.mw = { c: me(), w: g.ow }; news('board', 'A new contract', `While you were on holiday the board offered you a new contract, and your assistant signed it for you: until 30 June ${g.y}, on ${wage(g.ow)}.`); return; }   // on holiday it is signed for you
   news('board', 'A new contract', `The board would like you to stay. They offer a new contract until 30 June ${S.season + 1 + g.oy}, on ${wage(g.ow)}.`, { do: [['Sign it', 'mgcYes', 1], ['Turn it down', 'mgcNo', 1]] }); }
 const mWage = () => { if (!S.mw || S.mw.c !== me()) S.mw = { c: me(), w: mWageNew() }; return S.mw.w; };
 const LIFE = [['flat', 'A flat in town', 4e5, 'Somewhere to live.'], ['house', 'A house near the training ground', 1.5e6, 'The board see that you mean to stay.'], ['car', 'A sports car', 2.5e5, 'The papers notice it, especially when results are poor.'], ['villa', 'A villa by the sea', 6e6, 'A place to switch off.'],
