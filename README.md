@@ -1743,3 +1743,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Out of work in the middle of a season (sacked or resigned): the struggling clubs open their jobs, and the answers come straight away.
 - A player who moved can move again a year later, so the transfer market keeps its size season after season.
 - Clubs keep a man worth real money rather than let his contract run out, and the best free agents find a club within weeks.
+- Your director of football signs at most five men in a summer and two in January, and AI clubs go for the best man they can afford.
