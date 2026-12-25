@@ -1710,3 +1710,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A sacked manager waits four months before another club takes him on.
 - World Player of the Year at the end of each season: the best of the men in the leagues the game plays out, by rating, goals, assists and what his club won. It goes into his honours.
 - Retirement: keepers play on three years longer, and a man still at the top stops a year later (no more Courtois retiring at 35).
+- Free agents past 32 sign for clubs below their level, and the big clubs do not take a 34-year-old.
