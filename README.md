@@ -1728,3 +1728,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Your club's records also list your seasons there, one by one: the place, the points and a cup won.
 - On holiday, the board's contract offer is signed for you.
 - Match engine: as legs tire the game opens up, so there are fewer goals in the first quarter hour and more in the last, as in real football (about a fifth of all goals from the 75th minute on).
+- Full time on a phone: your players and the key moments stack one under the other, so names are no longer cut off.
