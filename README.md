@@ -1737,3 +1737,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A player with 200 games for you in your time gets a testimonial when he retires.
 - Club names from Transfermarkt (free agents, coach awards) read as the game writes them.
 - A young man from your academy making his first-team debut is in the news.
+- A Manager of the Season award at the end of each league season.
