@@ -4905,7 +4905,7 @@ function checkJob(){
   if (S.round < 10 || S.sacked || S.mode === 'owner') return;
   const pat = ((S.owner || {}).pat || 3) - 3;   // a patient owner waits longer
   if (S.conf < 18 - pat * 3 && !S.ultimatum){ S.ultimatum = { from: S.round }; news('board', 'An ultimatum from the board', 'The chairman has made it clear: results must improve over the next few matches, or you will be relieved of your duties.'); }
-  else if (S.ultimatum && S.round - S.ultimatum.from >= 5){ if (S.conf < 22 - pat * 3){ S.sacked = true; S.done = true; (S.hist = S.hist || []).push({ d: S.date, c: me(), t: 'Sacked' }); news('board', 'Sacked', `The board have run out of patience and have terminated your contract. ${esc(club(me()).name)} thank you for your efforts.`); } else { S.ultimatum = null; news('board', 'The board', 'The board are pleased to see an improvement. The ultimatum has been lifted.'); } }
+  else if (S.ultimatum && S.round - S.ultimatum.from >= 5){ if (S.conf < 22 - pat * 3){ S.sacked = true; S.done = true; (S.hist = S.hist || []).push({ d: S.date, c: me(), t: 'Sacked' }); try { openJobs(); } catch (e) { console.warn(e); } news('board', 'Sacked', `The board have run out of patience and have terminated your contract. ${esc(club(me()).name)} thank you for your efforts.`); } else { S.ultimatum = null; news('board', 'The board', 'The board are pleased to see an improvement. The ultimatum has been lifted.'); } }
 }
 /* the Championship, in the background: 24 clubs from Transfermarkt's squads, 46 rounds spread over the league's season,
    each result drawn from the two clubs' strength (Poisson goals, a home edge). The top two go up with the winner of the
@@ -5951,7 +5951,7 @@ function frame(o){
   NAVMISS = [...missT(o.top), ...missT(o.bottom)].map(x => nl(x[1]));
   const tabs = (L, on, id) => L && L.length ? `<nav class="tabs" id="${id}">${L.map(([k, n, dis]) => `<button data-t="${k}" class="${on === k ? 'on' : ''}" ${dis ? 'disabled' : ''}>${n}</button>`).join('')}</nav>` : '';
   const mk = me() ? kitOf(me()) : (S.ntJob ? kitN(S.ntJob.n) : ['#151515', '#151515']), mname = me() ? club(me()).name : S.ntJob ? S.ntJob.n : S.manager;
-  const contB = LIVE ? '<button class="sb go" id="backm">Back to Match</button>' : S.done ? (S.next ? '<button class="sb go" id="nextseason">Start the Next Season</button>' : S.sacked ? ((S.jobApps || []).some(x => !x.done) ? '<button class="sb go" id="jobwait">Wait for Replies</button>' : '<button class="sb go" id="findjob">Find a Job</button>') : '') : `<button class="sb go" id="cont">Continue Game</button>`;
+  const contB = LIVE ? '<button class="sb go" id="backm">Back to Match</button>' : S.done ? (S.next ? '<button class="sb go" id="nextseason">Start the Next Season</button>' : S.sacked ? ((S.jobApps || []).some(x => !x.done) || (S.pend || []).some(x => x.k === 'job') ? '<button class="sb go" id="jobwait">Wait for Replies</button>' : '<button class="sb go" id="findjob">Find a Job</button>') : '') : `<button class="sb go" id="cont">Continue Game</button>`;
   $('#app').innerHTML = `${header()}<div class="cm2">
     ${dayStrip()}
     <header class="mast"><div class="mtitle"><i class="mbar" style="background:${inkKit(mk)}"></i><span>${esc(mname)}</span></div>
@@ -5972,7 +5972,7 @@ function frame(o){
   wireStrip(); stripAnim(); on('#cont', onContinue); on('#backm', backToMatch); on('#needs', () => { const a = pendingActs()[0]; if (a) go(a.v); });
   on('#nextseason', () => { newSeason(); save(); V = { s: 'home' }; view(); });
   on('#findjob', () => go({ s: 'managers', tab: 'jobs' }));
-  on('#jobwait', () => { jobAppTick(true); save(); go({ s: 'news', f: 'all' }); });
+  on('#jobwait', () => { jobAppTick(true); for (const x of S.pend || []) if (x.k === 'job') x.due = S.date; try { pendTick(); } catch (e) { console.warn(e); } save(); go({ s: 'news', f: 'all' }); });   /* out of work, the calendar stands still: the answers come now */
   if (o.next) on('#next', o.next);
   document.querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => go({ s: b.dataset.side })));
   wireMenu(o);
@@ -12608,14 +12608,23 @@ function jobApproach(){ if (!S.club && !S.sacked) return; const now = S.date, hi
   if (!S.sacked && (since < 150 || (S.conf ?? 60) < 55 || S.rep === 'Unproven' || S.rep === 'Poor')) return;
   if (Object.entries(S.jobOff || {}).some(([c, d]) => (S.vac || {})[c] && daysBetween(d, now) < 10)) return;   // one approach at a time
   const myq = S.sacked ? 0 : club(me()).q;
-  for (const [cid, v] of Object.entries(S.vac || {})){ if (v.ask || +cid === me()) continue; v.ask = 1; const c = club(+cid); if (!c || !c.name || ntOfC(+cid)) continue;
+  for (const [cid, v] of Object.entries(S.vac || {})){ if (v.ask || +cid === me() || !jobHere(+cid)) continue; v.ask = 1; const c = club(+cid); if (!c || !c.name || ntOfC(+cid)) continue;
     if (!jobOK(+cid) || (!S.sacked && c.q < myq + 3)) continue;
     if (rng(`jap-${S.seed}-${cid}-${now}`)() > .25 + .1 * (REP_SCORE[S.rep] ?? 1)) continue;
     (S.jobOff = S.jobOff || {})[cid] = now;
     news('board', `${c.name} want to talk to you`, `The ${esc(c.name)} board have been in touch. Their manager's job is open, and they would like you to take it${S.sacked ? '' : `, which would mean leaving ${esc(club(me()).name)}`}. They want an answer within ten days.`, { do: [['Accept the job', 'jobTake', +cid], ['Turn it down', 'jobNo', +cid]] });
     return; } }
 const REP_SCORE = { 'Unproven': 1, 'Poor': 0, 'Average': 1, 'Good': 2, 'Very good': 3 };
-function jobOK(cid){ const ak = !LG.has(cid) && leagueOf(cid), CL = ak ? topOf(ak).map(id => club(id)) : D.clubs, rank = CL.slice().sort((a, b) => b.q - a.q).findIndex(c => c.id === cid) + 1; return rank >= [15, 12, 7, 1][REP_SCORE[S.rep] ?? 1]; }
+// a job you could start now: one in the league being played, or anywhere once the season is over (a club abroad cannot
+// take you on in the middle of its season: the game plays one league in full at a time)
+const seasonOver = () => S.round >= S.rounds.length && S.cup.stage >= CN();
+const jobHere = cid => LG.has(cid) || seasonOver();
+/* out of work in the middle of a season: the clubs that are struggling worst part with their managers, so there is a job
+   to go for (otherwise nothing moves until the summer) */
+function openJobs(){ S.vac = S.vac || {}; if (me() && !S.vac[me()]) S.vac[me()] = { d: S.date };   /* the club you left looks for a manager too */ const st = standings(), ids = st.map(r => r.id), byQ = ids.slice().sort((a, b) => club(b).q - club(a).q);
+  const C0 = ids.filter(id => id !== me() && !S.vac[id] && coachOf(id)), C1 = C0.filter(id => jobOK(id)), L = (C1.length ? C1 : C0.slice().sort((a, b) => club(a).q - club(b).q).slice(0, 2)).map(id => ({ id, d: ids.indexOf(id) - byQ.indexOf(id) })).sort((a, b) => b.d - a.d).slice(0, 2);   // clubs that would take you
+  for (const x of L){ const nm = coachOf(x.id), c = club(x.id); S.vac[x.id] = { d: S.date, prev: nm, open: 1 }; try { mgOut(nm, c); } catch (e) {} news('comp', `${nm} leaves ${c.name}`, `${esc(c.name)} have parted company with <b>${esc(nm)}</b>, with the club ${ordinal(ids.indexOf(x.id) + 1)} in the league. The job is open.`); } }
+function jobOK(cid){ const ak = !LG.has(cid) && leagueOf(cid), CL = ak ? topOf(ak).map(id => club(id)) : D.clubs, rank = CL.slice().sort((a, b) => b.q - a.q).findIndex(c => c.id === cid) + 1; return rank >= Math.min([15, 12, 7, 1][REP_SCORE[S.rep] ?? 1], Math.max(1, CL.length - 2)); }   // a smaller league: its bottom clubs take a new name
 function takeJob(cid){
   const old = S.club, c = club(cid), q = c.q;
   if ((S.fav || {}).c === cid) setTimeout(() => { try { news('club', `${S.manager} at ${c.name}`, `The club you have supported all your life: the supporters already know, and love it.`); S.conf = Math.min(100, (S.conf || 60) + 3); save(); } catch (e) {} }, 0);
@@ -12687,7 +12696,7 @@ function scrStaffP(){
 function jobAppTick(all){ try { jobApproach(); } catch (e) { console.warn(e); }
   for (const x of (S.jobApps || []).filter(x => !x.done && (all || S.date >= x.due))){ x.done = 1; const c = club(x.cid);
     if (!(S.vac || {})[x.cid] || x.cid === me()){ news('board', `${c.name}: the job is gone`, `${esc(c.name)} have appointed someone else.`); continue; }
-    if (!jobOK(x.cid)){ news('board', `${c.name} say no`, `${esc(c.name)} have thanked you for your interest but want a manager with a bigger name.`); continue; }
+    if (!jobOK(x.cid) && !(S.vac[x.cid] || {}).open){ news('board', `${c.name} say no`, `${esc(c.name)} have thanked you for your interest but want a manager with a bigger name.`); continue; }
     (S.jobOff = S.jobOff || {})[x.cid] = S.date;
     news('board', `${c.name} offer you the job`, `The ${esc(c.name)} board would like you to be their new manager.`, { do: [['Accept the job', 'jobTake', x.cid], ['Turn it down', 'jobNo', x.cid]] }); }
   S.jobApps = (S.jobApps || []).filter(x => !x.done || daysBetween(x.due, S.date) < 30); }
@@ -12722,7 +12731,7 @@ function nudgeTick(){ if (!S.club || S.ntOnly || S.done) return; if (S.nudgeD &&
 function scrManagers(){
   const tab = V.tab || 'rep', M = managers();
   const body = tab === 'aw' ? awardsTab() : tab === 'rep' ? `<div class="ptitle">Reputation in ${esc(HL().country)}</div><table><tbody>${M.map((m, i) => `<tr class="${m.mine ? 'me' : ''}"><td><span class="pill">${ordinal(i + 1)}</span></td><td><b style="font-size:15px">${esc(m.name)}</b><span class="mo small yel">${esc(club(m.cid).name)}</span></td><td class="yel mh">${esc(club(m.cid).name)}</td><td class="r"><span class="pill rw ${WORD_TONE(m.rep)}">${m.rep}</span></td></tr>`).join('')}</tbody></table>${D.clubs.some(c => c.coach) ? '' : '<p class="small dim">The other managers\' names come in with the next data update.</p>'}`
-    : (() => { const L = M.filter(m => /Insecure/.test(m.sec)), vac = Object.keys(S.vac || {}).map(Number).filter(cid => cid !== me() && (LG.has(cid) ? !(S.down || []).includes(cid) : S.done && leagueOf(cid) && !((S.aw[leagueOf(cid)] || {}).fin || { down: [] }).down.includes(cid)));
+    : (() => { const L = M.filter(m => /Insecure/.test(m.sec)), vac = Object.keys(S.vac || {}).map(Number).filter(cid => cid !== me() && (LG.has(cid) ? !(S.down || []).includes(cid) : seasonOver() && leagueOf(cid) && !((S.aw[leagueOf(cid)] || {}).fin || { down: [] }).down.includes(cid)));
       const where = cid => { if (LG.has(cid)) return S.round ? ordinal(standings().findIndex(r => r.id === cid) + 1) + ' in the league' : ''; const k = leagueOf(cid), A = S.aw[k]; return `${ordinal(awTbl(A).findIndex(r => r.id === cid) + 1)} in ${esc(theLg(D.lgs[k].league))}`; };
       const vacHTML = !vac.length ? '' : `<div class="ptitle">Vacancies</div>${vac.length ? `<table><tbody>${vac.map(cid => `<tr><td>${crest(cid)}<b>${esc(fullName(cid))}</b></td><td class="dim">${where(cid)}</td><td class="r">${(S.jobApps || []).some(x => x.cid === cid && !x.done) ? '<span class="small dim">Applied, waiting for a reply</span>' : `<button class="btn sm ${S.sacked ? 'y' : ''}" data-apply="${cid}">Apply</button>`}</td></tr>`).join('')}</tbody></table>` : ''}`;
       if (!vac.length && !L.length) return '<p class="empty">No club is looking for a manager, and no manager is under pressure, just now.</p>';
@@ -13482,7 +13491,7 @@ function scrManager(){
   if (tab === 'rel') body = relHTML();
   if (tab === 'con') body = `<div class="ptitle">Contract</div><dl class="kv"><dt>Club</dt><dd>${esc(club(me()).name)}</dd><dt>Wage</dt><dd>${wage(mWage())}</dd><dt>Expires</dt><dd>30.6.${String(mgcOf().y).slice(2)}${mgcOf().y === S.season + 1 ? ' <span class="tag">Ends this season</span>' : ''}</dd>${(g => g.off && !g.ok && !g.no ? `<dt>Offer</dt><dd>The board offer a contract until 30 June ${S.season + 1 + g.oy} on ${wage(g.ow)}: sign it from the news item "A new contract".</dd>` : g.no && g.y === S.season + 1 ? '<dt>Offer</dt><dd>You turned down a new contract: you leave in the summer.</dd>' : '')(mgcOf())}${S.nat ? `<dt>Nationality</dt><dd>${esc(S.nat)}</dd>` : ''}<dt>Reputation</dt><dd>${esc(S.rep)}</dd></dl>${S.mode !== 'owner' && !S.sacked && !S.done ? '<div class="tools" style="margin-top:10px"><button class="btn sm" id="mresign">Resign</button></div>' : ''}`;
   frame(ofClub(me(), { title: `${esc(S.manager)} (${esc(club(me()).name)})`, top: [['inj', 'Injuries &amp; Bans', true], ['con', 'Contract'], ['goals', 'Goals'], ['wealth', 'Wealth'], ['tr', 'Transfer', true], ['lic', 'Coaching Badges'], ['rel', 'Relationships'], ['hist', 'History']], topOn: tab, onTab: k => { if (k === 'hall'){ SETUP_OPEN = true; SETUP = 'hall'; view(); return; } if (k === 'stats' || k === 'jobs'){ go({ s: 'managers', tab: k === 'jobs' ? 'jobs' : 'rep' }); return; } V = { s: 'manager', tab: k }; view(); }, body, }));   // jobs and the rankings live under Managers
-  if (tab === 'con') document.querySelector('#mresign')?.addEventListener('click', () => choice('Resign', `Leave ${esc(club(me()).name)}? You will be out of work until another club takes you on.`, [['Resign', () => { S.sacked = true; S.done = true; (S.hist = S.hist || []).push({ d: S.date, c: me(), t: 'Resigned' }); news('board', 'You have resigned', `You have left ${esc(club(me()).name)}. The board thank you for your work.`); save(); V = { s: 'home' }; view(); }], ['Stay', () => {}]]));
+  if (tab === 'con') document.querySelector('#mresign')?.addEventListener('click', () => choice('Resign', `Leave ${esc(club(me()).name)}? You will be out of work until another club takes you on.`, [['Resign', () => { S.sacked = true; S.done = true; (S.hist = S.hist || []).push({ d: S.date, c: me(), t: 'Resigned' }); news('board', 'You have resigned', `You have left ${esc(club(me()).name)}. The board thank you for your work.`); if (!seasonOver()) try { openJobs(); } catch (e) { console.warn(e); } save(); V = { s: 'home' }; view(); }], ['Stay', () => {}]]));
   if (tab === 'goals') cgWire();
   if (tab === 'wealth') wealthWire();
   if (tab === 'lic') licWire();
