@@ -3619,7 +3619,7 @@ function trainWeek(wk){
    the foreign clubs) those a few points below him up to well above, from a league at least as rich as yours; a star in a
    small league draws the big clubs */
 // the most a foreign club could pay: a big club in a rich league tens of millions, a small one in a poor league next to nothing
-const feeCap = c => 1.5e8 * lgWealth(c.id) ** .8 * Math.min(1.6, 2 ** (((c.q || 60) - 86) / 3));   // steep with the club's standing, as record fees are: Arsenal about 110 million, Freiburg or Hull 20 to 35, Porto 14, Zvezda 2   // Arsenal about 100 million, Porto or Flamengo 20 to 25, Partizan 3
+const feeCap = c => 1.5e8 * lgWealth(c.id) ** .8 * Math.min(1.6, 2 ** (((c.q || 60) - 86) / 3)) * (((S && S.rich || {})[c.id] || {}).to >= (S && S.season) ? 1.8 : 1);   // steep with the club's standing, as record fees are: Arsenal about 110 million, Freiburg or Hull 20 to 35, Porto 14, Zvezda 2   // Arsenal about 100 million, Porto or Flamengo 20 to 25, Partizan 3
 function bidders(p){ const o = ovrNow(p), w0 = lgWealth(); let L = [];
   for (const c of C.values()){ if (!c || c.id === me() || c.fa || isRes(c.id)) continue; const q = c.q || 0;
     if (feeCap(c) < p.val * 1e6 * .9) continue;   // a club that cannot find the money does not bid (no 100 million from Brazil)
@@ -5055,6 +5055,14 @@ function awInitAll(){ S.aw = {}; for (const k of awayKs()) awInit(k); }
 // boards in some leagues sack far sooner (Serbia, Turkey, Greece and their neighbours change managers many times a season)
 const IMP_C = new Set(['Serbia', 'Turkey', 'Türkiye', 'Greece', 'Bulgaria', 'Romania', 'Cyprus', 'Croatia', 'Bosnia and Herzegovina', 'North Macedonia', 'Montenegro']);
 const IMP = id => { try { return IMP_C.has(clubCountry(club(id != null ? id : me()))) ? 1.8 : 1; } catch (e) { return 1; } };
+// now and then new owners buy a club and put money in: for three seasons it can spend much more. At your club the money
+// goes into the bank, and the board want more for it
+function takeovers(){ S.rich = S.rich || {}; const r = rng(`tko-${S.seed}-${S.season}`);
+  for (const c of D.clubs){ if ((S.rich[c.id] || {}).to >= S.season || (c.q || 0) >= 84) continue; if (r() > (c.id === me() ? .03 : .025)) continue;
+    S.rich[c.id] = { to: S.season + 2 }; const amt = Math.round(Math.max(1e7, feeCap(c) * 1.2) * (c.id === me() ? 1 : 0) / 1e6) * 1e6;
+    if (c.id === me()){ S.fin.bal = (S.fin.bal || 0) + amt; S.conf = clamp((S.conf ?? 60) + 5, 0, 100);
+      news('board', 'A takeover', `New owners have bought ${esc(c.name)}. They are putting ${cash(amt)} into the club, and they expect it to show on the pitch.`); }
+    else news('comp', `Takeover at ${c.name}`, `New owners have bought ${esc(c.name)} and promise money for the squad. Expect them to spend in the next windows.`); } }
 function awSackings(k, A, d){ if (A.n < 8 || !S.club) return; S.vac = S.vac || {}; const st = awTbl(A), ids = st.map(x => x.id), byQ = ids.slice().sort((a, b) => club(b).q - club(a).q), nT = ids.length;
   const r = rng(`aws-${S.seed}-${k}-${S.season}-${A.n}`);
   for (const id of ids){ if (id === me() || S.vac[id] || ((S.mgIn || {})[id] && daysBetween(S.mgIn[id], d) < 100)) continue; const c = club(id), nm = coachOf(id); if (!nm || / manager$/.test(nm)) continue;
@@ -5294,6 +5302,7 @@ function newSeason(){
   S.aim = aimFor(expRank(me())); S.conf = Math.max(45, Math.min(75, S.conf));
   if (S.visAdj){ S.conf = clamp(S.conf + S.visAdj * .5, 0, 100); S.visAdj = 0; }   // last summer's review of the club vision carries into the new season
   if (S.vis && S.season > S.vis.to) S.vis = null; try { visEnsure(); } catch (e) { console.warn(e); }
+  try { takeovers(); } catch (e) { console.warn(e); }
   const q = club(me()).q; S.fin.budget = Math.round(S.fin.budget * .5 + Math.max(12, (q - 70) * 9) * 1e6 * Math.sqrt(lgWealth()) + Math.max(0, (S.fin.bal || 0) - Math.max(5e6, Math.max(5e7, (q - 60) * 6e6) * Math.sqrt(lgWealth()))) * .2);   // the reserve the board keeps scales with the league's money
   S.fin.budget = Math.round(Math.min(S.fin.budget, Math.max(5e6, (S.fin.bal || 0) + 3e7 * Math.sqrt(lgWealth()))));   // never far beyond the money in the bank: a club short of cash gets a smaller budget   // money in the bank beyond a safe reserve: a fifth of it goes to the transfer budget, so a rich club does not sit on its cash
   S.fin.wageB = Math.round(Math.max(wageBill() * 1.04, (S.fin.wageB || 0) * (S.fin.bal > 0 ? 1.03 : .97)) / 1000) * 1000;   // the board's wage budget for the new season
