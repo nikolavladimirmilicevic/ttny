@@ -5052,12 +5052,15 @@ function awInit(k){
 function awInitAll(){ S.aw = {}; for (const k of awayKs()) awInit(k); }
 // the other leagues' boards are no more patient than yours: a side far below where it should be, or on a bad run, can
 // cost its manager his job. The news only of the bigger clubs
+// boards in some leagues sack far sooner (Serbia, Turkey, Greece and their neighbours change managers many times a season)
+const IMP_C = new Set(['Serbia', 'Turkey', 'Türkiye', 'Greece', 'Bulgaria', 'Romania', 'Cyprus', 'Croatia', 'Bosnia and Herzegovina', 'North Macedonia', 'Montenegro']);
+const IMP = id => { try { return IMP_C.has(clubCountry(club(id != null ? id : me()))) ? 1.8 : 1; } catch (e) { return 1; } };
 function awSackings(k, A, d){ if (A.n < 8 || !S.club) return; S.vac = S.vac || {}; const st = awTbl(A), ids = st.map(x => x.id), byQ = ids.slice().sort((a, b) => club(b).q - club(a).q), nT = ids.length;
   const r = rng(`aws-${S.seed}-${k}-${S.season}-${A.n}`);
   for (const id of ids){ if (id === me() || S.vac[id] || ((S.mgIn || {})[id] && daysBetween(S.mgIn[id], d) < 100)) continue; const c = club(id), nm = coachOf(id); if (!nm || / manager$/.test(nm)) continue;
     const pos = ids.indexOf(id) + 1, diff = pos - (byQ.indexOf(id) + 1), f5 = A.log.slice(-5).map(l => (l.res.find(x => x[0] === id || x[1] === id) || null)).filter(Boolean);
     const run = f5.length >= 5 ? f5.reduce((t, [h, a, x, y]) => { const g = h === id ? x - y : y - x; return t + (g > 0 ? 3 : g === 0 ? 1 : 0); }, 0) : 9;
-    if ((diff >= 7 && r() < .06) || (diff >= 4 && pos > nT - 3 && r() < .04) || (diff >= 2 && run <= 2 && r() < .1) || (run === 0 && r() < .12)){
+    const im = IMP(id); if ((diff >= 7 && r() < .06 * im) || (diff >= 4 && pos > nT - 3 && r() < .04 * im) || (diff >= 2 && run <= 2 && r() < .1 * im) || (run === 0 && r() < .12 * im) || (im > 1 && diff >= 1 && run <= 4 && r() < .04)){
       S.vac[id] = { d, prev: nm }; mgOut(nm, c); ((S.mgLeft = S.mgLeft || {})[id] = S.mgLeft[id] || []).push({ n: nm, s: S.season });
       if (c.q >= 80) news('comp', `${nm} sacked`, `${esc(c.name)} have parted company with <b>${esc(nm)}</b>, with the club ${ordinal(pos)} in the ${esc(D.lgs[k].league || 'league')}.`); } } }
 function awTick(all, only){
@@ -12531,7 +12534,7 @@ function aiSackings(){
     const diff = (st.findIndex(r => r.id === c.id) + 1) - (byQ.indexOf(c.id) + 1);
     const pos = st.findIndex(r => r.id === c.id) + 1, fresh = (S.mgIn || {})[c.id] && daysBetween(S.mgIn[c.id], S.date) < 100;   // a new man gets a few months
     const f5 = (S.table[c.id].form || []).slice(-5), run = f5.length >= 5 ? f5.reduce((t, x) => t + (x === 'W' ? 3 : x === 'D' ? 1 : 0), 0) : 9;   // a bad run (two points or fewer from five) below where they should be
-    if (!fresh && ((diff >= 7 && Math.random() < .06) || (diff >= 4 && pos > st.length - 3 && Math.random() < .04) || (diff >= 2 && run <= 2 && Math.random() < .1) || (run === 0 && Math.random() < .12))){ const nm = coachOf(c.id); S.vac[c.id] = { d: S.date, prev: nm }; mgOut(nm, c); ((S.mgLeft = S.mgLeft || {})[c.id] = S.mgLeft[c.id] || []).push({ n: nm, s: S.season }); news('club', `${nm} sacked`, `${esc(c.name)} have parted company with <b>${esc(nm)}</b>, with the club ${ordinal(st.findIndex(r => r.id === c.id) + 1)} in the league.`); mgRec(c.id, nm); } }   // the sacking first, then what his players say of him
+    if (!fresh && ((diff >= 7 && Math.random() < .06 * IMP()) || (diff >= 4 && pos > st.length - 3 && Math.random() < .04 * IMP()) || (diff >= 2 && run <= 2 && Math.random() < .1 * IMP()) || (run === 0 && Math.random() < .12 * IMP()) || (IMP() > 1 && diff >= 1 && run <= 4 && Math.random() < .04))){ const nm = coachOf(c.id); S.vac[c.id] = { d: S.date, prev: nm }; mgOut(nm, c); ((S.mgLeft = S.mgLeft || {})[c.id] = S.mgLeft[c.id] || []).push({ n: nm, s: S.season }); news('club', `${nm} sacked`, `${esc(c.name)} have parted company with <b>${esc(nm)}</b>, with the club ${ordinal(st.findIndex(r => r.id === c.id) + 1)} in the league.`); mgRec(c.id, nm); } }   // the sacking first, then what his players say of him
 }
 // a bigger club with a vacancy may come to you: once for each vacancy, if your name is big enough for them, you have
 // been at your club a while and things are going well (or you are out of work). They wait ten days for your answer
