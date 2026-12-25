@@ -1723,3 +1723,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Boards in Serbia, Turkey, Greece and their neighbours sack far sooner: about ten changes a season in the Superliga, as in life.
 - Takeovers: now and then new owners buy a club in your league (not one of the very biggest) and it can spend much more for three seasons. If it is your club, the money goes into the bank (and from there into your transfer budget).
 - A new manager's first weeks: his men play a little above themselves to impress him.
+- League records list the league's awards only (your club's awards and the World Player of the Year stay in the players' honours).
