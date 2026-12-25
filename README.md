@@ -1731,3 +1731,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Full time on a phone: your players and the key moments stack one under the other, so names are no longer cut off.
 - A man with 100 games for the club in your time gets a farewell in the news when he leaves or retires.
 - Your club's records show your derby record against each rival (Večiti derbi: won, drawn, lost, goals).
+- A big club from a rich league often goes on a pre-season tour (the United States, Asia, Australia or the Gulf): two friendlies against big names, for a fee from the organisers.
