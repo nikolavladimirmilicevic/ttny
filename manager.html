@@ -8704,8 +8704,17 @@ function mktDay(CL){
       const p = pool[Math.floor(Math.random() * pool.length)];
       if (p){ const fee = roundFee(p.val * 1e6 * (1.05 + Math.random() * .35)); S.con[p.id] = { y: S.season + 2 + Math.floor(Math.random() * 3), w: wageDemand(p) }; moveP(p, mid.id, fee); } } }
 }
+// the day after a window shuts: what it brought, the league's biggest deals and your own business
+function windowSummary(){ const W = WINDOWS(), last = W.filter(([a, b]) => b < S.date).map(([a, b]) => b).sort().pop(); if (!last || daysBetween(last, S.date) > 3) return;
+  S.winSum = S.winSum || {}; if (S.winSum[last]) return; S.winSum[last] = 1; const first = W.find(([a, b]) => b === last)[0];
+  const lgN = new Set(D.clubs.map(c => c.name)), T = (S.transfers || []).filter(t => t.d >= first && t.d <= last && (t.f || 0) > 0 && (lgN.has(t.to) || lgN.has(t.from)));
+  const top = T.slice().sort((a, b) => b.f - a.f).slice(0, 5), cn = club(me()).name, ins = T.filter(t => t.to === cn), outs = T.filter(t => t.from === cn), sum = L => L.reduce((x, t) => x + t.f, 0);
+  const spend = {}; for (const t of T) if (lgN.has(t.to)) spend[t.to] = (spend[t.to] || 0) + t.f; const big = Object.entries(spend).sort((a, b) => b[1] - a[1])[0];
+  if (!top.length && !ins.length && !outs.length) return;
+  news('comp', 'The window has closed', `${top.length ? `${(x => x[0].toUpperCase() + x.slice(1))(esc(theLg(D.league)))}'s biggest deals: ${top.map(t => `${esc(t.n)} (${esc(t.from)} to ${esc(t.to)}, ${cash(t.f)})`).join(', ')}.` : ''}${big ? ` The biggest spenders: ${esc(big[0])}, ${cash(big[1])}.` : ''} ${esc(cn)}: ${ins.length ? `${plz(ins.length, 'signings')} for ${cash(sum(ins))}` : 'no signings for a fee'}, ${outs.length ? `${plz(outs.length, 'sales')} for ${cash(sum(outs))}` : 'no sales'}.`); }
 function transferTick(){
   if (!S.fin) return;
+  try { windowSummary(); } catch (e) { console.warn(e); }
   if (!S.estMg){ S.estMg = 1; try { for (const t of S.transfers || []){ const p = P.get(t.id), q = p && S.pl[p.id]; if (!q || !p.club || !EU.has(p.club) || t.to !== club(p.club).name) continue;   // a save from before: the seasons already played at such a club
       const s0 = +t.d.slice(0, 4) - (t.d.slice(5, 7) < '07' ? 1 : 0); for (let s = s0; s < S.season; s++) if (!(q.hs || []).some(x => x.s === s && x.c === p.club)){ const e = estSeason(p, s); if (e) (q.hs = q.hs || []).push(e); } } } catch (e) { console.warn(e); } }
   S.bids = S.bids || []; S.offers = S.offers || [];
