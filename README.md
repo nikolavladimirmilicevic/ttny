@@ -1741,3 +1741,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Own goals: about one goal in thirty goes in off a defender.
 - When the league place is settled, an assistant who picks the side gives two young men a game.
 - Out of work in the middle of a season (sacked or resigned): the struggling clubs open their jobs, and the answers come straight away.
+- A player who moved can move again a year later, so the transfer market keeps its size season after season.
