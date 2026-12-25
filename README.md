@@ -1718,3 +1718,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - When a transfer window shuts, one piece of news sums it up: the league's biggest deals, the biggest spender and your own business.
 - A rare academy gem at a club in your league (or a big club abroad) makes the news.
 - World Player of the Year weighs the strength of the league, and the big clubs do not buy men of 34 and more.
+- Your club's own awards at the end of the season: Player of the Season, Young Player of the Season and the top scorer. They go into the players' honours.
