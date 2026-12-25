@@ -1717,3 +1717,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A man who has agreed to join a club on a free is not sold to another in the meantime.
 - When a transfer window shuts, one piece of news sums it up: the league's biggest deals, the biggest spender and your own business.
 - A rare academy gem at a club in your league (or a big club abroad) makes the news.
+- World Player of the Year weighs the strength of the league, and the big clubs do not buy men of 34 and more.

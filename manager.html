@@ -3837,13 +3837,13 @@ function seasonAwards(){
   teamOfSeason(L, avg);
   try { worldPlayer(); } catch (e) { console.warn(e); }
 }
-/* this game's World Player of the Year: of the men in the leagues it plays out, the season's best by his average rating
+/* this game's World Player of the Year: of the men in the leagues it plays out, the season's best by his average rating (weighed by the strength of his league)
    over at least twenty games, his goals and assists, and what his club won (the Champions League, a league title) */
 function worldPlayer(){
   const champs = new Set(), ucl = (((S.eu || {}).c || {}).ucl || {}).win; try { const t = standings()[0]; if (t) champs.add(t.id); } catch (e) {}
   for (const k of awayKs()){ const A = (S.aw || {})[k]; if (A && A.t){ const t = awTbl(A)[0]; if (t) champs.add(t.id); } }
   const L = Object.entries(S.pl || {}).map(([id, q]) => [P.get(+id), q]).filter(([p, q]) => p && p.club && C.has(p.club) && q && q.rt && q.rt.length >= 20);
-  const sc = ([p, q]) => { const av = q.rt.reduce((t, v) => t + v, 0) / q.rt.length; return av * 10 + (q.g || 0) * (p.prim === 'GK' ? 0 : .35) + (q.a || 0) * .2 + (p.club === ucl ? 8 : 0) + (champs.has(p.club) ? 4 : 0) + ovrNow(p) * .2; };
+  const sc = ([p, q]) => { const av = q.rt.reduce((t, v) => t + v, 0) / q.rt.length; return av * 10 + Math.sqrt(lgWealth(p.club)) * 10 + (q.g || 0) * (p.prim === 'GK' ? 0 : .35) + (q.a || 0) * .2 + (p.club === ucl ? 8 : 0) + (champs.has(p.club) ? 4 : 0) + ovrNow(p) * .2; };
   const top = L.map(x => [x, sc(x)]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]); if (!top.length) return;
   const [w] = top, why = x => `${plz(x[1].g || 0, 'goals')}, ${plz(x[1].a || 0, 'assists')}`;
   S.awards = S.awards || []; S.awards.push({ s: S.season, k: 'World Player of the Year', id: w[0].id, c: w[0].club, why: why(w) });
@@ -8668,7 +8668,7 @@ function aiShed(cid){
 }
 // would he go there? a club far below his own, or in a much poorer football country, gets only the men his club can spare
 // (a fringe player, one past 30) and never its first-choice men: Sevilla's keeper does not join IMT
-function stepOK(p, to){ const from = p.club; if (!from || !C.has(from)) return true; if ((S.preAI || {})[p.id] && S.preAI[p.id].to !== to) return false; /* he has agreed to go elsewhere in the summer */ const fq = club(from).q || 60, tq = club(to).q || 60, wf = lgWealth(from), wt = lgWealth(to);
+function stepOK(p, to){ const from = p.club; if (!from || !C.has(from)) return true; if ((S.preAI || {})[p.id] && S.preAI[p.id].to !== to) return false; /* he has agreed to go elsewhere in the summer */ const fq = club(from).q || 60, tq = club(to).q || 60, wf = lgWealth(from), wt = lgWealth(to); if (p.age >= 34 && tq >= 80) return false; /* the big clubs do not buy men of 34 and more */
   if (p.val * 1e6 > feeCap(club(to))) return false;   // and never a man the buyer could not pay for
   const sp = S.aiSp && S.aiSp.s === S.season ? S.aiSp.m[to] || 0 : 0; if (sp + p.val * 1e6 > feeCap(club(to)) * 2.5) return false;   // a season's spending: about two and a half record fees
   if (squadRank(p) < 16 && derbyOf(from, to)) return false;   // no regular crosses a derby (Real Madrid and Barcelona do not trade)
