@@ -4473,7 +4473,7 @@ function finishEUQ(myM){
       if (!o.noPens && tot[0] === tot[1]){ x.p = [3 + Math.floor(r() * 3), 3 + Math.floor(r() * 3)]; if (x.p[0] === x.p[1]) x.p[r() < .5 ? 0 : 1]++; }
       x.w = g1 > g2 ? f.h : g2 > g1 ? f.a : x.p ? (x.p[0] > x.p[1] ? f.h : f.a) : null; }
     else { const M = myM && myM.h === f.h && myM.a === f.a ? playOut(myM) : playOut(newMatch(f.h, f.a, { cup: label, date: day0, ...o })); apply(M, 'eu'); x = summary(M); }
-    f.res = { s: x.s, p: x.p, w: x.w, bg: x.bg }; if (f.h === me() || f.a === me()) mine.push([x, label]);
+    f.res = f.h === me() || f.a === me() ? { ...x, s: x.s, p: x.p, w: x.w, bg: x.bg } : { s: x.s, p: x.p, w: x.w, bg: x.bg }; if (f.h === me() || f.a === me()) mine.push([x, label]);   /* yours in full, for the Last Match screen */
     const t = Q.ties[f.tie];
     if (!f.leg) t.l1 = { h: f.h, a: f.a, s: x.s };
     else { t.l2 = { h: f.h, a: f.a, s: x.s }; const ga = (t.l1.h === t.a ? t.l1.s[0] : t.l1.s[1]) + (f.h === t.a ? x.s[0] : x.s[1]), gb = (t.l1.h === t.b ? t.l1.s[0] : t.l1.s[1]) + (f.h === t.b ? x.s[0] : x.s[1]);
@@ -6696,6 +6696,7 @@ function nextFixture(cid){
   if (S.fic){ const x = S.fic.st.slice(S.fic.cur).find(x => x.h === cid || x.a === cid); if (x) L.push({ date: x.d, comp: `${FIC} ${FIC_STEP[x.k]}`, m: x.a ? { h: x.h, a: x.a } : null }); }
   if (S.cwc){ const d = S.cwc.days.slice(Math.max(0, S.cwc.cur)).find(x => !x.res && x.m.some(m => m.h === cid || m.a === cid)); if (d){ const mm = d.m.find(m => m.h === cid || m.a === cid); L.push({ date: d.d, comp: cwcLabel(d, mm), m: mm }); } }
   if (euOn() && euDrawn()) for (const c of Object.values(S.eu.c)){ const d = c.days.slice(c.cur).find(x => x.m.some(m => m.h === cid || m.a === cid)); if (d) L.push({ date: d.d, comp: euLabel(c.k, d), m: d.m.find(m => m.h === cid || m.a === cid) }); }
+  if (S.euq && S.euq.s === S.season){ const f = (S.euq.fx || []).filter(f => !f.res && f.d >= S.date && (f.h === cid || f.a === cid)).sort((a, b) => a.d < b.d ? -1 : 1)[0]; if (f) L.push({ date: f.d, comp: euqLabel(f), m: { h: f.h, a: f.a } }); }   // a qualifying tie in the summer
   // your friendlies count too: the next match is the next one you play, whatever it is
   if (cid === me()){ const f = (S.frs || []).filter(f => !f.res && !f.x && f.d >= S.date).sort((a, b) => a.d < b.d ? -1 : 1)[0]; if (f) L.push({ date: f.d, comp: 'Friendly', m: { h: f.h, a: f.a }, fr: 1 }); }
   return L.sort((a, b) => a.date < b.date ? -1 : 1)[0];
@@ -7095,7 +7096,12 @@ function clubInfo(cid, o){
   o.body = `<div class="cols2"><div><div class="ptitle">General Info</div><dl class="kv"><dt>Stadium</dt><dd>${esc(mine && S.stadName ? S.stadName : c.venue || '')}${mine && S.build ? ` <span class="small dim">(works until ${shortDate(S.build.done)})</span>` : ''}</dd><dt>Capacity</dt><dd>${Math.round((c.cap || 0) * (mine ? S.capMul || 1 : 1)).toLocaleString('en-GB')}${c.att ? ` <span class="small dim">(${c.att[1]}% full last season)</span>` : ''}</dd>${!mine && c.coach ? `<dt>Manager</dt><dd>${esc(c.coach)}</dd>` : ''}${(() => { const l = (S.clLast || {})[c.id] || (S.season === D.season ? c.last : null); return l === 'promoted' || (l && l.pos) ? `<dt>Last season</dt><dd>${l === 'promoted' ? 'Promoted' : `${ordinal(l.pos)}${l.pts != null ? `, ${l.pts} pts` : ''}`}</dd>` : ''; })()}${c.kitm ? `<dt>Kit</dt><dd>${esc(c.kitm)}${c.sponsor ? ', ' + esc(c.sponsor) : ''}</dd>` : ''}${c.city ? `<dt>City</dt><dd>${esc(c.city)}</dd>` : ''}${EU.has(cid) ? `<dt>Country</dt><dd>${esc(c.ctry || '-')}</dd>` : ''}${euOn() ? (k => k ? `<dt>Europe</dt><dd>${EU_NAME[k]}</dd>` : '')(EU_KEYS.find(k => S.eu.c[k] && S.eu.c[k].teams.includes(cid))) : ''}${LG.has(cid) ? `<dt>League</dt><dd>${esc(D.league)}${S.round ? ', ' + ordinal(pos) : ''}</dd>` : ''}<dt>Squad</dt><dd>${sq.length} player${sq.length === 1 ? '' : 's'}, average age ${(sq.reduce((t, p) => t + p.age, 0) / Math.max(1, sq.length)).toFixed(1)}</dd><dt>Squad value</dt><dd>${cash(sq.reduce((t, p) => t + p.val, 0) * 1e6)}</dd>${mine ? `<dt>Board expect</dt><dd>${AIMS[S.aim].name}</dd>` : `<dt>Usual shape</dt><dd>${esc((S.tac[cid] || autoTactic(cid)).form)}</dd>`}</dl>${mine ? identHTML() : ''}</div>${fin}</div>${mine ? spHTML() : ''}`;
   frame(o); if (mine){ spWire(); budgetWire(); }
 }
-function lastResult(cid){ const L = allResults().filter(r => r.h === cid || r.a === cid).sort((a, b) => a.date < b.date ? -1 : 1); return L[L.length - 1]; }
+// Europe too, its qualifying ties included: a match played in full (yours, or one of the league's clubs)
+function euResults(cid){ const out = [];
+  if (S.eu && S.eu.c) for (const c of Object.values(S.eu.c)) for (const d of c.days || []) (d.res || []).forEach((r, i) => { if (r && !r.bg && r.s && (r.h === cid || r.a === cid)) out.push({ ...r, comp: euLabel(c.k, d), date: d.d, neutral: d.st === 4 }); });
+  if (S.euq && S.euq.s === S.season) for (const f of S.euq.fx || []) if (f.res && !f.res.bg && f.res.s && (f.h === cid || f.a === cid)) out.push({ ...f.res, comp: euqLabel(f), date: f.d });
+  return out; }
+function lastResult(cid){ const L = [...allResults(), ...(() => { try { return euResults(cid); } catch (e) { return []; } })()].filter(r => r.h === cid || r.a === cid).sort((a, b) => a.date < b.date ? -1 : 1); return L[L.length - 1]; }
 function clubLast(cid, o){
   const rr = V.rr || lastResult(cid);
   if (!rr){ o.body = '<p class="empty">No matches played yet.</p>'; frame(o); return; }
