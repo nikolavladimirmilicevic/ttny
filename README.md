@@ -1716,3 +1716,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The world stays young: the other clubs bring a few more youngsters through, a fading man of 33 or 34 may stop early, and now and then an academy produces a real gem.
 - A man who has agreed to join a club on a free is not sold to another in the meantime.
 - When a transfer window shuts, one piece of news sums it up: the league's biggest deals, the biggest spender and your own business.
+- A rare academy gem at a club in your league (or a big club abroad) makes the news.
