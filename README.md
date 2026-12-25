@@ -1708,3 +1708,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Faster match days: the other coaches work their shape out once for the men they have, not before every game.
 - A big club in your league with a vacancy may take the manager doing well at a smaller one (his side well above where its squad should be), and that club then looks for a new man.
 - A sacked manager waits four months before another club takes him on.
+- World Player of the Year at the end of each season: the best of the men in the leagues the game plays out, by rating, goals, assists and what his club won. It goes into his honours.

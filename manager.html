@@ -3835,7 +3835,19 @@ function seasonAwards(){
   for (const [k, x, why] of A2) if (x){ S.awards.push({ s: S.season, k, id: x.p.id, c: x.p.club, why: why(x) }); lines.push(`<b>${k}</b>: ${esc(x.p.n)} (${esc(club(x.p.club).name)}), ${why(x)}`); }
   if (lines.length) news('club', 'The season\'s awards', lines.join('<br>'));
   teamOfSeason(L, avg);
+  try { worldPlayer(); } catch (e) { console.warn(e); }
 }
+/* this game's World Player of the Year: of the men in the leagues it plays out, the season's best by his average rating
+   over at least twenty games, his goals and assists, and what his club won (the Champions League, a league title) */
+function worldPlayer(){
+  const champs = new Set(), ucl = (((S.eu || {}).c || {}).ucl || {}).win; try { const t = standings()[0]; if (t) champs.add(t.id); } catch (e) {}
+  for (const k of awayKs()){ const A = (S.aw || {})[k]; if (A && A.t){ const t = awTbl(A)[0]; if (t) champs.add(t.id); } }
+  const L = Object.entries(S.pl || {}).map(([id, q]) => [P.get(+id), q]).filter(([p, q]) => p && p.club && C.has(p.club) && q && q.rt && q.rt.length >= 20);
+  const sc = ([p, q]) => { const av = q.rt.reduce((t, v) => t + v, 0) / q.rt.length; return av * 10 + (q.g || 0) * (p.prim === 'GK' ? 0 : .35) + (q.a || 0) * .2 + (p.club === ucl ? 8 : 0) + (champs.has(p.club) ? 4 : 0) + ovrNow(p) * .2; };
+  const top = L.map(x => [x, sc(x)]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]); if (!top.length) return;
+  const [w] = top, why = x => `${plz(x[1].g || 0, 'goals')}, ${plz(x[1].a || 0, 'assists')}`;
+  S.awards = S.awards || []; S.awards.push({ s: S.season, k: 'World Player of the Year', id: w[0].id, c: w[0].club, why: why(w) });
+  news(top.some(x => x[0].club === me()) ? 'club' : 'comp', `World Player of the Year: ${w[0].n}`, `<b>${esc(w[0].n)}</b> (${esc(club(w[0].club).name)}) is the World Player of the Year, after a season of ${why(w)}${w[0].club === ucl ? ' and the Champions League' : ''}.${top.length > 1 ? ` Behind him: ${top.slice(1).map(x => `${esc(x[0].n)} (${esc(club(x[0].club).name)})`).join(' and ')}.` : ''}`, { id: w[0].id }); }
 /* the Team of the Season: the league's men with half the games or more, by their average rating against the rest of
    their line, in whichever shape holds the best of them (as the Team of the Week); with how often each made that */
 function teamOfSeason(L, avg){
