@@ -1721,4 +1721,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Your club's own awards at the end of the season: Player of the Season, Young Player of the Season and the top scorer. They go into the players' honours.
 - A friendly in the winter is called a winter friendly, not pre-season.
 - Boards in Serbia, Turkey, Greece and their neighbours sack far sooner: about ten changes a season in the Superliga, as in life.
-- Takeovers: now and then new owners buy a club in your league (not one of the very biggest) and it can spend much more for three seasons. If it is your club, the money goes into the bank and the board expect more.
+- Takeovers: now and then new owners buy a club in your league (not one of the very biggest) and it can spend much more for three seasons. If it is your club, the money goes into the bank (and from there into your transfer budget).
