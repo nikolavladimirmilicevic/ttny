@@ -1726,3 +1726,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - League records list the league's awards only (your club's awards and the World Player of the Year stay in the players' honours).
 - Managers > Awards also lists the World Player of the Year of each season of the game.
 - Your club's records also list your seasons there, one by one: the place, the points and a cup won.
+- On holiday, the board's contract offer is signed for you.
