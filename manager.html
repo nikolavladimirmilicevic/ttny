@@ -2740,6 +2740,12 @@ function assistCup(){
   let nx = null; try { nx = nextFixture(me()); } catch (e) {}
   if (!nx || nx.date !== S.date || !nx.m || nx.fr) return jq;
   const cup = String(nx.comp).startsWith(CUP) ? nx.comp.split(' · ')[1] || CUP : typeof LC === 'string' && String(nx.comp).startsWith(LC) ? nx.comp : null;
+  if (!cup && (nx.comp === 'League' || String(nx.comp) === D.league)){
+    // nothing left to play for in the league (the place is settled): the assistant gives two of the young men a game
+    let r = null; try { r = lgRange(me()); } catch (e) {}
+    if (r && r.best === r.worst && r.L > 0){ const ys = squadOf(me()).filter(p => p.age <= 20 && p.prim !== 'GK' && avail(p.id) && !(ps(p.id).apps > 15)).sort((a, b) => ovrNow(b) - ovrNow(a)).slice(0, 2).map(p => p.id);
+      if (ys.length){ const Y = new Set(ys), f = (p, pos) => jq(p, pos) + (Y.has(p.id) && canPlay(p, pos) ? 12 : 0); f.yg = ys; return f; } }
+    return jq; }
   if (!cup) return jq;
   const r0 = ROT; ROT = { cup, h: nx.m.h, a: nx.m.a }; let cr = null; try { cr = cupRest(me(), true); } finally { ROT = r0; }
   if (!cr) return jq; const f = (p, pos) => jq(p, pos) + cr(p, pos) - fitIn(p, pos); f.reg = cr.reg; return f;
@@ -2756,6 +2762,7 @@ function readyTactic(cid){
     t.xi = f.xi; t.bench = f.bench; t.set = setPieces(cid, t.xi); return t; }
   const slots = slotsOf(t);
   if (whoDoes('xi') !== 'me' && t.xiDay !== S.date){ try { const jq = assistCup(), f = bestXI(cid, t.form, true, jq, slots); if (f.xi.filter(Boolean).length >= 10){ t.xi = f.xi; t.bench = f.bench; t.xiDay = S.date; t.out = {};
+    if (jq.yg){ const on = jq.yg.filter(id => f.xi.includes(id)).map(id => P.get(id)).filter(Boolean); const prev = S.ygS === S.season ? S.ygN || [] : []; if (on.length && !on.every(p => prev.includes(p.id))){ S.ygN = [...prev, ...on.map(p => p.id)]; S.ygS = S.season; news('staff', 'A chance for the young ones', `With the league place settled, ${assOf() ? esc(assOf().n) + ', your assistant,' : 'your assistant'} starts ${on.map(p => `<b>${esc(p.n)}</b> (${p.age})`).join(' and ')}.`); } }
     if (jq.reg){ const off = [...jq.reg].filter(id => !f.xi.includes(id)).map(id => P.get(id)).filter(Boolean); if (off.length) news('staff', 'Rested for the cup', `${assOf() ? esc(assOf().n) + ', your assistant,' : 'Your assistant'} rests ${(L => L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0])(off.map(p => esc(p.n)))} for today's cup tie. Pick the side yourself to change it.`); } } } catch (e) { console.warn(e); } }   // the staff pick the side (once a day: after that, your changes stand)
   // a regular who missed games through injury or a ban gets his place back once he is fit, if it is still empty (or still
   // held by the man the assistant put there); if you have filled it yourself, your pick stays

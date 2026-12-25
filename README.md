@@ -1739,3 +1739,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A young man from your academy making his first-team debut is in the news.
 - A Manager of the Season award at the end of each league season.
 - Own goals: about one goal in thirty goes in off a defender.
+- When the league place is settled, an assistant who picks the side gives two young men a game.
