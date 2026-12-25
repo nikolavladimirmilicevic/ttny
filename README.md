@@ -1707,3 +1707,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Faster days: a club's pecking order is worked out once a day instead of thousands of times, so the transfer windows (and deadline day most of all) run about three times as fast.
 - Faster match days: the other coaches work their shape out once for the men they have, not before every game.
 - A big club in your league with a vacancy may take the manager doing well at a smaller one (his side well above where its squad should be), and that club then looks for a new man.
+- A sacked manager waits four months before another club takes him on.
