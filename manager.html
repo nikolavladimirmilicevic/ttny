@@ -2034,13 +2034,13 @@ function finishNT(M, f){
   const n = ntMine();
   if (M){
     const x = summary(M); f.s = x.s; if (x.p){ f.p = x.p; f.pw = x.w === NTC(f.h) ? f.h : f.a; } if (typeof x.mom === 'number') f.mom = x.mom;
-    f.sc = x.hs.map(g => [g.side, String(g.id).startsWith('x:') ? null : g.id, g.m]); f.pl = {};
+    f.sc = x.hs.map(g => [g.side, String(g.id).startsWith('x:') || g.how === 'og' ? null : g.id, g.m]); f.pl = {};
     for (const [side, T] of [['h', M.H], ['a', M.A]]){
       const ids = [...new Set([...T.on.map(y => y.id), ...T.subbed.flatMap(z => [z[0], z[1]]), ...Object.keys(T.ev).filter(id => T.ev[id].rc).map(id => isNaN(+id) ? id : +id)])].filter(id => !String(id).startsWith('x:'));
       f.pl[side] = ids; for (const id of ids){ capOf(id)[0]++; if (NTC(side === 'h' ? f.h : f.a) === NTC(n)) capMe(id)[0]++; const q = ps(id); q.cond = Math.max(45, Math.min(q.cond, 100) - 18); }
       for (const j of T.inj) if (!String(j.id).startsWith('x:')){ const q = ps(j.id); q.injD = Math.max(q.injD || 0, j.d); const p = P.get(j.id); if (p && p.club === S.club) news('injury', `${p.n} hurt on international duty`, `${esc(p.n)} was injured playing for ${esc(ntName(p.nat))} and will be out for about ${plz(j.d, 'days')}.`); }
     }
-    for (const g of x.hs) if (!String(g.id).startsWith('x:')){ capOf(g.id)[1]++; if (NTC(g.side === 'h' ? f.h : f.a) === NTC(n)) capMe(g.id)[1]++; }
+    for (const g of x.hs) if (!String(g.id).startsWith('x:') && g.how !== 'og'){ capOf(g.id)[1]++; if (NTC(g.side === 'h' ? f.h : f.a) === NTC(n)) capMe(g.id)[1]++; }
     for (const id of [...P.keys()]) if (String(id).startsWith('x:')){ P.delete(id); delete S.pl[id]; }
     NT_FILL.clear();
   } else ntPlay(f);
@@ -3068,6 +3068,14 @@ function shortSub(side, id, M){ const sb = (side.subbed || []).find(y => y[1] ==
   const off = (side.subbed || []).find(y => y[0] === id), until = off ? off[2] : M.over ? Math.max(90, M.min || 90) : (M.min || 0); return until - (sb[2] || 0) < 15; }
 function rateAdd(side, x, v){ if (!x) return; side.rate[x.id] = (side.rate[x.id] || 0) + v; }
 function evAdd(side, x, k, M){ if (!x) return; const e = side.ev[x.id] = side.ev[x.id] || {}; e[k] = (e[k] || 0) + 1; if (k === 'rc' && M) e.rcm = M.min; }
+function ownGoal(M, S1, S2, d, x){
+  S1.goals++; rateAdd(S2, d, -.7); evAdd(S2, d, 'og');
+  S2.on.filter(y => ['GK', 'CB', 'FB'].includes(ROLE[y.pos]) && y !== d).forEach(y => rateAdd(S2, y, -.2));
+  M.hs.push({ m: M.min, l: label(M), side: sideKey(M, S1), id: d.id, as: null, how: 'og' });
+  M.inc.push({ l: label(M), side: sideKey(M, S1), k: 'goal', id: d.id, t: `${surname(d.p.n)} (og)` });
+  const sc = `${M.H.goals}-${M.A.goals}`;
+  say(M, S1, 'goal', T([`GOAL! ${nm(x)} shoots, it takes a big deflection off ${nm(d)} and loops in. An own goal. ${sc}.`, `GOAL! An own goal: ${nm(d)} tries to clear and turns it into his own net. ${sc}.`, `GOAL! ${nm(d)} gets in front of ${nm(x)} and diverts it past his own keeper. ${sc}.`]));
+}
 function goal(M, S1, S2, x, how, assist){
   S1.goals++; evAdd(S1, x, 'g'); rateAdd(S1, x, 1.1); if (assist){ evAdd(S1, assist, 'a'); rateAdd(S1, assist, .6); }
   S2.on.filter(y => ['GK', 'CB', 'FB'].includes(ROLE[y.pos])).forEach(y => rateAdd(S2, y, -.25));
@@ -3096,7 +3104,11 @@ function shot(M, S1, S2, u1, u2, kind, forced){
   const onT = kind === 'pen' ? .92 : Math.max(q + .05, Math.min(.55, .31 + .1 * (skill - 65) / 20));
   S1.sh++; evAdd(S1, x, 'sh'); S1.xg += q; S1.ev[x.id].xg = (S1.ev[x.id].xg || 0) + q;   // expected goals: the chance's worth before the finish
   const assist = ['open', 'head', 'counter'].includes(kind) ? (Math.random() < .78 ? who(S1, 'pass', kind === 'head' ? 'lf' : 'lp', x) : null) : null;
-  if (Math.random() < q){ S1.sot++; goal(M, S1, S2, x, kind, assist); return; }
+  if (Math.random() < q){ S1.sot++;
+    // about one goal in thirty: the ball goes in off a defender, an own goal
+    const dl = ['open', 'head', 'counter'].includes(kind) && Math.random() < .035 ? S2.on.filter(y => ['CB', 'FB'].includes(ROLE[y.pos])) : null;
+    if (dl && dl.length){ ownGoal(M, S1, S2, dl.find(y => ROLE[y.pos] === 'CB' && Math.random() < .6) || dl[Math.floor(Math.random() * dl.length)], x); return; }
+    goal(M, S1, S2, x, kind, assist); return; }
   if (Math.random() < (onT - q) / (1 - q)){ S1.sot++; if (gk){ rateAdd(S2, gk, .22); evAdd(S2, gk, 'sv'); }
     const k = gk ? nm(gk) : 'the keeper';
     say(M, S1, kind === 'pen' ? 'yel' : '', T(kind === 'head' ? [`${nm(x)} gets his head to it, but ${k} is equal to it.`, `${nm(x)}'s header is straight at ${k}.`, `${nm(x)} heads it goalwards, ${k} gathers.`, `A firm header from ${nm(x)}, tipped over by ${k}.`, `${k} claws away ${nm(x)}'s header.`] : kind === 'pen' ? [`SAVED! ${k} guesses right and keeps out ${nm(x)}'s penalty!`, `SAVED! ${nm(x)}'s penalty is too close to ${k}, who blocks it.`] : [`${nm(x)} shoots, ${k} saves.`, `Good save! ${k} turns ${nm(x)}'s shot round the post.`, `${nm(x)} tests ${k}, who holds on.`, `A fine stop from ${k} to deny ${nm(x)}.`, `${k} gets down well to keep out ${nm(x)}.`, `${nm(x)} hits it hard, but ${k} beats it away.`, `Straight at ${k}: ${nm(x)} should have done better.`, `${k} spreads himself and blocks from ${nm(x)}.`, `A low drive from ${nm(x)}, comfortable for ${k}.`, `What a save! ${k} flies to his right to stop ${nm(x)}.`]));
@@ -3987,7 +3999,7 @@ function rupHTML(res, note){ const me0 = me();
 /* the stories of a round: a shock (a side far below beating one far above), a hat-trick, a thrashing */
 function rupStories(res){ const out = [], q = id => (club(id) || {}).q || 70;
   for (const x of res){ if (!x || !x.s || x.w == null) continue; const l = x.w === x.h ? x.a : x.h; if (q(l) - q(x.w) >= 7) out.push(['Shock of the round', `${esc(club(x.w).name)} beat ${esc(club(l).name)} ${Math.max(...x.s)}-${Math.min(...x.s)}.`]); }
-  for (const x of res){ const n = {}; for (const g of x.hs || []){ const id = g.id || g[1]; if (id) n[id] = (n[id] || 0) + 1; } for (const [id, k] of Object.entries(n)) if (k >= 3 && P.get(+id)) out.push([k >= 4 ? 'Four for one man' : 'Hat-trick', `<span class="lk" data-lp="${id}">${esc(P.get(+id).n)}</span> scores ${k} for ${esc(club(P.get(+id).club).name)}.`]); }
+  for (const x of res){ const n = {}; for (const g of x.hs || []){ const id = g.id || g[1]; if (id && g.how !== 'og' && g[3] !== 'og') n[id] = (n[id] || 0) + 1; } for (const [id, k] of Object.entries(n)) if (k >= 3 && P.get(+id)) out.push([k >= 4 ? 'Four for one man' : 'Hat-trick', `<span class="lk" data-lp="${id}">${esc(P.get(+id).n)}</span> scores ${k} for ${esc(club(P.get(+id).club).name)}.`]); }
   const big = res.filter(x => x && x.s && Math.abs(x.s[0] - x.s[1]) >= 4).sort((a, b) => Math.abs(b.s[0] - b.s[1]) - Math.abs(a.s[0] - a.s[1]))[0]; if (big) out.push(['Thrashing', `${esc(club(big.w || big.h).name)} win ${Math.max(...big.s)}-${Math.min(...big.s)}.`]);
   return out.slice(0, 3).map(([h, t]) => `<div class="rstory"><b>${h}</b>${t}</div>`).join(''); }
 /* now and then, the wider story of the league: a new leader, the scoring charts every five rounds */
@@ -4538,7 +4550,7 @@ function finishFr(M, f){
         (q.pmq = q.pmq || {})[pc] = (q.pmq[pc] || 0) + mn0; q.pmm = [...(q.pmm || []), [S.date, pc, mn0]].slice(-12); } }
     // a friendly counts toward a man's form (his last five ratings), not toward his season's numbers
     for (const id of new Set([...s.on.map(y => y.id), ...s.subbed.flatMap(y => [y[0], y[1]]), ...(s.gone || [])])){ const q = ps(id); q.light = 0; q.rt = [...(q.rt || []), M.over ? (s.rate[id] || 6.5) : clamp(6.3 + (s.rate[id] || 0), 1, 10)]; rtmPush(q, rtMeta(M, s, 'friendly')); } }   // a game, friendly or not, gives back the sharpness after an injury
-  const us = f.h === me(), sc0 = x.hs.filter(g => (g.side === 'h') === us && P.get(g.id)).map(g => `<span class="lk" data-lp="${g.id}">${esc(surname(P.get(g.id).n))}</span>`);
+  const us = f.h === me(), sc0 = x.hs.filter(g => (g.side === 'h') === us && P.get(g.id)).map(g => `<span class="lk" data-lp="${g.id}">${esc(surname(P.get(g.id).n))}</span>${g.how === 'og' ? ' (og)' : ''}`);
   news('match', `Friendly: ${x.w === me() ? 'win' : x.w ? 'defeat' : 'draw'} ${us ? 'v' : 'at'} ${club(us ? f.a : f.h).name}`, `${esc(club(f.h).name)} ${x.s[0]}-${x.s[1]} ${esc(club(f.a).name)}.${sc0.length ? ` Scorers: ${[...new Set(sc0)].join(', ')}.` : ''}${f.res.g ? ` The gate: ${cash(f.res.g)}.` : ''}${M.H.inj.concat(M.A.inj).some(j => P.get(j.id) && P.get(j.id).club === me()) ? ` Injured: ${M.H.inj.concat(M.A.inj).filter(j => P.get(j.id) && P.get(j.id).club === me()).map(j => esc(P.get(j.id).n)).join(', ')}.` : ''}`);
 }
 /* ---- friendlies are asked for, not booked: you (or your assistant) ask a club for a date; it answers in a few days.
@@ -4840,12 +4852,12 @@ function afterMatchday(res, kind, stage){
   if (mine){ S.seen = S.seen || []; const opp = mine.h === me() ? mine.a : mine.h; if (!S.seen.includes(opp)) S.seen.push(opp); try { revMatch(mine); } catch (e) {} }
   if (mine){
     const us = mine.h === me(), opp = club(us ? mine.a : mine.h), won = mine.w === me(), drew = mine.w == null;
-    const sc0 = mine.hs.filter(g => (g.side === 'h') === us).map(g => g.id), sc = [...new Set(sc0)].map(id => { const k = sc0.filter(x => x === id).length; return `<span class="lk" data-lp="${id}">${esc(surname((P.get(id) || { n: '?' }).n))}</span>` + (k > 1 ? ` (${k})` : ''); });
+    const sc0 = mine.hs.filter(g => (g.side === 'h') === us).map(g => g.how === 'og' ? 'og:' + g.id : g.id), sc = [...new Set(sc0)].map(k0 => { const k = sc0.filter(x => x === k0).length, og = typeof k0 === 'string' && k0.startsWith('og:'), id = og ? +k0.slice(3) : k0; return `<span class="lk" data-lp="${id}">${esc(surname((P.get(id) || { n: '?' }).n))}</span>` + (og ? ` (og${k > 1 ? ' ' + k : ''})` : k > 1 ? ` (${k})` : ''); });
     const st0 = mine.st || {}, pos0 = kind === 'league' ? standings().findIndex(r => r.id === me()) + 1 : 0, lead = standings()[0], nx0 = nextFixture(me()), nopp = nx0 && nx0.m ? (nx0.m.h === me() ? nx0.m.a : nx0.m.h) : null;
     const more = [st0.sh ? `${esc(club(me()).name)} had ${us ? st0.sh[0] : st0.sh[1]} shots to ${us ? st0.sh[1] : st0.sh[0]}${st0.poss ? ` and ${us ? st0.poss[0] : st0.poss[1]}% of the ball` : ''}.` : '',
       pos0 ? (pos0 === 1 ? (() => { const sec = standings()[1], gap = sec ? ptsOf(me()) - ptsOf(sec.id) : 0; return `${esc(club(me()).name)} are top of the table${sec ? (gap > 0 ? `, ${gap} point${gap === 1 ? '' : 's'} clear of ${esc(club(sec.id).name)}` : `, level on points with ${esc(club(sec.id).name)}`) : ''}.`; })() : `${esc(club(me()).name)} are ${ordinal(pos0)} in the table, ${ptsOf(lead.id) - ptsOf(me())} point${ptsOf(lead.id) - ptsOf(me()) === 1 ? '' : 's'} behind ${esc(club(lead.id).name)}.`) : '',
       nopp ? `Next: ${esc(club(nopp).name)} ${nx0.m.h === me() ? 'at home' : 'away'} on ${fmtDate(nx0.date, true)}${nx0.comp && !/^League$/.test(String(nx0.comp)) ? ` (${String(nx0.comp).replace(/<[^>]+>/g, '')})` : ''}.` : ''].filter(Boolean).join(' ');
-    const card0 = { h: mine.h, a: mine.a, s: mine.s, p: mine.p || null, hs: (mine.hs || []).map(g => [g.side, g.id, g.l || g.m || '']).filter(g => g[1]), st: st0.sh ? { poss: st0.poss, sh: st0.sh, sot: st0.sot, xg: st0.xg } : null };
+    const card0 = { h: mine.h, a: mine.a, s: mine.s, p: mine.p || null, hs: (mine.hs || []).map(g => g.how === 'og' ? [g.side, g.id, g.l || g.m || '', 'og'] : [g.side, g.id, g.l || g.m || '']).filter(g => g[1]), st: st0.sh ? { poss: st0.poss, sh: st0.sh, sot: st0.sot, xg: st0.xg } : null };
     news('match', `${kind === 'cup' ? (String(stage).includes(CUP) ? stage : `${CUP} ${String(stage).toLowerCase()}`) + ': ' : kind === 'eu' ? stage + ': ' : ''}${won ? 'Win' : drew ? 'Draw' : 'Defeat'} ${us ? 'v' : 'at'} ${opp.name}`, `${esc(club(mine.h).name)} ${mine.s[0]}-${mine.s[1]} ${esc(club(mine.a).name)}${mine.p ? ` (${mine.p[0]}-${mine.p[1]} on penalties)` : ''}${mine.p || !/\.$/.test(club(mine.a).name) ? '.' : ''}${sc.length ? ' Scorers: ' + sc.join(', ') + '.' : ''}${mine.mom ? ` Man of the match: <span class="lk" data-lp="${mine.mom}">${esc(P.get(mine.mom).n)}</span>.` : ''}${more ? ' ' + more : ''}`, { card: card0 });
     // the result is the first word on the game: the hat-tricks, milestones and the team of the week written while it was played come after it
     try { const R0 = S.news[0]; if (R0 && R0.d === S.date && R0.c === 'match' && / (v|at) /.test(R0.t)){ let j = 1; while (j < S.news.length && S.news[j].d === S.date && (S.news[j].tm || '') >= '12') j++;
@@ -6306,7 +6318,7 @@ function newsPlate(cur){ const t = String(cur.t || '').toLowerCase();
   return `<figure class="nplate"><img alt="" src="${artPrint(k, mk, 1.7)}"><figcaption><b>${esc(NEWS_KIND[cur.c] || 'News')}</b>${esc(fmtDate(cur.d || S.date))}</figcaption></figure>`; }
 function newsGfx(a){
   let h = '';
-  if (a.card){ const c = a.card, [k1, k2] = kitOf(c.h), [q1, q2] = c.a !== c.h ? kitVs(c.a, c.h) : kitOf(c.a), gl = sd => (c.hs || []).filter(g => g[0] === sd).map(g => `${esc(surname((P.get(g[1]) || { n: '?' }).n))} ${g[2]}'`).join(', ');
+  if (a.card){ const c = a.card, [k1, k2] = kitOf(c.h), [q1, q2] = c.a !== c.h ? kitVs(c.a, c.h) : kitOf(c.a), gl = sd => (c.hs || []).filter(g => g[0] === sd).map(g => `${esc(surname((P.get(g[1]) || { n: '?' }).n))}${g[3] === 'og' ? ' (og)' : ''} ${g[2]}'`).join(', ');
     h += `<div class="ngfx nscore"><div class="t" style="background:${k1};color:${k2}">${crest(c.h, 'dcr')}<span>${esc(club(c.h).name)}</span><b>${c.s[0]}</b></div><div class="t" style="background:${q1};color:${q2}">${crest(c.a, 'dcr')}<span>${esc(club(c.a).name)}</span><b>${c.s[1]}</b></div>
       <div class="sc"><span>${gl('h')}</span><span>${gl('a')}</span></div>${c.p ? `<div class="c small"><b>${c.p[0]}-${c.p[1]} on penalties</b></div>` : ''}
       ${c.st ? `<div class="nst">${[['Possession', c.st.poss, '%'], ['Shots', c.st.sh], ['On target', c.st.sot], ['xG', c.st.xg]].filter(x => x[1]).map(([n, v, u]) => { const t = (+v[0] || 0) + (+v[1] || 0) || 1; return `<div><span>${typeof v[0] === 'number' && n === 'xG' ? v[0].toFixed(1) : v[0]}${u || ''}</span><i><em style="width:${Math.round(100 * (+v[0] || 0) / t)}%;background:${k1}"></em><em style="width:${Math.round(100 * (+v[1] || 0) / t)}%;background:${q1}"></em></i><span>${typeof v[1] === 'number' && n === 'xG' ? v[1].toFixed(1) : v[1]}${u || ''}</span><small>${n}</small></div>`; }).join('')}</div>` : ''}</div>`; }
@@ -7083,7 +7095,7 @@ function clubLast(cid, o){
 }
 // who played and how he did: every man with a rating from this match, his goals and assists (from the scorers' list)
 function lastRatings(rr){
-  if (!rr.date) return ''; const G = {}, A = {}; for (const x of rr.hs || []){ if (x.id != null) G[x.id] = (G[x.id] || 0) + 1; if (x.as != null) A[x.as] = (A[x.as] || 0) + 1; }
+  if (!rr.date) return ''; const G = {}, A = {}; for (const x of rr.hs || []){ if (x.id != null && x.how !== 'og') G[x.id] = (G[x.id] || 0) + 1; if (x.as != null) A[x.as] = (A[x.as] || 0) + 1; }
   const side = (cid, opp) => { const L = []; for (const p of [...squadOf(cid), ...(D.players || []).filter(p => p.club !== cid && (S.pl[p.id] || {}).rtm)]){ const q = S.pl[p.id]; if (!q || !q.rtm) continue; const i = q.rtm.findIndex(m => m.d === rr.date && m.o === opp); if (i < 0) continue;
       const rt = (q.rt || [])[(q.rt || []).length - (q.rtm.length - i)]; L.push({ p, rt }); }
     return L.sort((a, b) => posKey(a.p).localeCompare(posKey(b.p))); };
