@@ -1797,3 +1797,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The growth limit is the club's standing plus five (slower by half past it), and the money a club can bid with follows its standing (mostly the data's strength), so a weaker season does not shrink Zvezda's budget year on year.
 - A selling club reinvests: a third of what it took in from sales over the last year adds to what it can bid (up to four times its usual limit), so Zvezda after a 50 million sale buys at 4 to 6 million, not only bargains.
 - Club info shows the record signing and the record sale made in the game (fee, player, other club, year).
+- The game now remembers the day you took the job, and a fee bigger than any in your time at the club (bought or sold) makes the news. Older saves say nothing until your next job.

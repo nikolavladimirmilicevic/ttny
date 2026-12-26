@@ -2542,7 +2542,7 @@ function newGame(cid, manager){
   const rank = expRank(cid), aim = aimFor(rank);
   const refs = realRefs(HOME) || refNames(HOME).map(n => ({ n, s: 5 + Math.floor(r0() * 12) }));
   const q = club(cid).q;
-  S = { v: 2, lines: 8, club: cid, manager: manager || 'The manager', season: D.season, seed, rounds, round: 0, cupDates, cup: { stage: 0, alive: cupEntrants(cn), log: [], n: cn },
+  S = { v: 2, lines: 8, club: cid, manager: manager || 'The manager', season: D.season, mgSince: `${D.season}-06-01`, seed, rounds, round: 0, cupDates, cup: { stage: 0, alive: cupEntrants(cn), log: [], n: cn },
     date: `${D.season}-07-01`, pl: {}, tac: {}, table: Object.fromEntries(ids.map(id => [id, { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, form: [] }])),
     results: [], news: [], refs, aim, conf: 62, rep: 'Unproven', done: false, sacked: false,
     train: { sched: 'General', int: 1, last: `${D.season}-07-01` },
@@ -8499,6 +8499,9 @@ function moveP(p, to, fee, note){
   if (to !== me() && S.tac[to]) S.tac[to] = Object.assign(S.tac[to], bestXI(to, S.tac[to].form));
   (S.transfers = S.transfers || []).push({ d: S.date, n: p.n, from: fc.name, to: tc.name, fee: note || (fee ? cash(fee) : 'Free'), id: p.id, ...(fee > 0 ? { f: fee } : {}), ...(S.dd && S.dd.d === S.date && !S.dd.over ? { h: S.dd.h } : {}) });
   if (to === me() && !/loan back|return/i.test(String(note || ''))) pressEvent('sign', { id: p.id, fee: fee || 0 });   // the unveiling
+  // the biggest fee of your time at the club, either way (from the day you arrived: an older save, which does not know it, says nothing)
+  if (fee > 0 && S.mgSince && (to === me() || from === me()) && !/Loan/i.test(note || '')){ const buy = to === me(), nm = club(me()).name, prev = (S.transfers || []).slice(0, -1).filter(t => t.f > 0 && t.d >= S.mgSince && (buy ? t.to === nm : t.from === nm));
+    if (prev.length && fee > Math.max(...prev.map(t => t.f))) news('club', buy ? 'Your biggest signing' : 'Your biggest sale', `${cash(fee)} for <b>${esc(p.n)}</b> is the most ${buy ? `${esc(nm)} have paid for a player` : `${esc(nm)} have received for a player`} in your time at the club.`, { id: p.id }); }
   if (fee > 0){ const W = ((D.league_facts || {}).records_world || []), top = Math.max(W.length ? W[0].eur * 1e6 / EUR : Infinity, S.wrec || 0);   /* the record as it stands, this game's fees included */
     // a league record only where the data knows the league's record from history (the world's biggest fees include it when
     // any of the league's clubs is among them); otherwise nobody can say it is one
@@ -12808,7 +12811,7 @@ function openJobs(){ S.vac = S.vac || {}; if (me() && !S.vac[me()]) S.vac[me()] 
   for (const x of L){ const nm = coachOf(x.id), c = club(x.id); S.vac[x.id] = { d: S.date, prev: nm, open: 1 }; try { mgOut(nm, c); } catch (e) {} news('comp', `${nm} leaves ${c.name}`, `${esc(c.name)} have parted company with <b>${esc(nm)}</b>, with the club ${ordinal(ids.indexOf(x.id) + 1)} in the league. The job is open.`); } }
 function jobOK(cid){ const ak = !LG.has(cid) && leagueOf(cid), CL = ak ? topOf(ak).map(id => club(id)) : D.clubs, rank = CL.slice().sort((a, b) => b.q - a.q).findIndex(c => c.id === cid) + 1; return rank >= Math.min([15, 12, 7, 1, 1][REP_SCORE[S.rep] ?? 1], Math.max(1, CL.length - 2)); }   // a smaller league: its bottom clubs take a new name
 function takeJob(cid){
-  const old = S.club, c = club(cid), q = c.q;
+  const old = S.club, c = club(cid), q = c.q; S.mgSince = S.date;   // from today the club's records in your time count
   if ((S.fav || {}).c === cid) setTimeout(() => { try { news('club', `${S.manager} at ${c.name}`, `The club you have supported all your life: the supporters already know, and love it.`); S.conf = Math.min(100, (S.conf || 60) + 3); save(); } catch (e) {} }, 0);
   if (!S.sacked && old){ S.vac = S.vac || {}; S.vac[old] = { d: S.date }; }
   delete S.ntOnly;
