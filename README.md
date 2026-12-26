@@ -1800,3 +1800,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The game now remembers the day you took the job, and a fee bigger than any in your time at the club (bought or sold) makes the news. Older saves say nothing until your next job.
 - Your club info shows since when you have been the manager (new games and new jobs).
 - An older save where every season so far was at the same club now knows you have been there from the start.
+- A national side's overview lists who has retired from international football in the last two summers.
