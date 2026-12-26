@@ -1749,3 +1749,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Your director of football covers a position left with one man (a lone right-back), not just a thin line.
 - The European competitions are filled from Europe only (Al-Hilal had found a Champions League place).
 - National sides count their home-based men in small leagues for less, and a nation without a value keeps the level of its real league: San Marino no longer tops a Nations League group.
+- Two new games no longer play out the same: the events of a day or a season (matches abroad, international games, retirements) draw on the game's own seed. Germany had lost the same Nations League games in every new game.
