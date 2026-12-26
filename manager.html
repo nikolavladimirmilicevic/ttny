@@ -941,6 +941,7 @@ const VB = [.1947, .1583, -.005558];
 // good year when the new one starts
 function valFold(p){ if (!p || !(p._v0 > 0)) return; const v = valCalc(p), dq = S.pl[p.id], ks = typeof KEYS_OF !== 'undefined' ? KEYS_OF[ROLE[p.prim]] || [] : [], dev = dq && dq.d && ks.length ? ks.reduce((t, x) => t + (dq.d[x] || 0), 0) / ks.length : 0;
   if (dq) dq.vf = { v, a: p.age, o: p.ovr + dev + ((S.yd && S.yd[p.id]) || 0) }; }   // kept in the save, with his record
+const VALC = new WeakMap();
 function valCalc(p){
   if (!(p._v0 > 0) || typeof S === 'undefined' || !S || !S.pl) return p._v0 || 0;
   const vf = S.pl[p.id] && S.pl[p.id].vf && p._va == null ? S.pl[p.id].vf : null, v0 = vf ? vf.v : p._v0;   // a season folded in (valFold), unless set since
@@ -957,7 +958,7 @@ function valCalc(p){
 function valInstall(p){
   if (!p || typeof p !== 'object') return p; const d = Object.getOwnPropertyDescriptor(p, 'val'); if (d && d.get) return p;
   if (p._v0 == null) p._v0 = p.val; delete p.val;
-  Object.defineProperty(p, 'val', { get(){ return valCalc(p); }, set(x){ p._v0 = x; p._va = p.age; p._vo = p.ovr; }, enumerable: true, configurable: true });
+  Object.defineProperty(p, 'val', { get(){ let k = ''; try { if (S) k = S.date + ':' + (S.round || 0); } catch (e) { return valCalc(p); } const c = VALC.get(p); if (!k) return valCalc(p); if (c && c[0] === k) return c[1]; const v = valCalc(p); VALC.set(p, [k, v]); return v; }, set(x){ p._v0 = x; p._va = p.age; p._vo = p.ovr; VALC.delete(p); }, enumerable: true, configurable: true });   /* worked out once a day (the market asks for it thousands of times) */
   return p;
 }
 P.set = function(k, v){ valInstall(v); return Map.prototype.set.call(this, k, v); };
@@ -8651,8 +8652,8 @@ function dealTargets(n, known0, seen, anyRep){
   // level, not one who has said no or whose club would not deal this season, not more than two thirds of the budget
   const q0 = club(me()).q, no = S.dealNo || {};
   // nobody at the club puts a man forward unless the scouts have watched him (a report on file)
-  return [...P.values()].filter(p => p && p.club && p.club !== me() && C.has(p.club) && (anyRep || (S.rpt || {})[p.id]) && !onLoan(p) && !FAP.has(p.id) && (!known0 || known(p)) && p.age <= 31 && !dealOf(p.id) && askingPrice(p) <= budget * .67 && !(S.bidBan || {})[p.id]
-      && no[p.id] !== S.season && (club(p.club).q || 60) <= q0 + 4 && ovrNow(p) <= q0 + 9)
+  return [...P.values()].filter(p => p && p.club && p.club !== me() && C.has(p.club) && (anyRep || (S.rpt || {})[p.id]) && !onLoan(p) && !FAP.has(p.id) && (!known0 || known(p)) && p.age <= 31 && !(S.bidBan || {})[p.id]
+      && no[p.id] !== S.season && (club(p.club).q || 60) <= q0 + 4 && ovrNow(p) <= q0 + 9 && ovrNow(p) >= LV[p.prim === 'GK' ? 'GK' : GROUP[p.prim]] - 3 && !dealOf(p.id) && askingPrice(p) <= budget * .67)   /* no better than the men he would replace (judging noise and all): not worth pricing */   /* the price, the dearest test, last */
     .map(p => { const g = p.prim === 'GK' ? 'GK' : GROUP[p.prim]; return [p, ov(p) - LV[g] - askingPrice(p) / 4e7 - Math.max(0, p.age - 28) * .4]; })
     .filter(x => x[1] >= 1.5).sort((a, b) => b[1] - a[1]).filter(x => !willJoin(x[0], {})).slice(0, n).map(x => x[0]);   // and one who would come
 }
@@ -8766,22 +8767,23 @@ function aiRoleFix(){
 }
 function aiWeekBuy(){
   if (S.aiBuyW && daysBetween(S.aiBuyW, S.date) < 7) return; S.aiBuyW = S.date;
+  let B0 = null; const base = () => B0 || (B0 = D.pool.filter(p => p.club && p.age >= 19 && p.age <= 28 && C.has(p.club) && p.club !== me() && !movedYr(p)));   /* the men any club might buy this week, once */
   for (const c of [...D.clubs, ...awayKs().flatMap(k => topOf(k).map(id => club(id)))]){ if (!c || c.id === me()) continue;
-    const t = readyTactic(c.id), sl = slotsOf(t), xi = (t.xi || []).map((id, i) => [P.get(id), sl[i] && sl[i][0]]).filter(([p, pos]) => p && pos && pos !== 'GK');
+    const t0 = S.tac[c.id], t = t0 && (t0.xi || []).filter(id => id && P.get(id) && P.get(id).club === c.id).length >= 10 ? t0 : readyTactic(c.id), sl = slotsOf(t), xi = (t.xi || []).map((id, i) => [P.get(id), sl[i] && sl[i][0]]).filter(([p, pos]) => p && pos && pos !== 'GK' && p.club === c.id);   /* its last side will do: picking a new one for every club each week was the slowest part of the market */
     if (xi.length < 9) continue;
     const wealth = lgWealth(c.id), q = c.q || 70; if (Math.random() > .25 + .1 * Math.min(2, wealth)) continue;
     const [w, pos] = xi.sort((a, b) => fitIn(a[0], a[1]) - fitIn(b[0], b[1]))[0], bar = fitIn(w, pos) + 1.5;
     const cap = Math.max(10e6, (q - 62) * (q >= 76 ? 7e6 : 4e6)) * MKI() * Math.sqrt(wealth);
     for (let k = 0; k < 10 && seniorN(c.id) >= 28; k++){ const n0 = squadOf(c.id).length; aiShed(c.id); if (squadOf(c.id).length >= n0) break; }
     if (seniorN(c.id) >= 28) continue;
-    const pool = D.pool.filter(p => p.club && C.has(p.club) && p.club !== c.id && p.club !== me() && gkSafe(p) && !onLoan(p) && !newSign(p) && p.age >= 19 && p.age <= 28 && p.val * 1e6 <= cap
-      && (club(p.club).q || 60) < q + (q >= 80 ? 2 : 0) && stepOK(p, c.id) && squadOf(p.club).length > 18 && !movedYr(p) && !(S.loans || {})[p.id] && (p.r || {})[pos] && fitIn(p, pos) >= bar);
+    const pool = base().filter(p => p.club !== c.id && p.val * 1e6 <= cap && (p.r || {})[pos] && (club(p.club).q || 60) < q + (q >= 80 ? 2 : 0) && p.club && C.has(p.club) && p.club !== me() && !movedYr(p) && !(S.loans || {})[p.id]
+      && fitIn(p, pos) >= bar && gkSafe(p) && !onLoan(p) && !newSign(p) && squadOf(p.club).length > 18 && stepOK(p, c.id));   /* the cheap tests first */
     // nobody better for the weakest place: then the oldest regular's successor, a younger man about as good (a club plans ahead)
     let pos2 = pos;
     if (!pool.length){ const old = xi.filter(([p0]) => p0.age >= 31).sort((a, b) => b[0].age - a[0].age)[0]; if (!old || Math.random() > .5) continue;
       const [o0, op] = old, bar2 = fitIn(o0, op) - 1; pos2 = op;
-      pool.push(...D.pool.filter(p => p.club && C.has(p.club) && p.club !== c.id && p.club !== me() && gkSafe(p) && !onLoan(p) && !newSign(p) && p.age >= 19 && p.age <= 25 && p.val * 1e6 <= cap
-        && (club(p.club).q || 60) < q + (q >= 80 ? 2 : 0) && stepOK(p, c.id) && squadOf(p.club).length > 18 && !movedYr(p) && !(S.loans || {})[p.id] && (p.r || {})[op] && fitIn(p, op) >= bar2));
+      pool.push(...base().filter(p => p.age <= 25 && p.club !== c.id && p.val * 1e6 <= cap && (p.r || {})[op] && (club(p.club).q || 60) < q + (q >= 80 ? 2 : 0) && p.club && C.has(p.club) && p.club !== me() && !movedYr(p) && !(S.loans || {})[p.id]
+        && fitIn(p, op) >= bar2 && gkSafe(p) && !onLoan(p) && !newSign(p) && squadOf(p.club).length > 18 && stepOK(p, c.id)));
       if (!pool.length) continue; }
     const p = pool.sort((a, b) => (fitIn(b, pos2) - b.val * .02) - (fitIn(a, pos2) - a.val * .02))[0];   /* the best man the club can afford, not the cheapest that will do */
     const fee = roundFee(p.val * 1e6 * (1.05 + Math.random() * .35)); S.con[p.id] = { y: S.season + 3 + Math.floor(Math.random() * 3), w: wageDemand(p, c.id) }; moveP(p, c.id, fee);
@@ -8833,7 +8835,7 @@ function mktDay(CL){
   if (Math.random() < .22){
     const others = CL.filter(c => c.id !== me()), to = others[Math.floor(Math.random() * others.length)];
     const need = squadOf(to.id).sort((a, b) => ovrNow(b) - ovrNow(a))[13], bar = need ? ovrNow(need) : 70, cap = Math.max(15e6, ((to.q || 70) - 65) * 4e6) * MKI() * Math.sqrt(lgWealth(to.id));   // what the buyer can pay
-    const pool = D.pool.filter(p => p.club && C.has(p.club) && p.club !== to.id && p.club !== me() && gkSafe(p) && !onLoan(p) && !newSign(p) && p.val * 1e6 <= cap && squadOf(p.club).length > 20 && (squadRank(p) >= 7 || !LG.has(p.club) && p.age <= 27) && stepOK(p, to.id) && ovrNow(p) >= bar - 1 && ovrNow(p) <= bar + 6 && !movedYr(p));
+    const pool = D.pool.filter(p => p.club && p.val * 1e6 <= cap && p.club !== to.id && C.has(p.club) && p.club !== me() && (o => o >= bar - 1 && o <= bar + 6)(ovrNow(p)) && !movedYr(p) && gkSafe(p) && !onLoan(p) && !newSign(p) && squadOf(p.club).length > 20 && (squadRank(p) >= 7 || !LG.has(p.club) && p.age <= 27) && stepOK(p, to.id));
     const p = seniorN(to.id) < 28 ? pool[Math.floor(Math.random() * pool.length)] : null;   // a full squad buys no more
     if (p){ const fee = roundFee(p.val * 1e6 * (.9 + Math.random() * .4)); S.con[p.id] = { y: S.season + 2 + Math.floor(Math.random() * 3), w: wageDemand(p, to.id) }; moveP(p, to.id, fee); }
   }
@@ -8842,7 +8844,7 @@ function mktDay(CL){
     const big = CL.filter(c => c.id !== me() && (c.q || 0) >= 76).sort(() => Math.random() - .5)[0];
     for (let k = 0; big && k < 10 && seniorN(big.id) >= 28; k++){ const n0 = squadOf(big.id).length; aiShed(big.id); if (squadOf(big.id).length >= n0) break; }
     if (big && seniorN(big.id) < 28){ const sq = squadOf(big.id).map(ovrNow).sort((a, b) => b - a), bar = (sq[10] ?? 80) + 1, cap = Math.max(30e6, ((big.q || 76) - 66) * 9e6) * MKI() * Math.sqrt(lgWealth(big.id));   // better than the weakest man of its side, as your director of football buys
-      const pool = D.pool.filter(p => p.club && C.has(p.club) && p.club !== big.id && p.club !== me() && gkSafe(p) && !onLoan(p) && !newSign(p) && p.age >= 19 && p.age <= 29 && ovrNow(p) >= bar && p.val * 1e6 <= cap && (club(p.club).q || 60) < (big.q || 76) + 2 && stepOK(p, big.id) && squadOf(p.club).length > 18);
+      const pool = D.pool.filter(p => p.club && p.age >= 19 && p.age <= 29 && p.val * 1e6 <= cap && p.club !== big.id && C.has(p.club) && p.club !== me() && ovrNow(p) >= bar && (club(p.club).q || 60) < (big.q || 76) + 2 && gkSafe(p) && !onLoan(p) && !newSign(p) && squadOf(p.club).length > 18 && stepOK(p, big.id));
       const p = pool[Math.floor(Math.random() * pool.length)];
       if (p){ const fee = roundFee(p.val * 1e6 * (1.05 + Math.random() * .35)); S.con[p.id] = { y: S.season + 3 + Math.floor(Math.random() * 3), w: wageDemand(p, big.id) }; moveP(p, big.id, fee); } } }
   // the clubs below the top do their business too, the way your director of football does: a man who walks into the side, at a price the club can pay
@@ -8850,7 +8852,7 @@ function mktDay(CL){
     const mid = CL.filter(c => c.id !== me() && (c.q || 0) < 76 && (c.q || 0) >= 66).sort(() => Math.random() - .5)[0];
     for (let k = 0; mid && k < 10 && seniorN(mid.id) >= 28; k++){ const n0 = squadOf(mid.id).length; aiShed(mid.id); if (squadOf(mid.id).length >= n0) break; }
     if (mid && seniorN(mid.id) < 28){ const sq = squadOf(mid.id).map(ovrNow).sort((a, b) => b - a), bar = (sq[6] ?? 72) + .5, cap = Math.max(8e6, ((mid.q || 70) - 62) * 4e6) * MKI() * Math.sqrt(lgWealth(mid.id));
-      const pool = D.pool.filter(p => p.club && C.has(p.club) && p.club !== mid.id && p.club !== me() && gkSafe(p) && !onLoan(p) && !newSign(p) && p.age >= 19 && p.age <= 30 && ovrNow(p) >= bar && p.val * 1e6 <= cap && (club(p.club).q || 60) < (mid.q || 70) + 2 && stepOK(p, mid.id) && squadOf(p.club).length > 18 && !movedYr(p) && !(S.loans || {})[p.id]);
+      const pool = D.pool.filter(p => p.club && p.age >= 19 && p.age <= 30 && p.val * 1e6 <= cap && p.club !== mid.id && C.has(p.club) && p.club !== me() && ovrNow(p) >= bar && (club(p.club).q || 60) < (mid.q || 70) + 2 && !movedYr(p) && !(S.loans || {})[p.id] && gkSafe(p) && !onLoan(p) && !newSign(p) && squadOf(p.club).length > 18 && stepOK(p, mid.id));
       const p = pool[Math.floor(Math.random() * pool.length)];
       if (p){ const fee = roundFee(p.val * 1e6 * (1.05 + Math.random() * .35)); S.con[p.id] = { y: S.season + 2 + Math.floor(Math.random() * 3), w: wageDemand(p, mid.id) }; moveP(p, mid.id, fee); } } }
 }
