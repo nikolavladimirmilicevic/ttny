@@ -5040,7 +5040,7 @@ function lgWealth(cid){ cid = cid ?? me(); const k = club(cid).ctry || 'ENG', ke
   if (!(D.lgs || {})[k]) return (LGW[key] = CTRY_W[k] ?? .03);   // a country with only its best clubs in the game
   let top = []; try { top = topOf(k); } catch (e) {} if (!top.length) top = ((D.lgs[k] || {}).top0) || [];
   const ids = top.includes(cid) ? top : D.allClubs.filter(c => (c.ctry || 'ENG') === k && !top.includes(c.id)).map(c => c.id);
-  const qs = ids.map(id => club(id).q).filter(x => x > 0), avg = qs.length ? qs.reduce((t, x) => t + x, 0) / qs.length : club(cid).q;
+  const qs = ids.map(id => club(id)._q0 ?? club(id).q).filter(x => x > 0), avg = qs.length ? qs.reduce((t, x) => t + x, 0) / qs.length : club(cid)._q0 ?? club(cid).q;   /* a league's money is what it was: a few good seasons do not make it richer (cqUpdate moves q, not wealth) */
   return (LGW[key] = clamp(2 ** ((avg - 78.8) / 3.2), .03, 1.2)); }
 const leagueOf = id => { const c = C.get(id); if (!c || !D.lgs) return null; const k = c.ctry || 'ENG'; return D.lgs[k] && topOf(k).includes(id) ? k : null; };   // the top flight a club plays in, if any
 const awayClubs = () => new Set(awayKs().flatMap(topOf));
@@ -5295,6 +5295,13 @@ function retireAndIntake(){
     news('club', 'Youth intake', `Your academy has brought through ${mineNew.length} youngsters: ${mineNew.map(p => `<b>${esc(p.n)}</b> (${cmPos(p.pos, p)}, ${p.age})`).join(', ')}. They are in the reserves. They grow fastest when they play.${best ? ` Your assistant has his eye on ${esc(best.n)}: "${prospectWord(best)}"` : ' Your assistant sees no star among them, but you never know.'}`); }
 }
 // the next season: numbers into each player's history, a year on everyone, contracts that end, a new schedule
+/* once a season: a club's strength (q) follows its squad, half way each summer, so ten seasons on the board, the press,
+   the market and the coaches judge Crvena Zvezda by the side it has, not by the one it had when the game began
+   (at the start q is the mean of the best fourteen, as here) */
+function cqUpdate(){ S.cq = S.cq || {};
+  for (const c of everyClub()){ if (!c || EU.has(c.id) || c.nt) continue; const o = squadOf(c.id).map(ovrNow).sort((a, b) => b - a); if (o.length < 14) continue;
+    const m = o.slice(0, 14).reduce((t, x) => t + x, 0) / 14, q = +((c.q || m) * .5 + m * .5).toFixed(1); if (c._q0 == null) c._q0 = c.q; c.q = q; S.cq[c.id] = q; }
+  CLUBV++; }
 // once a season: the men the weekly training does not reach (the second tiers abroad, the free agents) grow or decline by a year
 function yearDrift(){
   if (S.ydS === S.season) return; S.ydS = S.season; const tr = new Set(D.players.map(p => p.id)), AW = awayClubs(), seen = new Set(); S.yd = S.yd || {};
@@ -5355,7 +5362,7 @@ function newSeason(){
   S.loans = {}; S.loanAsk = {};
   // the money of the season just ended, kept as last season's; the new one starts from nothing
   if (S.fin){ S.fin.last = { s: was, gate: S.fin.gate || 0, tv: S.fin.tv || 0, spon: S.fin.spon || 0, wages: S.fin.wages || 0, ops: S.fin.ops || 0 }; S.fin.gate = 0; S.fin.tv = 0; S.fin.spon = 0; S.fin.wages = 0; S.fin.ops = 0; S.fin.incAt = 0; }
-  S.season = was + 1; applyMoves(); try { yearDrift(); } catch (e) { console.warn(e); } S.frs = (S.frs || []).filter(f => f.d >= `${S.season}-06-01`);   // last summer's friendlies are history
+  S.season = was + 1; applyMoves(); try { yearDrift(); } catch (e) { console.warn(e); } try { cqUpdate(); } catch (e) { console.warn(e); } S.frs = (S.frs || []).filter(f => f.d >= `${S.season}-06-01`);   // last summer's friendlies are history
   for (const p of D.players) if (p.lo && was === D.season && p.club === me() && !S.news.some(n => n.d === S.date && n.t === `${p.n} returns`)) news('club', `${p.n} is back`, `<b>${esc(p.n)}</b> returns from his loan at ${esc(p.lo)}.`);
   S.retBig = []; retireAndIntake();
   // the big names who stop this summer, in one piece of news
@@ -6199,7 +6206,8 @@ function applyMoves(){ const yrs = S ? (S.season || D.season) - D.season : 0;
   for (const id of Object.keys((S && S.loLive) || {})){ const p = P.get(+id); if (p && S.season === D.season) delete p.lo; }   // out on loan at a club of the game: he plays there
   for (const [id, n] of Object.entries((S && S.nos) || {})){ const p = P.get(+id); if (p) p.no = n; }
   if (D.pool && D.pl0) setLeagues(S && S.lg);
-  try { if (S) fillNos(D.pool || D.players); } catch (e) { console.warn(e); } }
+  try { if (S) fillNos(D.pool || D.players); } catch (e) { console.warn(e); }
+  for (const [id, q] of Object.entries((S && S.cq) || {})){ const c = C.get(+id); if (c){ if (c._q0 == null) c._q0 = c.q; c.q = q; } } }   /* each club's strength as the seasons have made it (cqUpdate) */
 /* a player out on loan at a club that is in the game (an Arsenal youngster at Dortmund, a Chelsea defender at Napoli)
    plays there for the season and comes back in the summer, like every loan of the game; one at a club outside it stays away */
 function loansLive(){ if (S.loLive) return; S.loLive = {}; const f = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\b(fc|afc|cf|sc|ac|ssc|acf|rc|rcd|cd|ud|sv|vfb|vfl|tsg|bsc|fk|1\.)\b/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
