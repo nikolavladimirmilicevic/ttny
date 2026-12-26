@@ -4172,10 +4172,20 @@ function euFill(E){
       n++; if (prim === 'GK') g++; }
   }
 }
+/* the same man twice: the European list keeps a Cluj or Apollon squad from its own source, and the API's world list has
+   him at the club he plays for now (Camora at U. Cluj, Goldson at Aris Limassol). Same name, age and nationality: the
+   API's copy stays, the list's goes (euFill makes the squad up again). One the save already moved is kept */
+const nmKey = p => String(p.n || p.name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim() + '|' + p.age + '|' + (p.nat || '');
+function euDedupe(E){
+  if (E._dd) return; E._dd = 1;
+  const api = new Set(E.players.filter(p => p.id > 0).map(nmKey)), keep = new Set([...((typeof S !== 'undefined' && S && S.euOut) || []), ...Object.keys((typeof S !== 'undefined' && S && S.moves) || {}).map(Number)]);
+  E.players = E.players.filter(p => p.id > 0 || keep.has(p.id) || !api.has(nmKey(p)));
+}
 function euLoad(){
   const E = D.europe; D.eu = null; EU = new Set(); EUP = new Set();
   if (!E || !Array.isArray(E.comps) || !E.comps.length || !Array.isArray(E.clubs)) return;
   if (D.cwc && !E._cw){ E._cw = 1; E.clubs.push(...(D.cwc.clubs || [])); const pid = new Set([...P.keys(), ...E.players.map(p => p.id)]); for (const p of D.cwc.players || []) if (!pid.has(p.id)){ pid.add(p.id); E.players.push(p); } }   // the Club World Cup's clubs from outside Europe live with the foreign clubs
+  euDedupe(E);
   try { euFill(E); } catch (e) { console.warn('euFill', e); }
   D.eu = E; D.euAll = E.players.slice();
   for (const c of E.clubs){ if (typeof c.name === 'string') c.name = c.name.trim(); C.set(c.id, c); EU.add(c.id); c._q = c.q; }
@@ -4265,7 +4275,9 @@ function faAttach(){
         style: t.style, inj: 1 + Math.floor(r() * 3), ...(f.ft ? { ft: { left: 'L', right: 'R', both: 'B' }[f.ft] } : {}), fa: 1, last: f.last || null, lg: f.lg || '', since: f.since || null, ...(f.outw ? { outw: f.outw } : {}) }; });
   }
   const out = new Set([...(S.faOut || []), ...(S.gen || []).map(x => x.id)]);
-  for (const p of D.faAll) if (!out.has(p.id)){ p.club = 0; CLUBV++; D.fa.push(p); FAP.add(p.id); P.set(p.id, p);
+  // a man the free-agent list still has but a club's squad already lists (signed since): he is at the club
+  const sq = new Set(); for (const p of P.values()) if (p.id > 0 && p.club) sq.add(nmKey(p));
+  for (const p of D.faAll) if (!out.has(p.id) && !sq.has(nmKey(p))){ p.club = 0; CLUBV++; D.fa.push(p); FAP.add(p.id); P.set(p.id, p);
     // injured when Transfermarkt listed him (free_agents outw), with no date of return given: out about five months from the start
     if (p.outw){ const q = ps(p.id); if (!q.faInj){ q.faInj = 1; q.injD = 150; } } }
 }
