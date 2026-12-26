@@ -1750,3 +1750,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The European competitions are filled from Europe only (Al-Hilal had found a Champions League place).
 - National sides count their home-based men in small leagues for less, and a nation without a value keeps the level of its real league: San Marino no longer tops a Nations League group.
 - Two new games no longer play out the same: the events of a day or a season (matches abroad, international games, retirements) draw on the game's own seed. Germany had lost the same Nations League games in every new game.
+- Players in their thirties now age: about a point a year at 30 and 31, about two at 32 and 33, pace and stamina first. Before, men past 30 in the big leagues held their level for years and the number of top players kept growing.
