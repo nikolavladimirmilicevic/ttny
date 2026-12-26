@@ -1392,7 +1392,7 @@ const NT_HON = {
   nl: [['Portugal', [2019, 2025]], ['France', [2021]], ['Spain', [2023]]] };
 const NT_COMP = { wc: 'World Cup', euro: 'EURO', nl: 'Nations League' };
 const nlLeague = n => { for (const [g, L] of Object.entries((S && S.nl && S.nl.groups) || NL26)) if (L.includes(n)) return g[0]; return null; };
-const NT_POOL = () => { const k0 = S ? S.date : 'setup'; if (NT_POOL.c && NT_POOL.k === k0) return NT_POOL.c; const m = new Map(); for (const p of allPlayers()) { const n = ntName(p.nat); if (n) (m.get(n) || m.set(n, []).get(n)).push(p); } NT_POOL.c = m; NT_POOL.k = k0; return m; };
+const NT_POOL = () => { const k0 = S ? S.date : 'setup'; if (NT_POOL.c && NT_POOL.k === k0) return NT_POOL.c; const m = new Map(); const NR = (S && S.ntRet) || {}; for (const p of allPlayers()) { const n = ntName(p.nat); if (n && !NR[p.id]) (m.get(n) || m.set(n, []).get(n)).push(p); } NT_POOL.c = m; NT_POOL.k = k0; return m; };
 // a nation's strength (on the clubs' scale): its best eleven in the game, leaning on its league's level where few of its men are in the game
 function ntQ(n){
   const L = (NT_POOL().get(n) || []).map(p => ovrNow(p)).sort((a, b) => b - a), lg = nlLeague(n), prior = { A: 80.5, B: 75.5, C: 70, D: 64 }[lg] || 70;
@@ -1405,6 +1405,17 @@ function ntQ(n){
    (by 2030 the 2026 squad's names count for nothing), and the caps a man wins in the game earn it back, up to three */
 const NT_NEED = [[['CB'], 4], [['LB'], 2], [['RB'], 2], [['DMF'], 2], [['CMF', 'DMF'], 4], [['AMF', 'CMF'], 2], [['LWF', 'RWF', 'LMF', 'RMF'], 3], [['CF', 'SS'], 2]];
 const ntTrust = p => Math.max(p.nt ? Math.max(0, 4 - 1.2 * Math.max(0, ((S && S.season) || D.season) - D.season)) : 0, Math.min(3, capR(p.id)[0] / 8));
+/* a man in his thirties who has played for his country may stop playing for it (more time with his club, a younger
+   generation coming through): he plays on for his club, but no coach calls him again. The summer's list in one item */
+function ntRetire(){
+  const NR = S.ntRet = S.ntRet || {}, mine = ntMine(), out = [];
+  for (const [n, L] of NT_POOL()) for (const p of L){ if (p.age < 32 || NR[p.id]) continue;
+    const caps = capR(p.id)[0]; if (!p.nt && caps < 10) continue;
+    if (rng(`ntr-${p.id}-${S.season}`)() >= (p.age - 31) * .12 * (ovrNow(p) >= 84 ? .6 : 1)) continue;
+    NR[p.id] = S.season; if (n === mine || caps >= 30 || ovrNow(p) >= 84) out.push([ovrNow(p) + caps / 10, `<b>${esc(p.n)}</b> (${esc(n)}, ${p.age})`]); }
+  NT_POOL.c = null; if (S.ntJob && Array.isArray(S.ntJob.sq)) S.ntJob.sq = S.ntJob.sq.filter(x => !NR[typeof x === 'object' ? x.id : x]);
+  if (out.length) news('comp', 'Retiring from international football', `${out.sort((a, b) => b[0] - a[0]).slice(0, 10).map(x => x[1]).join(', ')} will no longer play for their countries. They carry on with their clubs.`);
+}
 function ntSquad(n){
   const L = (NT_POOL().get(n) || []).filter(p => !(((S && S.pl[p.id]) || {}).injD > 6)), key = p => ovrNow(p) + ntTrust(p);
   const gk = L.filter(p => p.prim === 'GK').sort((a, b) => key(b) - key(a)).slice(0, 3), of = L.filter(p => p.prim !== 'GK').sort((a, b) => key(b) - key(a)), nOut = 23 - Math.min(3, gk.length), pick = new Set();
@@ -5384,6 +5395,7 @@ function newSeason(){
   { const out = []; for (const x of (S.staff || []).slice()){ if (!(x.age > 0)) continue; x.age++;
       if (x.age >= 67 && rng(`sret-${x.id || x.n}-${S.season}`)() < (x.age - 66) * .22){ S.staff = S.staff.filter(y => y !== x); out.push(x); } }
     for (const x of out) news('club', `${x.n} retires`, `<b>${esc(x.n)}</b>, your ${esc(((STAFF_ROLES[x.role] || [])[0] || 'staff member').toLowerCase())}, has decided to stop at ${x.age}. Whatever he looked after is in your hands until you hire someone (Hire &amp; Release Staff).`, { go: [{ l: 'Hire & Release Staff', v: { s: 'find', tab: 'staff' } }] }); }
+  try { ntRetire(); } catch (e) { console.warn('ntRetire', e); }
   { const cut = `${was - 1}-07-01`, sl = new Set((S.short || []).map(x => x.id)); for (const [id, r] of Object.entries(S.rpt || {})) if (!P.has(+id) || (r.d < cut && !sl.has(+id))) delete S.rpt[id]; }   /* a scout report two summers old is out of date: the man has grown or declined since (one on the short list stays) */
   /* the transfer list keeps every move of the last five seasons; older ones only if they cost real money, touched one of
      your clubs, or the man is still in the game (his career page lists them). The save stops growing by a megabyte every few years */
