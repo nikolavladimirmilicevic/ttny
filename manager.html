@@ -8765,6 +8765,20 @@ function aiWeekBuy(){
     const fee = roundFee(p.val * 1e6 * (1.05 + Math.random() * .35)); S.con[p.id] = { y: S.season + 3 + Math.floor(Math.random() * 3), w: wageDemand(p) }; moveP(p, c.id, fee);
   }
 }
+// the other clubs' loans: a big club's youngster who is not getting games goes for the season to a smaller club where
+// he would play (at home most often), and comes back in the summer like every loan
+function aiLoanWeek(){
+  if (S.aiLoanW && daysBetween(S.aiLoanW, S.date) < 7) return; S.aiLoanW = S.date;
+  const n = S.aiLoanN && S.aiLoanN.s === S.season ? S.aiLoanN : (S.aiLoanN = { s: S.season, m: {} });
+  const big = [...D.clubs, ...awayKs().flatMap(k => topOf(k).map(id => club(id)))].filter(c => c && c.id !== me() && (c.q || 0) >= 74);
+  let dest = null; const destOf = () => dest || (dest = (D.allClubs || D.clubs).filter(d => d && d.id !== me() && !EU.has(d.id) && !d.nt && C.has(d.id) && squadOf(d.id).length < 28).map(d => { const o = squadOf(d.id).map(ovrNow).sort((a, b) => b - a); return { d, x11: o[10] || 0, n: o.length }; }).filter(x => x.n >= 16));
+  for (const c of big){ if ((n.m[c.id] || 0) >= 5 || Math.random() > .3) continue;
+    const L = squadOf(c.id).filter(p => p.age >= 18 && p.age <= 22 && !onLoan(p) && !newSign(p) && !(S.loans || {})[p.id] && gkSafe(p) && squadRank(p) >= 18 && ovrNow(p) >= 62 && !preAgreed(p.id)).sort((a, b) => ovrNow(b) - ovrNow(a));
+    const s11 = squadOf(c.id).map(ovrNow).sort((a, b) => b - a)[10] || 0, p = L.find(x => ovrNow(x) <= s11 - 3); if (!p) continue; const o = ovrNow(p);   /* not a man on the edge of the side */
+    const T = destOf().filter(x => x.d.id !== c.id && (x.d.q || 60) <= (c.q || 70) - 4 && x.x11 <= o + 1 && x.x11 >= o - 8 && !derbyOf(c.id, x.d.id) && ((x.d.ctry || 'ENG') === (c.ctry || 'ENG') || lgWealth(x.d.id) >= .35) && Object.values(S.loans || {}).filter(l => l.to === x.d.id && !l.pre).length < 2 && !Object.values(S.loans || {}).some(l => l.to === x.d.id && l.from === c.id));   /* abroad only to a league with money, and two loans in at most */
+    if (!T.length) continue; const home = T.filter(x => (x.d.ctry || 'ENG') === (c.ctry || 'ENG')), pool = home.length && Math.random() < .75 ? home : T, pick = pool[Math.floor(Math.random() * pool.length)];
+    if (!pick) continue; (S.loans = S.loans || {})[p.id] = { from: c.id, to: pick.d.id }; moveP(p, pick.d.id, 0, 'Loan'); n.m[c.id] = (n.m[c.id] || 0) + 1; pick.n++; }
+}
 // what a club would pay for a man: its standing and its league's money
 const aiCap = c => Math.max(10e6, ((c.q || 70) - 62) * ((c.q || 70) >= 76 ? 7e6 : 4e6)) * MKI() * Math.sqrt(lgWealth(c.id));
 // how much a club wants to keep a man: his level now, and what he is worth (a costly man is not let go as surplus)
@@ -8855,6 +8869,7 @@ function transferTick(){
   if (!open) return;
   const days = Math.max(1, Math.min(14, daysBetween(S.lastTr || S.date, S.date))); S.lastTr = S.date;
   try { aiWeekBuy(); } catch (e) { console.warn(e); }
+  try { aiLoanWeek(); } catch (e) { console.warn(e); }
   try { aiRoleFix(); } catch (e) { console.warn(e); }
   for (let k = 0; k < days; k++){
     aiBidDay();

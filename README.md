@@ -1753,3 +1753,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Players in their thirties now age: about a point a year at 30 and 31, about two at 32 and 33, pace and stamina first. Before, men past 30 in the big leagues held their level for years and the number of top players kept growing.
 - More match injuries (about eleven a season for a club, not seven), and now and then a serious one that keeps a man out for four to nine months. An injury on international duty is reported once, not twice.
 - The second tiers abroad and the free agents now age too, a season at a time: youngsters grow, men past 30 decline at the same pace as in the big leagues. Before, they stayed exactly as good as in the data.
+- The other clubs now loan players too: a big club's youngster who is not getting games goes for the season to a smaller club where he would play (Archie Gray to Birmingham, Kofane to Brest), and comes back in the summer.
