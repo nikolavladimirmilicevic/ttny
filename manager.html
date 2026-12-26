@@ -3614,7 +3614,7 @@ const coachLevel = gk => { const st = (S.staff || []).filter(x => x.role === (gk
 // how far a young player can go: each player has his own rate of growth (hidden; the same all game), from slow to
 // a rare gem who shoots up; and the young grow faster when they play
 // where a young man could get to by 24: a year's growth slows as he nears the top (as in training)
-const projTo = (cur, yrs, pot) => { let v = cur; for (let y = 0; y < Math.max(0, yrs); y++) v += 1.7 * pot * clamp((97 - v) / 18, .06, 1); return v; };
+const projTo = (cur, yrs, pot) => { let v = cur; for (let y = 0; y < Math.max(0, yrs); y++) v += 1.7 * pot * clamp((97 - v) / 18, .06, 2); return v; };
 const potOf = p => { const rr = rng(`pot-${p.id}`); const a = rr(), b = rr(); return +(.4 + 1.2 * a + (b < .06 ? .55 : 0)).toFixed(2); };
 const minsF = (p, q) => p.age > 23 ? 1 : .8 + .45 * Math.min(1, (q.apps + (q.u21a || 0) * .5) / Math.max(1, S.round) / .6);   // U21 games count at half the weight
 // the assistant's word on a young player of yours: where he could get to, judged with his eye (a good judge is closer)
@@ -3630,7 +3630,7 @@ function trainWeek(wk){
     if (q.away && S.date <= q.away) continue;   // with his country
     const grow = age <= 19 ? .6 : age <= 21 ? .4 : age <= 24 ? .14 : age <= 27 ? .03 : age <= 29 ? -.04 : age <= 31 ? -.28 : age <= 33 ? -.5 : -.7;   /* a year at 30 or 31 costs about a point, at 32 or 33 about two (pace and stamina first): men in their thirties had held their level for years */
     // the nearer the top, the slower the climb: a youngster at 81 still grows, at 90 at half the pace, past 94 hardly at all
-    const top = grow > 0 ? clamp((97 - ovrNow(p)) / 18, .06, 1) : 1;
+    const top = grow > 0 ? clamp((97 - ovrNow(p)) / 18, .06, 2) : 1;   /* and the further below, the quicker: a 16-year-old at 55 has a lot to learn and learns it fast */
     const R = gk ? reg.gk : reg.out, parts = Object.keys(R).filter(k => k !== 'gk' || gk), tot = parts.reduce((t, k) => t + R[k], 0);
     const load = mine ? tot / Math.max(1, parts.length) : 2;   // 0 to 3
     const coach = mine ? .85 + coachLevel(gk) * .015 : 1;          // a 10/20 staff: 1.0; 20/20: 1.15
@@ -5297,7 +5297,7 @@ function yearDrift(){
   for (const p of D.pool.concat(D.fa || [])){ if (!p || seen.has(p.id) || tr.has(p.id) || EUP.has(p.id) || (p.club && AW.has(p.club)) || String(p.id).startsWith('x:')) continue; seen.add(p.id);
     const a = p.age, r = rng(`yd-${p.id}-${S.season}`)();
     let g = a <= 19 ? .8 + r * 1.2 : a <= 21 ? .5 + r : a <= 23 ? r * .7 : a <= 27 ? -.2 + r * .4 : a <= 30 ? -.5 + r * .5 : a <= 32 ? -1.4 + r * .8 : -2.2 + r * 1.2;
-    if (g > 0) g *= potOf(p) * clamp((97 - ovrNow(p)) / 18, .06, 1);
+    if (g > 0) g *= potOf(p) * clamp((97 - ovrNow(p)) / 18, .06, 2);
     const v = Math.round(((S.yd[p.id] || 0) + g) * 10) / 10; if (v) S.yd[p.id] = v; else delete S.yd[p.id]; }
 }
 function newSeason(){
@@ -9119,7 +9119,7 @@ function capPull(us){ const t = us.t, c = t && t.set && P.get(t.set.cap); if (!c
 function relCost(p){ const c = S.con[p.id]; if (!c) return 0; const wk = Math.max(0, daysBetween(S.date, `${c.y}-06-30`) / 7); return Math.round(c.w * wk / 1e3) * 1e3; }
 function relMutual(p){ const q = ps(p.id), cs = concerns(p).map(c => c.k), wants = cs.includes('time') || q.req === S.season || squadRank(p) >= 16 || p.age >= 33;
   if (!wants) return null; const r = rng(`relm-${p.id}-${S.date.slice(0, 7)}`)(); return clamp(.35 + r * .25 + (hid(p).amb - 10) * .01, .3, .7); }
-function relAttach(){ for (const id of Object.keys(S.relFA || {})){ const p = P.get(+id); if (!p || (S.moves || {})[id] !== 0){ delete S.relFA[id]; continue; } p.club = 0; if (!FAP.has(p.id)){ FAP.add(p.id); D.fa.push(p); } } }
+function relAttach(){ for (const id of Object.keys(S.relFA || {})){ const p = P.get(+id); if (!p || (S.moves || {})[id] !== 0){ delete S.relFA[id]; continue; } if (p.club){ p.club = 0; CLUBV++; } if (!FAP.has(p.id)){ FAP.add(p.id); D.fa.push(p); } } }
 function relUnFA(p){ FAP.delete(p.id); D.fa = (D.fa || []).filter(x => x !== p); delete (S.relFA || {})[p.id]; return p; }
 // a man whose contract ran out and was not renewed: no club, on the free-agent list, his place in any side cleared
 function toFA(p, from){
@@ -9999,7 +9999,7 @@ const SP_ROWS = [['GK', 'Goalkeepers', p => p.prim === 'GK', 2, 'GK'], ['RB', 'R
   ['Wide', 'Wide men (LMF, RMF, LWF, RWF)', p => ['LMF', 'RMF', 'LWF', 'RWF'].includes(p.prim), 4, 'W'], ['CF', 'Strikers', p => p.prim === 'CF', 3, 'CF']];
 function clubPlan(cid, o){
   const lv = myLevel(), sp = assSpread(), ln = S.loans || {};
-  const est = (p, j) => { const r = rng(`sp-${p.id}-${S.season}`), base = ovrNow(p) + (r() * 2 - 1) * sp * .6; let v = base; for (let y = 0; y < j; y++){ const ag = p.age + y; v += ag < 24 ? Math.min(4, 1.7 * potOf(p)) * clamp((97 - v) / 16, .08, 1.2) * (.7 + r() * .6) : ag >= 31 ? -1.5 - r() : 0; } return v; };
+  const est = (p, j) => { const r = rng(`sp-${p.id}-${S.season}`), base = ovrNow(p) + (r() * 2 - 1) * sp * .6; let v = base; for (let y = 0; y < j; y++){ const ag = p.age + y; v += ag < 24 ? Math.min(4, 1.7 * potOf(p)) * clamp((97 - v) / 16, .08, 2) * (.7 + r() * .6) : ag >= 31 ? -1.5 - r() : 0; } return v; };
   const inSeason = (p, j) => { if (j === 0) return true; const l = ln[p.id]; if (l && l.to === me() && !(l.obl)) return false; const c = S.con[p.id]; return c && c.y >= S.season + j + 1; };
   const sq = squadOf(me()).filter(p => !(ln[p.id] && ln[p.id].from === me() && false));
   const gaps = [];
