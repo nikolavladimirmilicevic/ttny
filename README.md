@@ -1791,3 +1791,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - One man, one copy: a player both the European list and the API world list have (Camora, Goldson, Barrios) stays only at the club the API has him at now, and a free agent a club squad already lists (Chiosa at Arezzo) is no longer also on the free list.
 - National squads: the real internationals of 2026 keep the coach's trust for a few seasons only (by 2030 caps won in the game count instead), and a squad always has cover for every place (four centre-backs, two at each full-back, four in the middle, three wide men, two strikers).
 - Retiring from international football: from 32 a man who has played for his country may stop (more likely the older he is, less for a star). He plays on for his club, and the summer news lists the best known.
+- A player who has retired from international football says so on his International tab (no call-up button).
