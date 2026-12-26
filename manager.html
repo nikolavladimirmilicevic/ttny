@@ -1276,7 +1276,8 @@ function plPack(q, eup){ const D0 = PL_DEF(), o = {};
     if (k in D0 && (Array.isArray(v) ? !v.length : typeof v === 'object' && v ? !Object.keys(v).length : v === D0[k])) continue;
     if (v === 0 || v == null || (Array.isArray(v) && !v.length)) continue;
     if (k === 'rt'){ o.rt = rtEnc(v); continue; }
-    if (k === 'rtm'){ o.rtm = rtmEnc(q.__mine ? v : v.slice(-5)); continue; }   // the last twelve games for your men, five for the rest
+    if (k === 'rtm'){ o.rtm = rtmEnc(q.__mine ? v : v.slice(-5)); continue; }
+    if (k === 'rtmc' && Array.isArray(v)){ o.rtmc = rtmEnc(v.slice(-5)); continue; }   /* last season's games, the same short form */   // the last twelve games for your men, five for the rest
     if (k === 'hs' && Array.isArray(v)){ o.hs = v.slice(q.__mine ? -8 : -5).map(h => h && typeof h === 'object' && !Array.isArray(h) ? [h.s, h.c ?? 0, h.apps || 0, h.g || 0, h.a || 0, h.lg || 0, h.la || 0, h.rt ?? 0] : h); continue; }
     if (['d', 'r', 'dn', 'dp'].includes(k) && typeof v === 'object' && !Array.isArray(v)){ const K = PACK_KEYS(), t = Object.entries(v).map(([a, x]) => [a, k === 'd' ? Math.round(x * 10) / 10 : Math.round(x * 100) / 100]).filter(([a, x]) => x && K.indexOf(a) >= 0).map(([a, x]) => `${K.indexOf(a).toString(36)}:${x}`).join(','); if (t) o[k] = { s: t }; continue; }
     o[k] = v; }
@@ -1293,7 +1294,7 @@ const packS = s => JSON.stringify(s, function (k, v){
   return v; });
 const unpackPl = s => { const K = PACK_KEYS(); for (const [id, q] of Object.entries(s.pl || {})){ for (const f of ['d', 'r', 'dn', 'dp']){ if (q[f] && Array.isArray(q[f]._)){ const o = {}; q[f]._.forEach((v, i) => { if (v) o[K[i]] = v; }); q[f] = o; }
     else if (q[f] && typeof q[f].s === 'string'){ const o = {}; for (const it of q[f].s.split(',')){ const [i, v] = it.split(':'); if (K[parseInt(i, 36)] != null) o[K[parseInt(i, 36)]] = +v; } q[f] = o; } }
-  if (typeof q.rt === 'string') q.rt = rtDec(q.rt); if (typeof q.rtm === 'string') q.rtm = rtmDec(q.rtm); if (Array.isArray(q.rtm) && q.rtm.length > 12) q.rtm = q.rtm.slice(-12); if (Array.isArray(q.hs)) q.hs = q.hs.map(h => Array.isArray(h) ? { s: h[0], c: h[1] || null, apps: h[2], g: h[3], a: h[4], lg: h[5], la: h[6], rt: h[7] || null } : h); s.pl[id] = Object.assign(PL_DEF(), q); } };
+  if (typeof q.rt === 'string') q.rt = rtDec(q.rt); if (typeof q.rtm === 'string') q.rtm = rtmDec(q.rtm); if (typeof q.rtmc === 'string') q.rtmc = rtmDec(q.rtmc); if (Array.isArray(q.rtm) && q.rtm.length > 12) q.rtm = q.rtm.slice(-12); if (Array.isArray(q.hs)) q.hs = q.hs.map(h => Array.isArray(h) ? { s: h[0], c: h[1] || null, apps: h[2], g: h[3], a: h[4], lg: h[5], la: h[6], rt: h[7] || null } : h); s.pl[id] = Object.assign(PL_DEF(), q); } };
 const loadSave = async () => { try { const last = localStorage.getItem('ttny.manager.last'); if (last){ const s = await readSlot(slotKey(last)); if (s) return s; } return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { return null; } };
 const FA_CLUB = { id: 0, name: 'Free agent', full: 'Without a club', kit: ['#5a5a5a', '#dddddd'], q: 0, fa: 1 };   // where a player without a club is
 const club = id => C.get(id) || (id === 0 ? FA_CLUB : { id, name: '?', kit: ['#888', '#fff'], q: 70 });
@@ -5333,7 +5334,7 @@ function newSeason(){
     try { if (p && p.club && EU.has(p.club) && !(q.hs || []).some(x => x.s === was && x.c === p.club)) { const e = estSeason(p, was); if (e) (q.hs = q.hs || []).push(e); } } catch (e) {}   // a club whose league the game does not play: his season there, as it would have gone
     if (p && (q.rt || []).length >= 8) try { valFold(p); } catch (e) {}
     delete q.spl;
-    if ((q.rt || []).length){ q.rtc = [...(q.rtc || []), ...q.rt].slice(-5); q.rtmc = [...(q.rtmc || []), ...(q.rtm || []).slice(-q.rt.length)].slice(-5); }   // form runs on from last season: his last five games stay with him
+    if ((q.rt || []).length){ q.rtc = [...(q.rtc || []), ...q.rt].slice(-5); q.rtmc = [...(q.rtmc || []), ...(q.rtm || []).slice(-q.rt.length)].slice(-5); } else { delete q.rtc; delete q.rtmc; }   /* a season without a game: the form of a year ago no longer counts */   // form runs on from last season: his last five games stay with him
     if (p && LG.has(p.club) && ((q.lg || 0) >= 6 || (q.la || 0) >= 5)){ const R = S.lrec = S.lrec || { g: [], a: [] }; if (q.lg) R.g.push([p.id, p.n, p.nat, was, q.lg]); if (q.la) R.a.push([p.id, p.n, p.nat, was, q.la]); }   /* the league's best seasons, kept for the records even after the man has gone */
     Object.assign(q, { apps: 0, lap: 0, sub: 0, g: 0, a: 0, lg: 0, la: 0, rt: [], rtm: [], mom: 0, yc: 0, eyc: 0, rc: 0, cs: 0, cond: 100, sh: 0, xg: 0, miss: 0, min: 0 }); }
   if (S.lrec) for (const k of ['g', 'a']) S.lrec[k] = S.lrec[k].sort((x, y) => y[4] - x[4]).slice(0, 10);
