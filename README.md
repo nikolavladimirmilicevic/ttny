@@ -1766,3 +1766,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The save keeps the transfer list of the last five seasons in full. Older moves stay if they cost real money, touched one of your clubs, or the man is still in the game.
 - Scout reports more than two summers old are dropped at the start of a season (a report from five years before still called a 21-year-old one for the future), unless the man is on your short list. A takeover in a poorer league brings less money.
 - Reputation has a step above Very good: Excellent, for a manager already very good who wins the league again with a European trophy that season or three titles in four. It pays more, opens bigger jobs and is kept by winning.
+- Players of 22 to 26 still improve a little each year (about a point a year to 24), as in life. Before, a man stopped growing at 22, and the academies' best could not take the place of the stars who aged.
