@@ -1755,3 +1755,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The second tiers abroad and the free agents now age too, a season at a time: youngsters grow, men past 30 decline at the same pace as in the big leagues. Before, they stayed exactly as good as in the data.
 - The other clubs now loan players too: a big club's youngster who is not getting games goes for the season to a smaller club where he would play (Archie Gray to Birmingham, Kofane to Brest), and comes back in the summer.
 - Wages: a man of 29 or more keeps something of his level in his wage (Courtois and van Dijk were on squad-player money, because their market value has fallen with age). When the other clubs renew a deal it is on new terms: a rise for a young man who has grown, a cut for an old one.
+- No two men with one shirt number: a player on loan from the data, or one who joins another club, gets a free number when his own is taken there (Juventus had two number 27s).
