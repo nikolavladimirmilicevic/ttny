@@ -5404,7 +5404,10 @@ function endSeason(){
   const verdict = rel ? 'Relegated. The board have decided to make a change. You leave the club.' : pos <= aim.pos ? (pos === 1 ? 'Champions! The board are overjoyed.' : 'The board are pleased: you met their expectations.') : pos <= aim.pos + 3 ? 'The board are disappointed, but you keep your job.' : 'The board have decided to make a change. You leave the club.';
   let vadj = 0; if (!rel) try { vadj = visReview(pos); } catch (e) { console.warn(e); }
   if (!rel) try { cgSeason(pos, aim.pos); } catch (e) { console.warn(e); }
-  { const RL = ['Poor', 'Average', 'Good', 'Very good'], was = RL.indexOf(S.rep), nw = RL.indexOf(pos === 1 || pos <= aim.pos - 3 ? 'Very good' : pos <= aim.pos ? 'Good' : pos <= aim.pos + 3 ? 'Average' : 'Poor');
+  { const RL = ['Poor', 'Average', 'Good', 'Very good', 'Excellent'], was = RL.indexOf(S.rep); let nw = RL.indexOf(pos === 1 || pos <= aim.pos - 3 ? 'Very good' : pos <= aim.pos ? 'Good' : pos <= aim.pos + 3 ? 'Average' : 'Poor');
+    /* the top of the ladder: a name already very good that keeps winning, with a European trophy or three titles in four seasons */
+    const H = S.hist || [], from = `${S.season - 3}-07-01`, eu = H.some(h => h.d >= `${S.season}-07-01` && /^Won the (Champions League|Europa League|Conference League|UEFA)/.test(h.t)), t4 = H.filter(h => h.d >= from && /^Won the league/.test(h.t)).length + (pos === 1 && !H.some(h => h.clinch === S.season && h.c === me()) ? 1 : 0);
+    if (pos === 1 && was >= 3 && (eu || t4 >= 3)) nw = 4; else if (pos === 1 && was === 4) nw = 4;
     S.rep = RL[was - nw > 1 ? was - 1 : nw]; }   // one bad season costs a step, not a whole name built over years
   if (!(pos === 1 && (S.hist || []).some(h => h.clinch === S.season && h.c === me()))) (S.hist = S.hist || []).push({ d: S.date, c: me(), t: pos === 1 ? 'Won the league' : `Finished ${ordinal(pos)} in the league` });
   try { cgTick(); } catch (e) {}   // a title's career goals on the day it is won, not when the next season's calendar starts
@@ -11158,7 +11161,7 @@ const REP_WORDS = ['Poor', 'Average', 'Good', 'Very Good', 'Excellent', 'World C
 function managers(){
   const st = standings(), byQ = D.clubs.slice().sort((a, b) => b.q - a.q).map(c => c.id), qs = D.clubs.map(c => c.q || 60), q0 = Math.min(...qs), q1 = Math.max(...qs), lw = Math.sqrt(lgWealth(D.clubs[0].id));
   // a manager's name: where his club stands in its league, and how big a stage the league is (the Premier League's are known the world over)
-  return D.clubs.map(c => { const mine = c.id === me(), rr = rng(`m-${c.id}`), score = mine ? (S.rep === 'Unproven' || !S.rep ? 0 : ({ 'Poor': 0, 'Average': 1, 'Good': 2, 'Very good': 3 }[S.rep] ?? 1) * 20 + 10) : clamp(Math.round(((c.q || 60) - q0) / Math.max(1, q1 - q0) * 40 + lw * 40 + rr() * 14), 0, 99);
+  return D.clubs.map(c => { const mine = c.id === me(), rr = rng(`m-${c.id}`), score = mine ? (S.rep === 'Unproven' || !S.rep ? 0 : ({ 'Poor': 0, 'Average': 1, 'Good': 2, 'Very good': 3, Excellent: 4 }[S.rep] ?? 1) * 20 + 10) : clamp(Math.round(((c.q || 60) - q0) / Math.max(1, q1 - q0) * 40 + lw * 40 + rr() * 14), 0, 99);
     const pos = st.findIndex(r => r.id === c.id) + 1, exp = byQ.indexOf(c.id) + 1, diff = S.round >= 5 ? pos - exp : 0;
     const sec = mine ? (S.conf >= 62 ? 'Secure' : S.conf >= 40 ? 'Okay' : S.conf >= 22 ? 'Insecure' : 'Very Insecure') : diff <= 0 ? 'Secure' : diff <= 3 ? 'Okay' : diff <= 6 ? 'Insecure' : 'Very Insecure';
     const vac = !mine && (S.vac || {})[c.id]; return { cid: c.id, name: mine ? S.manager : vac ? 'Vacant' : coachOf(c.id), mine, vac: !!vac, score: vac ? -1 : score, rep: vac ? '-' : mine && (S.rep === 'Unproven' || !S.rep) ? 'Unproven' : REP_WORDS[clamp(Math.floor(score / 17), 0, 5)], sec: vac ? 'Vacant' : sec }; }).sort((a, b) => b.score - a.score);
@@ -12288,7 +12291,7 @@ function ownerTab(){
    the academy helps the youngsters for a season. Enough saved, and he can lead a takeover of a club ---- */
 // his wage is agreed when he takes the job: what the club pays an average first-team player, scaled by his name
 // (an unknown earns well under a squad player; a proven winner more than most of them), kept until he moves on
-const MW_REP = { Unproven: .45, Poor: .6, Average: .9, Good: 1.4, 'Very good': 2.2 };
+const MW_REP = { Unproven: .45, Poor: .6, Average: .9, Good: 1.4, 'Very good': 2.2, Excellent: 3 };
 function mWageNew(){ const sq = squadOf(me()).map(p => (S.con[p.id] || contractFor(p)).w || 0).filter(Boolean).sort((a, b) => b - a), top = sq.slice(0, 18), avg = top.length ? top.reduce((t, w) => t + w, 0) / top.length : 2000;
   return Math.max(500, Math.round(avg * (MW_REP[S.rep] ?? .9) / 50) * 50); }
 // your contract: two years from the day you take a job; in the last season the board offer more if they are happy
@@ -12688,7 +12691,7 @@ function jobApproach(){ if (!S.club && !S.sacked) return; const now = S.date, hi
     (S.jobOff = S.jobOff || {})[cid] = now;
     news('board', `${c.name} want to talk to you`, `The ${esc(c.name)} board have been in touch. Their manager's job is open, and they would like you to take it${S.sacked ? '' : `, which would mean leaving ${esc(club(me()).name)}`}. They want an answer within ten days.`, { do: [['Accept the job', 'jobTake', +cid], ['Turn it down', 'jobNo', +cid]] });
     return; } }
-const REP_SCORE = { 'Unproven': 1, 'Poor': 0, 'Average': 1, 'Good': 2, 'Very good': 3 };
+const REP_SCORE = { 'Unproven': 1, 'Poor': 0, 'Average': 1, 'Good': 2, 'Very good': 3, Excellent: 4 };
 // a job you could start now: one in the league being played, or anywhere once the season is over (a club abroad cannot
 // take you on in the middle of its season: the game plays one league in full at a time)
 const seasonOver = () => S.round >= S.rounds.length && S.cup.stage >= CN();
@@ -12698,7 +12701,7 @@ const jobHere = cid => LG.has(cid) || seasonOver();
 function openJobs(){ S.vac = S.vac || {}; if (me() && !S.vac[me()]) S.vac[me()] = { d: S.date };   /* the club you left looks for a manager too */ const st = standings(), ids = st.map(r => r.id), byQ = ids.slice().sort((a, b) => club(b).q - club(a).q);
   const C0 = ids.filter(id => id !== me() && !S.vac[id] && coachOf(id)), C1 = C0.filter(id => jobOK(id)), L = (C1.length ? C1 : C0.slice().sort((a, b) => club(a).q - club(b).q).slice(0, 2)).map(id => ({ id, d: ids.indexOf(id) - byQ.indexOf(id) })).sort((a, b) => b.d - a.d).slice(0, 2);   // clubs that would take you
   for (const x of L){ const nm = coachOf(x.id), c = club(x.id); S.vac[x.id] = { d: S.date, prev: nm, open: 1 }; try { mgOut(nm, c); } catch (e) {} news('comp', `${nm} leaves ${c.name}`, `${esc(c.name)} have parted company with <b>${esc(nm)}</b>, with the club ${ordinal(ids.indexOf(x.id) + 1)} in the league. The job is open.`); } }
-function jobOK(cid){ const ak = !LG.has(cid) && leagueOf(cid), CL = ak ? topOf(ak).map(id => club(id)) : D.clubs, rank = CL.slice().sort((a, b) => b.q - a.q).findIndex(c => c.id === cid) + 1; return rank >= Math.min([15, 12, 7, 1][REP_SCORE[S.rep] ?? 1], Math.max(1, CL.length - 2)); }   // a smaller league: its bottom clubs take a new name
+function jobOK(cid){ const ak = !LG.has(cid) && leagueOf(cid), CL = ak ? topOf(ak).map(id => club(id)) : D.clubs, rank = CL.slice().sort((a, b) => b.q - a.q).findIndex(c => c.id === cid) + 1; return rank >= Math.min([15, 12, 7, 1, 1][REP_SCORE[S.rep] ?? 1], Math.max(1, CL.length - 2)); }   // a smaller league: its bottom clubs take a new name
 function takeJob(cid){
   const old = S.club, c = club(cid), q = c.q;
   if ((S.fav || {}).c === cid) setTimeout(() => { try { news('club', `${S.manager} at ${c.name}`, `The club you have supported all your life: the supporters already know, and love it.`); S.conf = Math.min(100, (S.conf || 60) + 3); save(); } catch (e) {} }, 0);
