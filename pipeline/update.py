@@ -702,7 +702,7 @@ CM_MAX = int(os.environ.get('CM_MAX', '60'))           # its calls per run at mo
 CM_STATS_MAX_AGE = 14                                  # days between a club's season-stats refreshes
 
 
-def unswap_lineups(lu, pst, squads):
+def unswap_lineups(lu, pst, squads, evs=None):
     """The API now and then files a match's two starting XIs under each other's team (Atalanta's XI as Juventus's):
     every starter then 'played for' the other club, and the Draft's chemistry linked De Ketelaere with Vlahovic. The
     match's player stats (pst, which name each man's team) or, without them, today's squads show it: when most of each
@@ -727,9 +727,21 @@ def unswap_lineups(lu, pst, squads):
             return a if pid in R.get(a, ()) and pid not in R.get(b, ()) else b if pid in R.get(b, ()) and pid not in R.get(a, ()) else None
         ta = [side_of(p) for p in xa]
         tb = [side_of(p) for p in xb]
-        if ta.count(b) >= 6 and ta.count(a) <= 1 and tb.count(a) >= 6 and tb.count(b) <= 1:
+        # today's squads alone, for a match whose player stats the API swapped as well (Chelsea v Arsenal)
+        ra, rb = R.get(a, set()), R.get(b, set())
+        oa, ob = sum(p in rb for p in xa), sum(p in ra for p in xb)
+        own_a, own_b = sum(p in ra for p in xa), sum(p in rb for p in xb)
+        sq_swap = bool(ra and rb) and own_a <= 1 and own_b <= 1 and ((oa >= 3 and ob >= 3 and oa + ob >= 8) or max(oa, ob) >= 7)
+        if (ta.count(b) >= 6 and ta.count(a) <= 1 and tb.count(a) >= 6 and tb.count(b) <= 1) or sq_swap:
             lu[fid] = {a: B, b: A}
             n += 1
+            if sq_swap and P and ta.count(a) >= 6:   # the stats carried the same mistake: their teams too
+                for k, e in P.items():
+                    if e and len(e) > 2 and str(e[2]) in (a, b):
+                        e[2] = int(b if str(e[2]) == a else a)
+                for ev in (evs or {}).get(fid) or []:
+                    if ev and str(ev[0]) in (a, b):
+                        ev[0] = int(b if str(ev[0]) == a else a)
     return n
 
 
@@ -2454,7 +2466,7 @@ def main():
         fetch_recent_days(top | {int(k) for k in extra}, fx, meta)
         log('4/6 Line-ups')
         fetch_lineups(top, fx, lu, evs, pst, subs=subs)
-        k = unswap_lineups(lu, pst, load('squads', {}))
+        k = unswap_lineups(lu, pst, load('squads', {}), evs)
         if k:
             log(f'  {k} line-ups the API had filed under the other team, swapped back')
         core_done = True
