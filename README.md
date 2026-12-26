@@ -1789,3 +1789,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Academy names: each youngster gets a name no man in the game already has (no second Ognjen Milosevic in the national side, no boy named after a real star), and the name lists per country are three to five times longer.
 - Longer name lists for Montenegrin, Bosnian and Macedonian youngsters too.
 - One man, one copy: a player both the European list and the API world list have (Camora, Goldson, Barrios) stays only at the club the API has him at now, and a free agent a club squad already lists (Chiosa at Arezzo) is no longer also on the free list.
+- National squads: the real internationals of 2026 keep the coach's trust for a few seasons only (by 2030 caps won in the game count instead), and a squad always has cover for every place (four centre-backs, two at each full-back, four in the middle, three wide men, two strikers).

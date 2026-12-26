@@ -1401,9 +1401,17 @@ function ntQ(n){
   return Math.max(prior - 3, w * pq + (1 - w) * prior);
 }
 // the squad: 23 men, three of them keepers; those the country has called up before come first, then the best available
+/* the coach's trust in a man he knows: a real international (p.nt) has it at the start, fading as the seasons pass
+   (by 2030 the 2026 squad's names count for nothing), and the caps a man wins in the game earn it back, up to three */
+const NT_NEED = [[['CB'], 4], [['LB'], 2], [['RB'], 2], [['DMF'], 2], [['CMF', 'DMF'], 4], [['AMF', 'CMF'], 2], [['LWF', 'RWF', 'LMF', 'RMF'], 3], [['CF', 'SS'], 2]];
+const ntTrust = p => Math.max(p.nt ? Math.max(0, 4 - 1.2 * Math.max(0, ((S && S.season) || D.season) - D.season)) : 0, Math.min(3, capR(p.id)[0] / 8));
 function ntSquad(n){
-  const L = (NT_POOL().get(n) || []).filter(p => !(((S && S.pl[p.id]) || {}).injD > 6)), key = p => ovrNow(p) + (p.nt ? 4 : 0);
-  const gk = L.filter(p => p.prim === 'GK').sort((a, b) => key(b) - key(a)).slice(0, 3), out = L.filter(p => p.prim !== 'GK').sort((a, b) => key(b) - key(a)).slice(0, 23 - Math.min(3, gk.length));
+  const L = (NT_POOL().get(n) || []).filter(p => !(((S && S.pl[p.id]) || {}).injD > 6)), key = p => ovrNow(p) + ntTrust(p);
+  const gk = L.filter(p => p.prim === 'GK').sort((a, b) => key(b) - key(a)).slice(0, 3), of = L.filter(p => p.prim !== 'GK').sort((a, b) => key(b) - key(a)), nOut = 23 - Math.min(3, gk.length), pick = new Set();
+  // every place covered first (four centre-backs, two for each full-back place, four in the middle, three wide men, two strikers), then the best of the rest
+  for (const [codes, k] of NT_NEED){ let have = [...pick].filter(p => p.pos.some(c => codes.includes(c))).length; for (const p of of){ if (have >= k || pick.size >= nOut) break; if (!pick.has(p) && p.pos.some(c => codes.includes(c))){ pick.add(p); have++; } } }
+  for (const p of of){ if (pick.size >= nOut) break; pick.add(p); }
+  const out = of.filter(p => pick.has(p));
   return [...gk, ...out];
 }
 /* a national side's eleven in a real shape (4-3-3, or 4-2-3-1 when the country has a better number ten than wingers):
