@@ -1784,3 +1784,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - European and other prize money grows with the market too (the revenue index).
 - The press's predictions and the board's expected place (at home and abroad) weigh last season as this game played it, not the real season before the game began.
 - Ticket prices and sponsorship follow the club's standing (what it was, and a third of what it has become since), so a few strong seasons no longer let a mid-sized club charge like the biggest. Tickets abroad cost a little less against England than before.
+- A new job starts new books: the season's gate, TV money, wages and running costs, and the board's wage budget, are the new club's own (after a move in mid-season the old club's income had set the new club's wage budget).
