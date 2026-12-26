@@ -3386,7 +3386,7 @@ function apply(M, kind){
   if (M.h === me() || M.a === me()){
     const home = M.h === me(), c = club(me()), fill = clamp(.82 + (S.conf - 50) / 400 + ((S.fans ?? 60) - 60) / 300 + Math.random() * .08, .6, 1), price = (38 + (c.q - 70) * 2.2) * Math.max(.25, Math.sqrt(lgWealth()));
     const gate = home ? Math.round((c.cap || 30000) * (S.capMul || 1) * (S.build && S.build.k !== 'none' ? .92 : 1) * (1 + ((S.fac || {}).ground || 0) * .07) * fill * price) : 0, tv = kind === 'eu' ? 0 : (1.9e6 + (kind === 'cup' ? .5e6 : 0)) * lgWealth();   // a Premier League game pays far more than a Serbian one
-    S.fin.gate += gate; S.fin.tv += tv; S.fin.bal += gate + tv;
+    { const rv = RVI(); S.fin.gate += gate * rv; S.fin.tv += tv * rv; S.fin.bal += (gate + tv) * rv; }   /* tickets and TV grow with the game's money, a little slower than transfer values (RVI) */
     // the crowd: grounds fill in the rich leagues; in the poorer ones a big stadium is half empty on an ordinary day (a
     // derby still sells out)
     const lfm0 = clamp(.3 + .7 * Math.sqrt(lgWealth(M.h)), .3, 1), pull = clamp(((club(M.a).q || 70) - (club(M.h).q || 70)) / 10, 0, 1), lfm = lfm0 + (1 - lfm0) * pull * .7;   // a big club's visit fills a small ground
@@ -3661,6 +3661,7 @@ function trainWeek(wk){
 /* the market's level: the average value of the men at clubs, against the first day of the game (the best 1,500 of them). Values drift up over the
    seasons, and what clubs can pay drifts with them, or the business would dry up */
 let MKX = null;
+const RVI = () => 1 + (MKI() - 1) * .7;   // the revenue index: when fees and values have risen 40 per cent, the gate and the TV money about 28
 function MKI(){ if (!S || !D || !D.pool) return 1; if (MKX && MKX.d === S.date + ':' + S.seed) return MKX.v; const V0 = []; for (const p of D.pool) if (p.club) V0.push(p.val || 0); V0.sort((a, b) => b - a); const T0 = V0.slice(0, 1500), v = T0.length ? T0.reduce((t, x) => t + x, 0) / T0.length : 1;   // the men who are bought and sold for money
   if (!S.mkt0) S.mkt0 = v; MKX = { d: S.date + ':' + S.seed, v: clamp(v / S.mkt0, .8, 2.5) }; return MKX.v; }
 const feeCap = c => MKI() * 1.5e8 * lgWealth(c.id) ** .8 * Math.min(1.6, 2 ** (((c.q || 60) - 86) / 3)) * (((S && S.rich || {})[c.id] || {}).to >= (S && S.season) ? 1.8 : 1);   // steep with the club's standing, as record fees are: Arsenal about 110 million, Freiburg or Hull 20 to 35, Porto 14, Zvezda 2   // Arsenal about 100 million, Porto or Flamengo 20 to 25, Partizan 3
@@ -12189,7 +12190,7 @@ const SP_A = ['Nova', 'Apex', 'Blue Harbour', 'Kestrel', 'Meridian', 'Orbitel', 
 const SP_B = ['Air', 'Energy', 'Bank', 'Motors', 'Telecom', 'Tyres', 'Logistics', 'Insurance', 'Mobile', 'Foods', 'Travel', 'Cloud', 'Pay', 'Homes'];
 const SP_SLOT = { shirt: ['Shirt', 1], sleeve: ['Sleeve', .3], stadium: ['Stadium name', .25] };
 const SP_BON = [['eu', 'qualifying for Europe'], ['top', 'a top-half finish'], ['title', 'winning the league'], ['cup', 'winning a cup']];
-const spBase = () => Math.max(1e6, Math.max(0, (club(me()).q - 62) / 24) ** 2.2 * 6e7 * Math.max(.15, lgWealth() ** .6)) * (1 + ((S.fans ?? 60) - 60) / 250);   // a top club's shirt is worth about £60M a season, a small one's a few million
+const spBase = () => Math.max(1e6, Math.max(0, (club(me()).q - 62) / 24) ** 2.2 * 6e7 * Math.max(.15, lgWealth() ** .6)) * (1 + ((S.fans ?? 60) - 60) / 250) * RVI();   // a top club's shirt is worth about £60M a season, a small one's a few million
 function spOffers(k){
   const r = rng(`spo-${k}-${S.season}-${me()}-${(S.spOffN || 0)}`), base = spBase() * SP_SLOT[k][1];
   return [0, 1, 2].map(i => { const amt = Math.round(base * (.85 + r() * .3) / 5e4) * 5e4, y = 1 + Math.floor(r() * 4), b = SP_BON[Math.floor(r() * SP_BON.length)];
