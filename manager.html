@@ -5431,6 +5431,15 @@ function endSeason(){
     let n = 0; for (const id of ids){ const diff = ids.indexOf(id) - byQ.indexOf(id);
       if (n < 3 && !f.down.includes(id) && diff >= 4 && r() < .35 + diff * .04){ n++; const prevN = coachOf(id); S.vac[id] = { d: S.date, aw: 1, prev: prevN };
         news('club', `${club(id).name} want a new manager`, `${esc(club(id).name)} (${ordinal(ids.indexOf(id) + 1)} in ${esc(theLg(D.lgs[k].league))}) have parted company with <b>${esc(S.vac[id].prev || 'their manager')}</b>. The job is open until the new season starts.`); mgRec(id, prevN); } } }   // the news first, then what his players say of him
+  // and with no reason at all: a manager long in a job moves on now and then (a successful one too), and as the years pass
+  // the men of today stop (the game knows no coach's age: a real name is a little likelier to have retired each season)
+  { const all = [...D.clubs.map(c => c.id), ...Object.values(aw).flatMap(f => f.table.map(x => x[0]))], r = rng(`mgt-${S.seed}-${S.season}`), gone = [];
+    for (const id of all){ if (id === me() || S.vac[id]) continue; const nm = coachOf(id); if (!nm || / manager$/.test(nm)) continue;
+      const since = (S.mgIn || {})[id], yrs = since ? S.season - +since.slice(0, 4) + (since.slice(5) >= '07' ? 0 : 1) : S.season - D.season + 3, champ = id === champ0(id, aw);
+      const p = clamp(.03 + .05 * (yrs - 2), 0, .4) * (champ ? .5 : 1); if (r() >= p) continue;
+      const ret = mgRetired(nm); S.vac[id] = { d: S.date, aw: 1, prev: nm }; if (!ret) S.mgSacked = [...(S.mgSacked || []).filter(x => x.n !== nm), { n: nm, ppm: +clamp(1.1 + ((club(id).q || 70) - 65) * .055, .9, 2.3).toFixed(2), nat: ctryName(club(id)), d: S.date }];
+      if ((club(id).q || 0) >= 80 || LG.has(id)) gone.push(`<b>${esc(nm)}</b> leaves ${esc(club(id).name)} after ${plz(Math.max(1, yrs), 'seasons')}`); }
+    if (gone.length) news('club', 'Managers on the move', `${gone.slice(0, 12).join('. ')}.`); }
   // the other leagues' seasons in one message: champions, cup winners, who went down
   { const E = Object.entries(aw); if (E.length) news('comp', 'Around the leagues', E.map(([k, f]) => `<p><b>${esc(theLg(D.lgs[k].league, 1))}</b>: ${esc(club(f.champ).name)} are champions${f.cup ? `, and ${esc(club(f.cup).name)} won the ${esc((D.lgs[k].cup || {}).name || 'cup')}` : ''}. Down: ${f.down.map(id => esc(club(id).name)).join(', ')}.</p>`).join('')); }
   news('board', 'The season is over', `${esc(club(champ).name)} are champions. You finished ${ordinal(pos)}, against a target of ${ordinal(aim.pos)}. ${verdict} The whole season is in the Season Review, under Competitions.`);
@@ -12636,10 +12645,12 @@ function poachMg(cid){ const c = club(cid); if (!LG.has(cid) || (c.q || 0) < 76 
   const L = D.clubs.filter(x => x.id !== cid && x.id !== me() && !S.vac[x.id] && x.q <= c.q - 2 && x.q >= c.q - 12 && !derbyOf(x.id, cid)).map(x => { const pos = st.findIndex(r => r.id === x.id) + 1; return { x, pos, d: (byQ.indexOf(x.id) + 1) - pos, n: coachOf(x.id) }; })
     .filter(o => o.d >= 3 && o.n && !/ manager$| \(caretaker\)$/.test(o.n) && !((S.mgIn || {})[o.x.id] && daysBetween(S.mgIn[o.x.id], S.date) < 120)).sort((a, b) => b.d - a.d);
   return L.length ? { n: L[0].n, from: L[0].x.id, pos: L[0].pos } : null; }
+const mgRetired = n => !!n && S.season - D.season >= 3 && rng(`mret-${n}`)() < (S.season - D.season - 2) * .07;   /* a real name of today, a little likelier each season to have stopped */
+const champ0 = (id, aw) => { const L = Object.values(aw || {}).find(f => f.table.some(x => x[0] === id)); return L ? L.champ : (S.past && S.past.length ? S.past[S.past.length - 1].champ : null); };
 function mgPick(cid){
   const c = club(cid), busy = new Set(everyClub().map(x => coachOf(x.id))), ctry = ctryName(c), r = rng(`mg-${cid}-${S.date}`);
   const L = (D.managers_free || []).filter(m => m.role === 'Manager').map(m => ({ n: m.n, ppm: m.ppm ?? 1.3, nat: m.nat || '' }))
-    .concat(S.mgSacked || []).filter(m => !(m.d && daysBetween(m.d, S.date) < 120)).filter(m => !busy.has(m.n) && m.n !== S.manager && m.n !== ((S.vac || {})[cid] || {}).prev && !((S.mgLeft || {})[cid] || []).some(x => x.n === m.n && S.season - x.s < 3));   // nor one this club let go in the last three seasons
+    .concat(S.mgSacked || []).filter(m => !(m.d && daysBetween(m.d, S.date) < 120) && !mgRetired(m.n)).filter(m => !busy.has(m.n) && m.n !== S.manager && m.n !== ((S.vac || {})[cid] || {}).prev && !((S.mgLeft || {})[cid] || []).some(x => x.n === m.n && S.season - x.s < 3));   // nor one this club let go in the last three seasons
   const want = clamp(1.05 + ((c.q || 70) - 65) * .055, .9, 2.3);
   const best = L.map(m => ({ m, s: -Math.abs(m.ppm - want) - (m.ppm > want + .5 ? .3 : 0) + (m.nat === ctry ? .35 : 0) + r() * .35 })).sort((a, b) => b.s - a.s)[0];
   if (best && best.s > -.6){ S.mgSacked = (S.mgSacked || []).filter(x => x.n !== best.m.n); return best.m.n; }
