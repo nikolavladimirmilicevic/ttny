@@ -1787,3 +1787,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A new job starts new books: the season's gate, TV money, wages and running costs, and the board's wage budget, are the new club's own (after a move in mid-season the old club's income had set the new club's wage budget).
 
 - Academy names: each youngster gets a name no man in the game already has (no second Ognjen Milosevic in the national side, no boy named after a real star), and the name lists per country are three to five times longer.
+- Longer name lists for Montenegrin, Bosnian and Macedonian youngsters too.
