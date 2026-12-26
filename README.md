@@ -1783,3 +1783,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The club's money grows with the game's: tickets, TV money and sponsorship rise with the transfer market (about seven tenths as fast), so wages and fees that inflate over a long career are still paid from income that keeps up.
 - European and other prize money grows with the market too (the revenue index).
 - The press's predictions and the board's expected place (at home and abroad) weigh last season as this game played it, not the real season before the game began.
+- Ticket prices and sponsorship follow the club's standing (what it was, and a third of what it has become since), so a few strong seasons no longer let a mid-sized club charge like the biggest. Tickets abroad cost a little less against England than before.
