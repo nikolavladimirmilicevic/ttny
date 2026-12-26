@@ -4340,7 +4340,8 @@ function euEntrants(){
     E.comps.forEach((c, ci) => c.teams.filter(id => ok(id) && !hold.has(id) && !qset.has(id) && !game.has(ctry(id))).forEach(id => slots.push({ c: ctry(id), k: c.k, r: -1, p: 'LP', pr: ci * 10 })));
     Qd.entrants.filter(e => ok(e.id) && !game.has(ctry(e.id))).forEach(e => slots.push({ c: ctry(e.id), k: e.k, r: EUQ_S.indexOf(e.r), p: e.p === 'CH' ? 'CH' : 'MP', pr: EU_KEYS.indexOf(e.k) * 10 + 5 - EUQ_S.indexOf(e.r) + (e.p === 'CH' ? 0 : .5) }));
     const by = {}; for (const s of slots) (by[s.c] = by[s.c] || []).push(s);
-    for (const [cc, L] of Object.entries(by)){
+    // a European club the data gives no country: its place is not handed to some club elsewhere with none either (Al-Hilal had found its way into the Champions League)
+    for (const [cc, L] of Object.entries(by)){ if (!cc || cc === 'undefined' || cc === 'null') continue;
       const pool = everyClub().filter(x => x.ctry === cc && !taken.has(x.id) && ok(x.id) && (squadOf(x.id) || []).length >= 11).map(x => ({ id: x.id, v: (x.q || 60) + (r() - .5) * 5 })).sort((a, b) => b.v - a.v);
       L.sort((a, b) => a.pr - b.pr).forEach((s, i) => { const x = pool[i]; if (!x) return; taken.add(x.id); if (s.r < 0) out[s.k].push(x.id); else entrants.push({ id: x.id, k: s.k, r: s.r, p: s.p }); }); } }
   // the league-phase places qualifying will fill: held for now by the strongest entrants of the rounds that feed them
@@ -4352,7 +4353,9 @@ function euEntrants(){
   for (const k of EU_KEYS){ const H = new Set(Object.entries(holders).filter(([b]) => b.startsWith(k + '|')).flatMap(([, L]) => L));
     while (out[k].length > 36){ const L = out[k].filter(id => !H.has(id)).sort((a, b) => club(a).q - club(b).q); out[k].splice(out[k].indexOf(L[0]), 1); }
     if (out[k].length < 36){ const inAll = new Set([...EU_KEYS.flatMap(x => out[x]), ...entrants.map(e => e.id)]);
-      out[k].push(...[...EU].filter(id => !inAll.has(id) && ok(id)).sort((a, b) => club(b).q - club(a).q).slice(0, 36 - out[k].length)); } }
+      // from Europe only: the European set also holds the clubs the game knows from elsewhere (Al-Hilal had filled a Champions League place)
+      const uefa = new Set([...E.comps.flatMap(c => c.teams), ...((Qd && Qd.entrants) || []).map(e => e.id), ...LG].map(id => club(id) && club(id).ctry).filter(Boolean));
+      out[k].push(...[...EU].filter(id => !inAll.has(id) && ok(id) && uefa.has(club(id).ctry)).sort((a, b) => club(b).q - club(a).q).slice(0, 36 - out[k].length)); } }
   out.entrants = entrants; out.holders = holders;
   return out;
 }

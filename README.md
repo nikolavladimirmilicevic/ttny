@@ -1747,3 +1747,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Your assistant misjudges men by less, and a keeper least: Liverpool no longer start their fourth-choice keeper.
 - A new contract from the board pays what your reputation is worth now, not just a rise on your first wage.
 - Your director of football covers a position left with one man (a lone right-back), not just a thin line.
+- The European competitions are filled from Europe only (Al-Hilal had found a Champions League place).
