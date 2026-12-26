@@ -1758,3 +1758,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - No two men with one shirt number: a player on loan from the data, or one who joins another club, gets a free number when his own is taken there (Juventus had two number 27s).
 - Young players far below the top now learn faster: a 16-year-old from the academy grows two or three points a year, not one. The best youngsters grow as before, and the scouts' and the assistant's projections follow the same curve.
 - Retirements: the summer's "to retire" news and the retirements themselves now follow one rule (they could disagree). A man still good enough for a big club plays on a little longer, a fading one stops sooner.
+- Clubs abroad: a youngster who outgrows his club (a Djurgården or Miami player at 86) now grows only a third as fast past the club's level, as he would have been sold on. After four seasons the world had twice as many top players at such clubs as at the start.
+- Loans and surplus men: a club's academy boys no longer count when the game asks whether it has room for one more.
