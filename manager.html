@@ -3647,13 +3647,18 @@ function prospectWord(p){
   const proj = projTo(ovrNow(p), 24 - p.age, potOf(p)) + noise, lg = club(me()).q;
   return proj >= lg + 8 ? 'Could become one of the best players in the league.' : proj >= lg + 2 ? 'Has it in him to be a first-team regular here.' : proj >= lg - 5 ? 'Should make a useful squad player.' : proj >= lg - 12 ? 'Might make it at a lower level.' : 'Unlikely to make the grade.';
 }
+/* another club's youngster grows with his club: past its level (its strength from the data, three points on) the climb
+   slows to a third, so Mladost's academy does not turn out a squad of 77s. The best of them move on to bigger clubs and
+   grow on there (as abroad, euApply). Your own players grow by your training, not by this */
+const clubLimF = p => { const lim = id => { const c = id && club(id); return c ? Math.max(c._q0 ?? c.q, c.q) + 3 : 0; }, lo = S.loans && S.loans[p.id];
+  const L = Math.max(lim(p.club), lo ? lim(lo.from) : 0); return !L || ovrNow(p) < L ? 1 : .3; };   // a loanee grows by the club that owns him
 function trainWeek(wk){
   const keys = Object.keys(ATTR_NAME), reg = trainReg(), AW = awayClubs();
   for (const p of D.players.concat((D.pool || []).filter(x => AW.has(x.club)))){ const q = ps(p.id), rr = rng(`${S.seed}-${p.id}-${wk}`), age = p.age, mine = p.club === me(), gk = p.prim === 'GK';
     if (q.away && S.date <= q.away) continue;   // with his country
     const grow = age <= 19 ? .6 : age <= 21 ? .4 : age <= 24 ? .2 : age <= 26 ? .06 : age <= 27 ? .02 : age <= 29 ? -.04 : age <= 31 ? -.28 : age <= 33 ? -.5 : -.7;   /* a year at 30 or 31 costs about a point, at 32 or 33 about two (pace and stamina first): men in their thirties had held their level for years */
     // the nearer the top, the slower the climb: a youngster at 81 still grows, at 90 at half the pace, past 94 hardly at all
-    const top = grow > 0 ? clamp((97 - ovrNow(p)) / 18, .06, 2) : 1;   /* and the further below, the quicker: a 16-year-old at 55 has a lot to learn and learns it fast */
+    const top = (grow > 0 ? clamp((97 - ovrNow(p)) / 18, .06, 2) : 1) * (grow > 0 && !mine ? clubLimF(p) : 1);   /* and the further below, the quicker: a 16-year-old at 55 has a lot to learn and learns it fast */
     const R = gk ? reg.gk : reg.out, parts = Object.keys(R).filter(k => k !== 'gk' || gk), tot = parts.reduce((t, k) => t + R[k], 0);
     const load = mine ? tot / Math.max(1, parts.length) : 2;   // 0 to 3
     const coach = mine ? .85 + coachLevel(gk) * .015 : 1;          // a 10/20 staff: 1.0; 20/20: 1.15
@@ -5353,7 +5358,7 @@ function yearDrift(){
   for (const p of D.pool.concat(D.fa || [])){ if (!p || seen.has(p.id) || tr.has(p.id) || EUP.has(p.id) || (p.club && AW.has(p.club)) || String(p.id).startsWith('x:')) continue; seen.add(p.id);
     const a = p.age, r = rng(`yd-${p.id}-${S.season}`)();
     let g = a <= 19 ? .8 + r * 1.2 : a <= 21 ? .5 + r : a <= 24 ? .2 + r * .8 : a <= 27 ? -.15 + r * .4 : a <= 30 ? -.5 + r * .5 : a <= 32 ? -1.4 + r * .8 : -2.2 + r * 1.2;
-    if (g > 0) g *= potOf(p) * clamp((97 - ovrNow(p)) / 18, .06, 2);
+    if (g > 0) g *= potOf(p) * clamp((97 - ovrNow(p)) / 18, .06, 2) * clubLimF(p);
     const v = Math.round(((S.yd[p.id] || 0) + g) * 10) / 10; if (v) S.yd[p.id] = v; else delete S.yd[p.id]; }
 }
 function newSeason(){

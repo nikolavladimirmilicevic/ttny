@@ -1793,3 +1793,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Retiring from international football: from 32 a man who has played for his country may stop (more likely the older he is, less for a star). He plays on for his club, and the summer news lists the best known.
 - A player who has retired from international football says so on his International tab (no call-up button).
 - Two new grievances of one player on the same day make one "wants a word" item, not two.
+- Another club's youngster grows with his club: past its level (plus three) the climb slows to a third, so small clubs no longer fill up with home-grown 75s and the leagues keep their spread. A loanee grows by the club that owns him. Your own players are unchanged.
