@@ -702,6 +702,37 @@ CM_MAX = int(os.environ.get('CM_MAX', '60'))           # its calls per run at mo
 CM_STATS_MAX_AGE = 14                                  # days between a club's season-stats refreshes
 
 
+def unswap_lineups(lu, pst, squads):
+    """The API now and then files a match's two starting XIs under each other's team (Atalanta's XI as Juventus's):
+    every starter then 'played for' the other club, and the Draft's chemistry linked De Ketelaere with Vlahovic. The
+    match's player stats (pst, which name each man's team) or, without them, today's squads show it: when most of each
+    side's XI belongs to the other side, the two are swapped back. Returns how many matches were fixed."""
+    R = {k: set(v.get('p') or []) for k, v in (squads or {}).items() if isinstance(v, dict)}
+    n = 0
+    for fid, s in (lu or {}).items():
+        if not isinstance(s, dict) or len(s) != 2:
+            continue
+        (a, A), (b, B) = s.items()
+        if not isinstance(A, dict) or not isinstance(B, dict):
+            continue
+        xa = [x[0] for x in A.get('xi') or [] if x]
+        xb = [x[0] for x in B.get('xi') or [] if x]
+        if len(xa) < 7 or len(xb) < 7:
+            continue
+        P = (pst or {}).get(fid) or {}
+        def side_of(pid):
+            e = P.get(str(pid))
+            if e and len(e) > 2 and e[2] is not None:
+                return str(e[2])
+            return a if pid in R.get(a, ()) and pid not in R.get(b, ()) else b if pid in R.get(b, ()) and pid not in R.get(a, ()) else None
+        ta = [side_of(p) for p in xa]
+        tb = [side_of(p) for p in xb]
+        if ta.count(b) >= 6 and ta.count(a) <= 1 and tb.count(a) >= 6 and tb.count(b) <= 1:
+            lu[fid] = {a: B, b: A}
+            n += 1
+    return n
+
+
 def last_starts(fx, lu):
     """Each player's last start, for which club, and how often he starts in each position (from the lineups' grid)."""
     import cm_model
@@ -2423,6 +2454,9 @@ def main():
         fetch_recent_days(top | {int(k) for k in extra}, fx, meta)
         log('4/6 Line-ups')
         fetch_lineups(top, fx, lu, evs, pst, subs=subs)
+        k = unswap_lineups(lu, pst, load('squads', {}))
+        if k:
+            log(f'  {k} line-ups the API had filed under the other team, swapped back')
         core_done = True
         log('5/6 Rosters')
         fetch_squads(top_ids, squads, people)
