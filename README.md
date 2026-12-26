@@ -1782,3 +1782,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A club's strength follows its squad: each summer half way to the mean of its best fourteen men (what it was at the start). Ten seasons on, the board's target, the press's tips, the market and the managers' merry-go-round judge Crvena Zvezda by the side it has, not by the one of 2026. A league's money stays what it was.
 - The club's money grows with the game's: tickets, TV money and sponsorship rise with the transfer market (about seven tenths as fast), so wages and fees that inflate over a long career are still paid from income that keeps up.
 - European and other prize money grows with the market too (the revenue index).
+- The press's predictions and the board's expected place (at home and abroad) weigh last season as this game played it, not the real season before the game began.
