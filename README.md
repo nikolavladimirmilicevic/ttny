@@ -1748,3 +1748,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A new contract from the board pays what your reputation is worth now, not just a rise on your first wage.
 - Your director of football covers a position left with one man (a lone right-back), not just a thin line.
 - The European competitions are filled from Europe only (Al-Hilal had found a Champions League place).
+- National sides count their home-based men in small leagues for less, and a nation without a value keeps the level of its real league: San Marino no longer tops a Nations League group.

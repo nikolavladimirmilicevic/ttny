@@ -1575,11 +1575,14 @@ const ntWorld = () => Object.keys(NT_CONF()).filter(n => !NT_OUT.has(n));
 const NTQ_C = new Map();   // a nation's strength, worked out once a day
 ntQ = function(n){
   const ck = (S && S.date) + ':' + CLUBV, c0 = NTQ_C.get(n); if (c0 && c0.k === ck) return c0.v; const v0 = ntQ0(n); NTQ_C.set(n, { k: ck, v: v0 }); return v0; };
+// a man's level for his country: the rating of a man in a small league reads high against those abroad (Gibraltar's
+// champions are rated as if they played in a middling league), so a national side counts its home-based men for less
+const ntOvr = p => { const o = ovrNow(p); if (!p.club || !C.has(p.club)) return o; const w = lgWealth(p.club); return o - Math.max(0, (.3 - w) / .3) * 11; };
 function ntQ0(n){
-  const L = (NT_POOL().get(n) || []).map(p => ovrNow(p)).sort((a, b) => b - a), v = ntVal(n), lg = (S && S.nl2 && nlLeague2(n)) || nlLeague(n);
-  const base = v ? 56.6 + 4.1 * Math.log(Math.max(.05, v)) : ({ A: 80.5, B: 73, C: 66, D: 60 }[lg] || 57);
+  const L = (NT_POOL().get(n) || []).map(p => ntOvr(p)).sort((a, b) => b - a), v = ntVal(n), lg = (() => { for (const [g, G] of Object.entries(NL26)) if (G.includes(n)) return g[0]; return nlLeague(n); })();   // a nation without a value: its level as the real 2026/27 Nations League has it, not the league its results here have taken it to (San Marino had climbed on its own promotion)
+  const base = v ? 56.6 + 4.1 * Math.log(Math.max(.05, v)) : ({ A: 80.5, B: 73, C: 65, D: 58 }[lg] || 57);
   if (L.length < 11) return base;
-  const top = L.slice(0, 11), pq = top.reduce((t, x) => t + x, 0) / top.length, w = Math.min(.5, L.length / 40);
+  const top = L.slice(0, 11), pq = top.reduce((t, x) => t + x, 0) / top.length, w = Math.min(v ? .5 : .8, L.length / (v ? 40 : 25));   // without a value to go by, the men themselves count for more
   return w * pq + (1 - w) * base;
 }
 // the national colours of the rest of the world, the ones the game has players of
