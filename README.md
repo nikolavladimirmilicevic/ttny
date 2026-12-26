@@ -1745,3 +1745,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Clubs keep a man worth real money rather than let his contract run out, and the best free agents find a club within weeks.
 - Your director of football signs at most five men in a summer and two in January, and AI clubs go for the best man they can afford.
 - Your assistant misjudges men by less, and a keeper least: Liverpool no longer start their fourth-choice keeper.
+- A new contract from the board pays what your reputation is worth now, not just a rise on your first wage.
