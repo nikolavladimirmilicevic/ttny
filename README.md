@@ -1827,3 +1827,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Records on a phone: the season awards put the season and the award in one column and wrap the names, and the champions' cups wrap, so nothing runs off the screen.
 - Data: a coach whose name the API writes another way (Almería's Xavier García Pimienta as 'Javier Garcia Pimienta Francisco') keeps Transfermarkt's name, and his career is found under either.
 - The dressing room's hierarchy and social groups list full names too.
+- Values: a man priced low by the data catches up with his level as the seasons go by (an eighth of the way a year, up to three fifths), and one who has grown a lot in the game is priced more by what he is now. On the first day every value is still Transfermarkt's, and a star priced above his level keeps his name. In a 2031 save Ndjantou (91 at 22) goes from 11m to 45m and Riedl (88 at 21) from 34m to 62m, while the top of the market stays where it was.

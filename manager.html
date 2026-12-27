@@ -957,7 +957,17 @@ function valCalc(p){
   if (q && (q.apps || 0) >= 25) kb += .05;   // a regular, game after game, is worth more than the same man on the bench
   if (!valCalc.struct) k += kb + (vf ? (vf.b || 0) * .5 : 0);   // valFold asks for the value without the form (struct)   // this season's form, and half of last season's (the market remembers a good year, it does not add them up)
   if (k > 0 && p.club && D.lgs && typeof lgWealth === 'function'){ try { const w = lgWealth(p.club); if (w < 1) k *= .7 + .3 * Math.sqrt(w); } catch (e) {} }   // a rise in a small league is priced lower: the market waits for him to do it in a big one
-  let v = v0 * Math.exp(Math.max(-3, Math.min(3, k))); { const base = Math.max(v0, 120); if (v > base) v = base * Math.pow(v / base, .45); }   // the market has a ceiling: past about 120m (or his own starting value) a rise counts far less
+  let v = v0 * Math.exp(Math.max(-3, Math.min(3, k)));
+  /* a man who has grown a lot in the game is priced more and more by what he is now (the market's curve for his level
+     and age) and less by what the data said of the unproven boy he was: a 72 at 18 worth 1m who is 88 at 21 is not
+     worth 11m. From two points of growth on, up to four fifths of the way at seventeen points */
+  { const tg = dev + ((S.yd && S.yd[p.id]) || 0), yrs = Math.max(0, S.season - D.season), wg = tg > 2 ? Math.min(.8, (tg - 2) / 15) : 0;
+    if ((wg > 0 || yrs > 0) && !valCalc.raw){ let cv = Math.exp(-12.9 + VB[0] * (p.ovr + Math.max(0, tg)) + VB[1] * p.age + VB[2] * p.age * p.age);
+      if (p.club && D.lgs && typeof lgWealth === 'function'){ try { const wl = lgWealth(p.club); if (wl < 1) cv *= .5 + .5 * wl; } catch (e) {} }
+      // and, season by season, a man the data priced below his level catches up (the market sees what he does): an eighth a year, up to three fifths. A star priced above the curve keeps his name
+      const w = Math.max(wg, cv > v ? Math.min(.6, yrs * .12) : 0);
+      if (w > 0) v = Math.exp((1 - w) * Math.log(Math.max(v, .03)) + w * Math.log(Math.max(cv, .03))); } }
+  { const base = Math.max(v0, 120); if (v > base) v = base * Math.pow(v / base, .45); }   // the market has a ceiling: past about 120m (or his own starting value) a rise counts far less
   return +Math.max(.03, v).toFixed(2);
 }
 function valInstall(p){
