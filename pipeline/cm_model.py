@@ -249,11 +249,15 @@ def _display(e, pid):
     return sq or e.get('n') or str(pid)
 
 
+AGE_REF = None   # the day ages are counted on: the 1st of July the game's season starts (build sets it), else today
+
+
 def age_of(e, today):
-    """Age today from his date of birth; the API's age (counted at the season's start) when we do not have it."""
+    """Age on the day the game starts (1 July of the season) from his date of birth: the game adds a year each summer, so a man
+    born in October is 25 at the start, not the 26 he is by December; the API's age when we do not have the date."""
     bd = e.get('bd')
     if bd:
-        b, t = datetime.date.fromisoformat(bd[:10]), datetime.date.fromisoformat(today)
+        b, t = datetime.date.fromisoformat(bd[:10]), datetime.date.fromisoformat(AGE_REF or today)
         return t.year - b.year - ((t.month, t.day) < (b.month, b.day))
     a = e.get('age')
     return a if a and 14 <= a <= 45 else 25   # the API now and then gives a year in place of an age
@@ -590,6 +594,7 @@ def make_attrs(pid, pos, pos_list, o, ht, wt, age, z, rnd, p=None):
 
 def build(world, people, squads, cm, cm_fx, kits, alias, season, today, lastseen=None, fixes=None):
     """cm.json as a dict, or None while the league's clubs are not all in."""
+    global AGE_REF; AGE_REF = f'{int(season)}-07-01' if season else None
     teams = cm.get('teams') or []
     if not teams:
         return None

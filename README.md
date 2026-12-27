@@ -1810,3 +1810,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A loan between two other clubs that went well (a regular, not needed back home) ends in a sale about a third of the time, as many loans have an option: Elliott stays at Valencia, Badiashile at Napoli.
 - The data's loans at the European clubs count too: ter Stegen is at Ajax on loan from Barcelona and goes back in the summer, Onana from Trabzonspor to Man Utd.
 - Every foreign club keeps two keepers: one left short (its number one back from a loan to Barcelona, a man retired) gets a stand-in, the same man each time the game builds the squad.
+- Data: ages are counted on 1 July of the season, the day the game starts (the game adds a year each summer), not on the day of the update: a man born in October is 25 at the start, not the 26 he is by December.
