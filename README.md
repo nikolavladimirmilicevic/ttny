@@ -1831,3 +1831,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The assistant's word on a young man already in your side speaks of staying there ('Already a first-team regular, and has it in him to stay one'), not of making it.
 - A player's development: months read 'Jun 2030' (not 'Jun 30', a day), the chart's axis 'Aug ’29', and averages have one decimal.
 - Who a player likes is listed with full names.
+- A club down to one keeper (Strasbourg, whose data has only Piekutowski) signs the best free keeper of about its level within the week, and the news says why.
