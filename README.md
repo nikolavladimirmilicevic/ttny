@@ -1805,3 +1805,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A youngster's first value follows the same market curve as the real players (rating and age), so a home-grown 76 at 21 is worth what a bought one is, not three times as much. The market index never falls below its start.
 - A second-tier club buying a squad man no longer takes a club's second keeper.
 - Players the data lists at the club they are on loan at (a Partizan youngster at Teleoptik, a Liverpool one at Levante) are now loans in the game: their careers say who owns them, and they go back in the summer. About 270 of them at the start.
+- Data: a European club's player gets his age from his date of birth when the API has it (the squad list's age can be a season old).

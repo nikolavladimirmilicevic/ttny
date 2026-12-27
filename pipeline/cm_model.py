@@ -2071,6 +2071,9 @@ def build_europe(world, out_players, clubs, kits, alias, today, people=None, oth
             w = p.get('w') if p.get('tm') else (p if p.get('lvl') is not None else None)
             pl, sh = api_positions(prim, w, ((lastseen or {}).get(p['id']) or [None, None, {}])[2] if p['id'] > 0 else {})
             ht = p.get('ht') or (w or {}).get('ht')
+            # his age from his date of birth when the API's people have it (the squad list's age can be a season old: ter Stegen 33, not 34)
+            pe = (people or {}).get(str(p['id'])) if p['id'] > 0 else None
+            if pe and pe.get('bd'): p['age'] = age_of(pe, today)
             a, r, style = make_attrs(p['id'], prim, pl, ovr, ht, None, p.get('age') or 26, lambda m: 0.0, random.Random(f"cm-{p['id']}"))
             eur = p.get('eur') or (TM_FACTS.get(str(p['id'])) or {}).get('eur')   # a value a Transfermarkt page gave
             val = (round(eur / 1.17, 1) if eur >= 1.17 else round(max(.05, eur / 1.17), 2)) if eur else round(max(.3, 2 ** ((ovr - 70) / 4)), 1)
