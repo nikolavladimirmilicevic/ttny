@@ -1816,3 +1816,6 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The Transfers page counts and lists this season's moves only (it had counted every season kept since the start under 'moves this season').
 - The league's live awards table uses the names the season's awards have (Player of the Season, Young Player of the Season) and shows the Playmaker too.
 - A group or league table with games played always shows its D column (a World Cup group with no draws had lost it).
+- A youngster you sign from another club (an academy man there) joins your first team: he no longer counts as a reserve, so he does not ask for 'his chance' while he plays every week. An older save puts such signings right on the first day.
+- Lists of names (the leaders in the team meeting, the injured, the Team of the Season news) use full names, as the short 'Mendes, N' form read as two people.
+- The U21 table shows a plus before a positive goal difference.
