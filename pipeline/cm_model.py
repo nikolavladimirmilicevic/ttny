@@ -1255,6 +1255,10 @@ def apply_staff_api(out, coaches, fx, lu, today):
     sur = lambda n: _fold(n).replace('.', ' ').split()[-1] if n and _fold(n).split() else ''
     # the same surname, also where a letter got lost on the way ('Hoeneß' read as 'Hoeneb' in a line-up)
     same = lambda a, b: a == b or (min(len(a), len(b)) >= 4 and (a.startswith(b) or b.startswith(a)))
+    # one man under two spellings: either name's surname among the other's words ('Xavier García Pimienta' and the API's
+    # 'Javier Garcia Pimienta Francisco', whose last word is his first name)
+    toks = lambda n: _fold(n or '').replace('.', ' ').split()
+    same_man = lambda a, b: bool(a and b) and (same(sur(a), sur(b)) or (len(sur(a)) >= 4 and sur(a) in toks(b)) or (len(sur(b)) >= 4 and sur(b) in toks(a)))
     for S_ in secs:
         for c in S_.get('clubs') or []:
             tid = c['crest'] if c['id'] >= 100000 and c.get('crest') else c['id']; x = T.get(str(tid)) or {}   # a club of ours by its API team
@@ -1279,9 +1283,9 @@ def apply_staff_api(out, coaches, fx, lu, today):
             else:
                 c.pop('gone', None)
             d, n = max(cands, key=lambda t: t[0] or '')
-            if n and (not c.get('coach') or (d and not same(sur(n), sur(c.get('coach'))) and d > (best[0] or ''))):
+            if n and (not c.get('coach') or (d and not same_man(n, c.get('coach')) and d > (best[0] or ''))):
                 c['coach'] = n; c.pop('coach_until', None) if n != tm.get('n') else None
-            k = next((k for k in x.get('c') or [] if c.get('coach') and same(sur(k['n']), sur(c['coach']))), None)
+            k = next((k for k in x.get('c') or [] if c.get('coach') and same_man(k['n'], c['coach'])), None)
             if k:
                 car = [[j[1], (j[2] or '')[:4], (j[3] or '')[:4]] for j in sorted(k['car'], key=lambda j: j[2] or '') if j[1]]
                 tr = (TR.get(str(k['id'])) or {}).get('l') or []

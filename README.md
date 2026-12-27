@@ -1825,3 +1825,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The Transfers page shows the latest 250 moves of the season, with a button for the rest (a full season ran to thousands of rows).
 - Home and the national side's page put a number after a short name in brackets (Ndjantou, Q (18 goals)), as 'Ndjantou, Q, 18' read as a list.
 - Records on a phone: the season awards put the season and the award in one column and wrap the names, and the champions' cups wrap, so nothing runs off the screen.
+- Data: a coach whose name the API writes another way (Almería's Xavier García Pimienta as 'Javier Garcia Pimienta Francisco') keeps Transfermarkt's name, and his career is found under either.
