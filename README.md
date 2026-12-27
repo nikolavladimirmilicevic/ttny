@@ -1823,3 +1823,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A club's transfer history says 'contract ended' or 'released' for a man who left without a club, not 'to Free agent'.
 - Player ratings after a match list the starting eleven first and then the men who came on, marked (sub). Matches played before this update show everyone as before.
 - The Transfers page shows the latest 250 moves of the season, with a button for the rest (a full season ran to thousands of rows).
+- Home and the national side's page put a number after a short name in brackets (Ndjantou, Q (18 goals)), as 'Ndjantou, Q, 18' read as a list.
