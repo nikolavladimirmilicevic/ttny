@@ -868,7 +868,7 @@ def build(world, people, squads, cm, cm_fx, kits, alias, season, today, lastseen
         _eu = build_europe(world, out_players, clubs, kits, alias, today, people, lastseen=lastseen, other_lg={c['full']: c['id'] for L in _lgs.values() for c in L.get('clubs', [])})
         if _eu and _eu['comps']:
             extra['europe'] = _eu
-        _cw = build_cwc(out_players + ((_eu or {}).get('players') or []) + [x for k, L in _lgs.items() if k != 'SRB' for x in L.get('players') or []], today, clubs)   # Serbia's players are no templates for the Club World Cup's (its pool as before Serbia was played)
+        _cw = build_cwc(out_players + ((_eu or {}).get('players') or []) + [x for k, L in _lgs.items() if k != 'SRB' for x in L.get('players') or []], today, clubs, people)   # Serbia's players are no templates for the Club World Cup's (its pool as before Serbia was played)
         if _cw:
             extra['cwc'] = _cw
     except Exception:   # the cups are an extra: the league is built whatever happens here
@@ -2141,7 +2141,7 @@ def _value_scale(clubs):
     return q_of
 
 
-def build_cwc(out_players, today, clubs_lg=None):
+def build_cwc(out_players, today, clubs_lg=None, people=None):
     """The Club World Cup's shape (groups, dates, bracket) from its 2025 edition, its clubs from outside Europe with
     their squads (fetched by update.py into data/cache/cwc.json), and the honours (2025 winners, the 2026 Super Cup)."""
     try:
@@ -2198,6 +2198,7 @@ def build_cwc(out_players, today, clubs_lg=None):
             tpl = min(pool, key=lambda x: (abs(x['ovr'] - ovr), x['id'])); drop = tpl['ovr'] - ovr
             a = {kk: max(40, min(99, int(round(v - drop * (1 if (kk in GK_KEYS) == gk else .6) + (rr.random() - .5) * 6)))) for kk, v in tpl['a'].items()}
             rp = {kk: max(30, min(99, v - drop)) for kk, v in tpl['r'].items()}; rp[prim] = ovr
+            if not d[1] and (people or {}).get(str(p[0]), {}).get('bd'): d = [d[0], people[str(p[0])]['bd'][:10], d[2], d[3]]   # the date of birth from the API's people when the club page lacks it
             age = age_of({'bd': d[1]}, today) if d[1] else (p[2] if p[2] and 15 <= p[2] <= 45 else 26)
             # the squad list's name ('Alex Sandro'); for an initial, the first name from the player pages ('E. Pulgar' -> 'Erick Pulgar')
             nm = (d[3].split(' ')[0] + ' ' + re.sub(r'^\w\.\s*', '', p[1])) if d[3] and re.match(r'^\w\.', p[1] or '') else (p[1] or d[3])
