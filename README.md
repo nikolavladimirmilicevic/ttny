@@ -1807,3 +1807,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Players the data lists at the club they are on loan at (a Partizan youngster at Teleoptik, a Liverpool one at Levante) are now loans in the game: their careers say who owns them, and they go back in the summer. About 270 of them at the start.
 - Data: a European club's player gets his age from his date of birth when the API has it (the squad list's age can be a season old).
 - A player you have on a loan from the data (no option agreed) can be asked about: his club either wants him back (a man who would play for them) or names a price, which becomes his option to buy. Once a season, while the window is open.
+- A loan between two other clubs that went well (a regular, not needed back home) ends in a sale about a third of the time, as many loans have an option: Elliott stays at Valencia, Badiashile at Napoli.
