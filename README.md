@@ -1834,3 +1834,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A club down to one keeper (Strasbourg, whose data has only Piekutowski) signs the best free keeper of about its level within the week, and the news says why.
 - Faster late in a career: the foreign clubs' squads are built in one pass, and the scouts' region reports test age and level before the asking price. A month in a 2034 save goes from about 20 to 15 seconds.
 - The January window is quieter: the other clubs make fewer deals a day and spend less on each (in a long game January had come to half of the summer's money, with as many 50m moves). In a test January the deals fell from 61 to 32.
+- Season Review: the Team of the Season is one line of eleven names, the promoted clubs one line, and a man who has since left the game keeps his name (it showed a dash).
