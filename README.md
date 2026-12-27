@@ -1815,3 +1815,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Records: a season's Team of the Season is one line with its eleven names, not eleven rows.
 - The Transfers page counts and lists this season's moves only (it had counted every season kept since the start under 'moves this season').
 - The league's live awards table uses the names the season's awards have (Player of the Season, Young Player of the Season) and shows the Playmaker too.
+- A group or league table with games played always shows its D column (a World Cup group with no draws had lost it).
