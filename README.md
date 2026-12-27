@@ -1837,3 +1837,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Season Review: the Team of the Season is one line of eleven names, the promoted clubs one line, and a man who has since left the game keeps his name (it showed a dash).
 - Manager awards won in the game show the coach's flag, as the real years do.
 - Values: a second, firmer ceiling past 200m. An older save had lifted Yamal to 408m at 28 (now 248m), and in a new game he tops out near 210m.
+- A club whose list has run long with youngsters (36 and more, as Čukarički's 41) sends some of them out on loan too, not only the big clubs: in a test season Čukarički went from 44 in January to 39.
