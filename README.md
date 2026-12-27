@@ -1832,3 +1832,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A player's development: months read 'Jun 2030' (not 'Jun 30', a day), the chart's axis 'Aug ’29', and averages have one decimal.
 - Who a player likes is listed with full names.
 - A club down to one keeper (Strasbourg, whose data has only Piekutowski) signs the best free keeper of about its level within the week, and the news says why.
+- Faster late in a career: the foreign clubs' squads are built in one pass, and the scouts' region reports test age and level before the asking price. A month in a 2034 save goes from about 20 to 15 seconds.
