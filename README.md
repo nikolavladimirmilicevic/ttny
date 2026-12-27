@@ -1819,3 +1819,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A youngster you sign from another club (an academy man there) joins your first team: he no longer counts as a reserve, so he does not ask for 'his chance' while he plays every week. An older save puts such signings right on the first day.
 - Lists of names (the leaders in the team meeting, the injured, the Team of the Season news) use full names, as the short 'Mendes, N' form read as two people.
 - The U21 table shows a plus before a positive goal difference.
+- Short names keep the whole surname with lo, la, del, della, du, von, do, das and al (Lo Celso, G, not Celso, G).
+- A club's transfer history says 'contract ended' or 'released' for a man who left without a club, not 'to Free agent'.
