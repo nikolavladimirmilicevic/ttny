@@ -1813,3 +1813,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Data: ages are counted on 1 July of the season, the day the game starts (the game adds a year each summer), not on the day of the update: a man born in October is 25 at the start, not the 26 he is by December.
 - A big club (82 and up) does not sell one of its best nine under 30 to another club in a normal deal: Man City no longer let Foden, Gvardiol, Doku and Dias go in the first year.
 - Records: a season's Team of the Season is one line with its eleven names, not eleven rows.
+- The Transfers page counts and lists this season's moves only (it had counted every season kept since the start under 'moves this season').
+- The league's live awards table uses the names the season's awards have (Player of the Season, Young Player of the Season) and shows the Playmaker too.
