@@ -8902,9 +8902,9 @@ function aiWeekBuy(){
   for (const c of [...D.clubs, ...awayKs().flatMap(k => topOf(k).map(id => club(id)))]){ if (!c || c.id === me()) continue;
     const t0 = S.tac[c.id], t = t0 && (t0.xi || []).filter(id => id && P.get(id) && P.get(id).club === c.id).length >= 10 ? t0 : readyTactic(c.id), sl = slotsOf(t), xi = (t.xi || []).map((id, i) => [P.get(id), sl[i] && sl[i][0]]).filter(([p, pos]) => p && pos && pos !== 'GK' && p.club === c.id);   /* its last side will do: picking a new one for every club each week was the slowest part of the market */
     if (xi.length < 9) continue;
-    const wealth = lgWealth(c.id), q = c.q || 70; if (Math.random() > .25 + .1 * Math.min(2, wealth)) continue;
+    const wealth = lgWealth(c.id), q = c.q || 70, jan = +S.date.slice(5, 7) <= 3; if (Math.random() > (.25 + .1 * Math.min(2, wealth)) * (jan ? .5 : 1)) continue;   // the winter window is the quieter one: half the clubs look, and for less (a January spend is about a fifth of the summer's)
     const [w, pos] = xi.sort((a, b) => fitIn(a[0], a[1]) - fitIn(b[0], b[1]))[0], bar = fitIn(w, pos) + 1.5;
-    const cap = Math.max(10e6, (q - 62) * (q >= 76 ? 7e6 : 4e6)) * MKI() * Math.sqrt(wealth);
+    const cap = Math.max(10e6, (q - 62) * (q >= 76 ? 7e6 : 4e6)) * MKI() * Math.sqrt(wealth) * (jan ? .6 : 1);
     for (let k = 0; k < 10 && seniorN(c.id) >= 28; k++){ const n0 = squadOf(c.id).length; aiShed(c.id); if (squadOf(c.id).length >= n0) break; }
     if (seniorN(c.id) >= 28) continue;
     const pool = base().filter(p => p.club !== c.id && p.val * 1e6 <= cap && (p.r || {})[pos] && (club(p.club).q || 60) < q + (q >= 80 ? 2 : 0) && p.club && C.has(p.club) && p.club !== me() && !movedYr(p) && !(S.loans || {})[p.id]
@@ -8962,8 +8962,9 @@ function stepOK(p, to){ const from = p.club; if (!from || !C.has(from)) return t
   return true; }
 // the market of one league's clubs for a day: a squad man bought, a big club's new starter, a smaller club's
 function mktDay(CL){
+  const wm = +S.date.slice(5, 7) <= 3 ? .45 : 1;   // the winter window is the quieter one: fewer deals a day than in the summer
   // the other clubs' business: a player who would be a regular for the buyer and is not one for the seller
-  if (Math.random() < .22){
+  if (Math.random() < .22 * wm){
     const others = CL.filter(c => c.id !== me()), to = others[Math.floor(Math.random() * others.length)];
     const need = squadOf(to.id).sort((a, b) => ovrNow(b) - ovrNow(a))[13], bar = need ? ovrNow(need) : 70, cap = Math.max(15e6, ((to.q || 70) - 65) * 4e6) * MKI() * Math.sqrt(lgWealth(to.id));   // what the buyer can pay
     const pool = D.pool.filter(p => p.club && p.val * 1e6 <= cap && p.club !== to.id && C.has(p.club) && p.club !== me() && (o => o >= bar - 1 && o <= bar + 6)(ovrNow(p)) && !movedYr(p) && gkSafe(p) && !onLoan(p) && !newSign(p) && squadOf(p.club).length > 20 && (squadRank(p) >= 7 || !LG.has(p.club) && p.age <= 27) && stepOK(p, to.id));
@@ -8971,7 +8972,7 @@ function mktDay(CL){
     if (p){ const fee = roundFee(p.val * 1e6 * (.9 + Math.random() * .4)); S.con[p.id] = { y: S.season + 2 + Math.floor(Math.random() * 3), w: wageDemand(p, to.id) }; moveP(p, to.id, fee); }
   }
   // the big clubs strengthen too: now and then one signs a man who goes straight into its side, from a smaller club
-  if (Math.random() < .14){
+  if (Math.random() < .14 * wm){
     const big = CL.filter(c => c.id !== me() && (c.q || 0) >= 76).sort(() => Math.random() - .5)[0];
     for (let k = 0; big && k < 10 && seniorN(big.id) >= 28; k++){ const n0 = squadOf(big.id).length; aiShed(big.id); if (squadOf(big.id).length >= n0) break; }
     if (big && seniorN(big.id) < 28){ const sq = squadOf(big.id).map(ovrNow).sort((a, b) => b - a), bar = (sq[10] ?? 80) + 1, cap = Math.max(30e6, ((big.q || 76) - 66) * 9e6) * MKI() * Math.sqrt(lgWealth(big.id));   // better than the weakest man of its side, as your director of football buys
@@ -8979,7 +8980,7 @@ function mktDay(CL){
       const p = pool[Math.floor(Math.random() * pool.length)];
       if (p){ const fee = roundFee(p.val * 1e6 * (1.05 + Math.random() * .35)); S.con[p.id] = { y: S.season + 3 + Math.floor(Math.random() * 3), w: wageDemand(p, big.id) }; moveP(p, big.id, fee); } } }
   // the clubs below the top do their business too, the way your director of football does: a man who walks into the side, at a price the club can pay
-  for (let t = 0; t < 2; t++) if (Math.random() < .2){
+  for (let t = 0; t < 2; t++) if (Math.random() < .2 * wm){
     const mid = CL.filter(c => c.id !== me() && (c.q || 0) < 76 && (c.q || 0) >= 66).sort(() => Math.random() - .5)[0];
     for (let k = 0; mid && k < 10 && seniorN(mid.id) >= 28; k++){ const n0 = squadOf(mid.id).length; aiShed(mid.id); if (squadOf(mid.id).length >= n0) break; }
     if (mid && seniorN(mid.id) < 28){ const sq = squadOf(mid.id).map(ovrNow).sort((a, b) => b - a), bar = (sq[6] ?? 72) + .5, cap = Math.max(8e6, ((mid.q || 70) - 62) * 4e6) * MKI() * Math.sqrt(lgWealth(mid.id));
@@ -9034,7 +9035,7 @@ function transferTick(){
     // the other leagues of the game trade too, not only yours (Real Madrid buy while you manage in Serbia)
     for (const k of awayKs()){ const CL = topOf(k).map(id => club(id)).filter(c => c && c.id !== me()); if (CL.length) mktDay(CL); }
     // a side running away with your league draws an answer: its nearest rivals go after a starter more often
-    if (Math.random() < .14){
+    if (Math.random() < .14 * (+S.date.slice(5, 7) <= 3 ? .6 : 1)){
       const xi = id => { const v = squadOf(id).map(ovrNow).sort((a, b) => b - a).slice(0, 11); return v.reduce((s, x) => s + x, 0) / Math.max(1, v.length); }, mine = xi(me());
       const riv = D.clubs.filter(c => c.id !== me() && LG.has(c.id)).map(c => [c, xi(c.id)]).sort((a, b) => b[1] - a[1]).slice(0, 4).filter(r => r[1] < mine - 1);
       const r = riv[Math.floor(Math.random() * riv.length)];
