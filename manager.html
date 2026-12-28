@@ -7821,7 +7821,7 @@ function scrPlayer(){
   const hon = (S.awards || []).filter(a => a.id === p.id);
   if (tab === 'hist') body = `${careerTimeline(p, q)}${hon.length ? `<div class="ptitle">Honours</div><ul class="hon">${hon.map(a => `<li>${esc(a.k)}, ${a.s}/${String((a.s + 1) % 100).padStart(2, '0')}${a.why ? ` <span class="dim">(${a.why})</span>` : ''}</li>`).join('')}</ul>` : ''}`;
   if (tab === 'tr') body = transferTab(p);
-  if (tab === 'rep') body = repHTML(p);
+  if (tab === 'rep') body = repHTML(p) + staffViewHTML(p);
   if (tab === 'dev') body = devHTML(p);
   if (tab === 'int') body = playerIntl(p);
   { const h = hq(q); if (tab !== 'profile' && tab !== 'hist' && h.apps) body += `<div class="strip"><div>Apps<b>${h.apps}</b></div><div>Gls<b>${h.g}</b></div><div>Asts<b>${h.a}</b></div><div>MoM<b>${h.mom}</b></div><div>Yel<b>${q.yc}</b></div><div>Av R<b>${avgRt(h)}</b></div></div>`; }
@@ -13037,6 +13037,15 @@ function stWork(x){
     out.push([x.role === 'gk' ? 'His keepers' : x.role === 'hoy' ? 'Coming on, the young ones' : 'Coming on in training', U.length ? `<p>${U.map(pl).join(', ')}.</p>` : x.role === 'gk' ? `<p>${pool.map(pl).join(', ') || 'No keepers.'}</p>` : '<p class="dim">Nobody has moved on yet this season.</p>']); }
   if (!out.length) out.push(['His work', `<p>${esc(stJob(x))}: his work shows in the club's results rather than in a list.</p>`]);
   return out.map(([t, b]) => `<div class="ovc"><div class="ovh"><span>${t}</span></div>${b}</div>`).join(''); }
+/* what your staff make of one man (his Report tab): each judge on the staff grades him for your side, as well as his
+   judging lets him. A man you do not know well yet: only those who have seen him (your own players, or a report) */
+function staffViewHTML(p){ if (!S.staff || !(p.club === me() || known(p) || (S.rpt || {})[p.id])) return '';
+  const lv = myLevel(), J = S.staff.filter(x => ['ass', 'coach', 'dof', 'scout', 'hoy', 'gk'].includes(x.role) && (x.role !== 'gk' || p.prim === 'GK') && (x.role !== 'hoy' || p.age <= 21)).sort((a, b) => (b.ju || 0) - (a.ju || 0)).slice(0, 4);
+  if (!J.length) return '';
+  const row = x => { const ab = ovrNow(p) + stView(x, p, 'n'), pt = p.age < 24 ? Math.max(ab, projTo(ovrNow(p), 24 - p.age, potOf(p)) + stView(x, p, 'f')) : ab, ga = gradeOf(ab - lv), gp = gradeOf(pt - lv);
+    const say = p.club === me() ? (ga <= 'B' ? 'A first-choice man for us.' : ga === 'C' ? 'Good enough to play his part.' : gp <= 'B' ? 'Not yet, but he will be.' : 'Not at the level we need.') : (ga <= 'B' ? 'He would improve us now.' : gp <= 'B' && p.age <= 23 ? 'One for the future.' : ga === 'C' ? 'He would add depth.' : 'Not for us.');
+    return `<tr><td><span class="lk" data-lst="${x.id}">${esc(x.n)}</span><br><span class="small dim">${esc(stJob(x))}</span></td><td class="c">${gradeH(ga)}</td><td class="c">${gradeH(gp)}</td><td class="small">${say}</td></tr>`; };
+  return `<div class="ptitle">Your Staff's View</div><div class="tw"><table><thead><tr><th>Who</th><th class="c">Now</th><th class="c">Potential</th><th></th></tr></thead><tbody>${J.map(row).join('')}</tbody></table></div><p class="small dim">Each of them sees him with his own eye: the better the judge, the nearer the mark. A to E against your side as it is now.</p>`; }
 function stOpinion(x){
   const sq = squadOf(me()).filter(p => !onLoan(p)), pl = p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span> <span class="small dim">(${cmPos(p.pos, p)}, ${p.age})</span>`;
   const now = sq.map(p => [p, ovrNow(p) + stView(x, p, 'n')]).sort((a, b) => b[1] - a[1]), lv = now.slice(0, 11).reduce((t, y) => t + y[1], 0) / Math.max(1, Math.min(11, now.length));
