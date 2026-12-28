@@ -3742,15 +3742,17 @@ function pendingActs(){
     out.push({ txt: `<b>${esc(p.n)}</b> wants a word with you.`, btn: 'Talk to him', v: { s: 'talk', id: p.id, by: 'him' } }); }
   return out;
 }
-const wantsWord = p => { (S.word = S.word || {})[p.id] = S.date; };
+const wantsWord = (p, k) => { (S.word = S.word || {})[p.id] = S.date; if (k) (S.wordK = S.wordK || {})[p.id] = k; };   // k: what he wants to talk about, the first thing he says when he comes in
 /* ---- a talk with a player, in a room of its own: he comes to you (he asked for a word) or you call him in. What you say,
    how he takes it, and what follows from that: an apology or standing your ground when he takes it badly, another topic
    when it goes well. Two topics at most, then he goes back to training */
-const CON_LINE = { time: "Boss, I need to play more. I'm not getting the games I deserve.", pay: 'I think my wage should match what I do for this team.', rej: 'Why did you turn that offer down? I wanted that move.', req: 'I want to leave. I think it is best for everyone.', res: "I don't want to be in the reserves. I'm better than that.", amb: 'Is this club really going to compete? I want to win things.' };
+const CON_LINE = { brk: 'You gave me your word, boss, and you broke it.', door: 'You said your door was open. Can we talk?', time: "Boss, I need to play more. I'm not getting the games I deserve.", pay: 'I think my wage should match what I do for this team.', rej: 'Why did you turn that offer down? I wanted that move.', req: 'I want to leave. I think it is best for everyone.', res: "I don't want to be in the reserves. I'm better than that.", amb: 'Is this club really going to compete? I want to win things.' };
 const TALK_SAY = { rejk: 'Let me explain why that bid was turned down.', praise: 'Your form has been excellent. Keep it up.', crit: 'I need more from you. Your performances have not been good enough.', calm: 'You are an important part of my plans.', honest: "I'll be straight with you: you are not in my plans right now. Keep working.", time: 'You will get your chance in the next few games.', time2: 'You will get more chances as the season goes on.', youth: 'You will get a first-team chance this season.', pay: 'You will have a new contract offer within a month.', pay2: 'You will have a new contract offer by the end of the season.', sign: 'We will bring in a player of real quality.', go: 'If a fair offer comes, I will let you go.' };
+const TALK_FOR = { rej: ['rejk', 'go'], time: ['time', 'time2', 'honest'], pay: ['pay', 'pay2'], req: ['go', 'calm'], res: ['youth', 'time'], amb: ['sign'], brk: ['calm'], door: ['calm'] };   // the answers to what he came about, at the top
 function talkOpen(p, by){ if (S.chat && S.chat.id === p.id && S.chat.d === S.date && S.chat.st === 'open') return; const q = ps(p.id), cs = concerns(p);
-  const first = by === 'him' ? (cs.length ? (CON_LINE[cs[0].k] || 'Boss, can I have a word?') : 'Boss, have you got a minute?') : q.mor >= 70 ? 'Boss. You wanted to see me?' : q.mor >= 45 ? 'You wanted a word?' : 'What is it?';
-  S.chat = { id: p.id, d: S.date, by, st: 'open', n: 0, log: [{ w: 'him', t: first }], fu: null }; }
+  const tk = by === 'him' ? ((S.wordK || {})[p.id] || (cs[0] || {}).k) : null; if (S.wordK) delete S.wordK[p.id];
+  const first = by === 'him' ? (tk ? (tk === 'rej' && (q.rej || {}).by ? 'Why did the club turn that offer down? I wanted that move.' : CON_LINE[tk] || 'Boss, can I have a word?') : 'Boss, have you got a minute?') : q.mor >= 70 ? 'Boss. You wanted to see me?' : q.mor >= 45 ? 'You wanted a word?' : 'What is it?';
+  S.chat = { id: p.id, d: S.date, by, st: 'open', n: 0, log: [{ w: 'him', t: first }], fu: null, ...(tk ? { k: tk } : {}) }; }
 function talkEnd(note){ const C = S.chat; if (!C) return; C.st = 'done'; C.fu = null; if (note) C.log.push({ w: 'note', t: note }); }
 function talkPick(k){ const C = S.chat, p = C && P.get(C.id); if (!p || C.st !== 'open') return;
   C.log.push({ w: 'you', t: TALK_SAY[k] || (TALKS.find(x => x[0] === k) || [0, k])[1] }); C.n++;
@@ -3766,7 +3768,7 @@ function talkFollow(k){ const C = S.chat, p = C && P.get(C.id); if (!p || C.fu !
 function scrTalk(){
   if (V.id && (!S.chat || S.chat.id !== V.id || S.chat.d !== S.date)){ const p0 = P.get(V.id); if (p0 && p0.club === me()){ if (talkWait(p0) && !(S.chat && S.chat.id === V.id)){ go({ s: 'player', id: V.id, tab: 'talk' }); return; } talkOpen(p0, V.by || ((S.word || {})[V.id] ? 'him' : 'you')); save(); } }
   const C = S.chat, p = C && P.get(C.id); if (!p){ go({ s: 'home' }); return; }
-  const [k1, k2] = kitOf(me()), opts = C.st !== 'open' ? [] : C.fu === 'hurt' ? [['sorry', 'Apologise'], ['firm', 'Stand your ground'], ['end', 'End the talk']] : [...talkOpts(p).filter(([k]) => !(C.done || []).includes(k)), ['end', C.n ? 'That is all' : 'Never mind']];
+  const [k1, k2] = kitOf(me()), opts = C.st !== 'open' ? [] : C.fu === 'hurt' ? [['sorry', 'Apologise'], ['firm', 'Stand your ground'], ['end', 'End the talk']] : [...talkOpts(p).filter(([k]) => !(C.done || []).includes(k)).sort((a, b) => (TALK_FOR[C.k] || []).includes(b[0]) - (TALK_FOR[C.k] || []).includes(a[0])), ['end', C.n ? 'That is all' : 'Never mind']];
   const head = `<div class="ovclub" style="--k1:${k1};--k2:${k2}">${crest(me(), 'bigcr')}<div class="ovci"><div class="ovcn">A word with ${esc(p.n)}</div><div class="small dim">${C.by === 'him' ? 'He asked to see you' : 'You called him in'} · ${morWord(ps(p.id).mor)} morale · ${fmtDate(C.d)}</div></div></div>`;
   const log = `<div class="chat">${C.log.map(m => m.w === 'note' ? `<div class="cn">${esc(m.t)}</div>` : `<div class="${m.w === 'you' ? 'ca' : 'cq'}">${m.w === 'you' ? '' : `<span class="cwho">${esc(surname(p.n))}</span>`}"${esc(m.t)}"</div>`).join('')}</div>`;
   const body = `${head}${log}${opts.length ? `<div class="ovc"><div class="ovh"><span>${C.fu === 'hurt' ? 'He took it badly' : C.n ? 'Anything else?' : 'What do you say?'}</span></div><div style="display:grid;gap:8px;margin-top:8px">${opts.map(([k, n]) => `<button class="btn" data-tk="${k}" style="text-align:left;white-space:normal">${esc(n)}</button>`).join('')}</div></div>` : `<div class="tools"><button class="btn go" id="tkdone">Back to ${esc(surname(p.n))}</button></div>`}
@@ -11354,7 +11356,7 @@ function unrest(){
   for (const p of squadOf(me())){ const q = ps(p.id);
     if (q.req === S.season && q.mor >= 60){ q.req = null; news('club', `${p.n} is settled`, `<b>${esc(p.n)}</b> has withdrawn his transfer request.`); continue; }
     if (q.req === S.season || squadRank(p) >= 14 || q.apps >= S.round * .3 || q.mor >= 40 || q.injD) continue;
-    q.req = S.season; wantsWord(p); news('club', `${p.n} wants to leave`, `<b>${esc(p.n)}</b> has handed in a transfer request: he wants first-team football. Other clubs will hear of it.`, { id: p.id, go: [{ l: 'Talk to him', v: { s: 'player', id: p.id, tab: 'talk' } }] }); }
+    q.req = S.season; wantsWord(p, 'req'); news('club', `${p.n} wants to leave`, `<b>${esc(p.n)}</b> has handed in a transfer request: he wants first-team football. Other clubs will hear of it.`, { id: p.id, go: [{ l: 'Talk to him', v: { s: 'player', id: p.id, tab: 'talk' } }] }); }
 }
 /* ---- the dressing room: what is on a player's mind, talks with him, promises, and the role his contract gives him ----
    Concerns: too little football (for a good player, or for less than his contract's role), a wage below his standing,
@@ -11418,7 +11420,7 @@ function promBroken(x, extra){ const p = P.get(x.id), q = ps(x.id), key = squadR
   q.mor = clamp(q.mor - (x.k === 'go' ? 25 : x.soft ? 14 : 20), 15, 100); q.brk = S.season;
   S.trust = (S.trust || 0) + 1; S.prom = S.prom.filter(y => y !== x); promLog(x, 'broken'); opAdd(x.id, -5);
   if (q.req !== S.season && !((x.k === 'time' || x.k === 'youth') && squadRank(p) >= 18)) q.req = S.season;
-  wantsWord(p); squadMor(key ? -4 : -2, p.id);
+  wantsWord(p, 'brk'); squadMor(key ? -4 : -2, p.id);
   news('club', `${p.n} feels let down`, `${esc(p.n)} says you broke your promise of ${promSay(x)}.${extra ? ' ' + extra : ''}${q.req === S.season ? ' He has handed in a transfer request.' : ''} ${key ? 'He is one of the leaders of the dressing room, and the whole squad feel it.' : 'The rest of the squad noticed too.'}`, { id: p.id, go: [{ l: 'Talk to him', v: { s: 'player', id: p.id, tab: 'talk' } }] }); }
 // every day: promises kept, broken, about to fall due, or (a promise to let him go) lapsed with no fair offer
 function promTick(){
@@ -11448,7 +11450,7 @@ function bidRefused(o, ignored, by){   // by: the member of staff who said no fo
   if (g){ if (o.fee >= g.fair) promBroken(g, `${esc(club(o.from).name)} offered ${cash(o.fee)} and ${by ? `${esc(by)} turned it down for the club` : `you ${ignored ? 'let the offer lapse' : 'turned it down'}`}.`); return; }
   const big = (club(o.from).q || 0) > club(me()).q + 2;
   if (!big || q.rej || rng(`rej-${p.id}-${o.d}`)() > .6) return;
-  q.rej = { c: o.from, d: S.date, ...(by ? { by } : {}) }; q.mor = clamp(q.mor - 6, 15, 100); wantsWord(p);
+  q.rej = { c: o.from, d: S.date, ...(by ? { by } : {}) }; q.mor = clamp(q.mor - 6, 15, 100); wantsWord(p, 'rej');
   news('club', `${p.n} unhappy about the bid`, `<b>${esc(p.n)}</b> is upset that ${by ? `the club (${esc(by)}) turned down` : `you ${ignored ? 'ignored' : 'turned down'}`} ${esc(club(o.from).name)}'s offer. He wants a word.`, { id: p.id, go: [{ l: 'Talk to him', v: { s: 'player', id: p.id, tab: 'talk' } }] });
 }
 function concerns(p){
@@ -11481,8 +11483,8 @@ function dressingRoom(){
     if (cs.some(c => c.k !== 'amb' && c.k !== 'req')) q.mor = Math.min(q.mor, 69);
     const fresh = [];   // two new grievances on the same day make one item, not two
     for (const c of cs){ if (c.k === 'req') continue; q.mor = clamp(q.mor - (c.k === 'amb' || c.k === 'res' ? 1 : 2), 15, 100);
-      const key = `${S.season}-${p.id}-${c.k}`; if (S.cnews[key]) continue; S.cnews[key] = 1; fresh.push(c.t); }
-    if (fresh.length){ wantsWord(p); news('club', `${p.n} wants a word`, `${esc(p.n)}: ${fresh.join(' ')} Have a talk with him.`, { id: p.id, go: [{ l: 'Talk to him', v: { s: 'player', id: p.id, tab: 'talk' } }] }); } }
+      const key = `${S.season}-${p.id}-${c.k}`; if (S.cnews[key]) continue; S.cnews[key] = 1; fresh.push(c.t); fresh.k = fresh.k || c.k; }
+    if (fresh.length){ wantsWord(p, fresh.k); news('club', `${p.n} wants a word`, `${esc(p.n)}: ${fresh.join(' ')} Have a talk with him.`, { id: p.id, go: [{ l: 'Talk to him', v: { s: 'player', id: p.id, tab: 'talk' } }] }); } }
   promTick();
   // a restless squad ask for a meeting
   const unh = squadOf(me()).filter(p => !onLoan(p) && (concerns(p).length || ps(p.id).mor < 45)).length;
@@ -11618,7 +11620,7 @@ function holdMeeting(t, k){
   if (f && f.m) S.meetMod = { d: f.date, v: clamp(avg * .02, -.02, .025) };
   let extra = '';
   if (t === 'unrest' && k === 'change'){ S.sqProm = { r: S.round, w0: (S.table[me()] || {}).w || 0, need: 3, n: 6 }; extra = ' You have promised them three wins in the next six league games.'; }
-  if (t === 'unrest' && k === 'door'){ for (const p of c.unh) wantsWord(p); extra = ' The unhappy players will come and see you.'; }
+  if (t === 'unrest' && k === 'door'){ for (const p of c.unh) wantsWord(p, 'door'); extra = ' The unhappy players will come and see you.'; }
   const T = MEET_T[t], tone = T.tones.find(x => x[0] === k)[1], mood = ag > di * 2 ? 'The meeting went well.' : di > ag ? 'The meeting went badly.' : 'The meeting had a mixed reception.';
   const ld = lead.map(([id, how]) => `${P.get(id).n} ${how === 'agree' ? 'backed you up' : how === 'disagree' ? 'did not agree' : 'kept quiet'}`);
   S.meet = { d: S.date, t, k, ag, ne, di, lead, mood, extra, again: !!again };

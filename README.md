@@ -1847,3 +1847,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Data: a Transfermarkt name spelled another way than the API's (Chris Mepham, the API's Christopher Mepham) is matched by his birth date and surname, so he keeps his API record: his career, his past seasons and his stats.
 - A bid for one of your players that your sporting director turned down (with the say on sales) is his doing in the news and in the player's complaint, and the talk option reads 'Explain why the bid was turned down'.
 - Deadline day: with your director in charge of sales, a late bid is answered within the hour (a fair one for a man outside the first team is agreed and done before the deadline, one for the first team turned down), not left to lapse at eleven.
+- A player who asked for a word opens the talk with what he came about (the bid turned down, a broken promise, his place in the side, his wage, a transfer request), and the answers to it come first.
