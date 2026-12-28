@@ -3606,7 +3606,7 @@ function preConTick(){ if (!S.club || new Date(S.date + 'T12:00:00Z').getUTCDay(
     if (r() > pr) continue;
     const L = everyClub().filter(x => x && x.q && x.id !== me() && !x.nt && !x.fa && !isRes(x.id) && x.q >= o - 4 && x.q <= o + (p.age >= 30 ? 0 : p.age <= 23 ? 4 : 2) && (lgWealth(x.id) >= w0 * .9 || x.q >= myq + 3) && !(rk < 16 && derbyOf(x.id, me())));
     if (!L.length) continue; const to = L[Math.floor(r() * L.length)];
-    S.pre[p.id] = { to: to.id, d: S.date }; (S.renew = S.renew || {})[p.id] = S.season; if (S.cn) delete S.cn[p.id]; if (S.cdeal) delete S.cdeal[p.id];
+    S.pre[p.id] = { to: to.id, d: S.date }; renewMark(p.id); if (S.cn) delete S.cn[p.id]; if (S.cdeal) delete S.cdeal[p.id];
     news('club', `${p.n} agrees to join ${to.name}`, `<b>${esc(p.n)}</b>, whose contract with us ends on 30 June, has agreed to join ${esc(to.name)}. He will go on a free transfer in the summer.`, { id: p.id }); } }
 // with buying left to the director of football, he looks for these free moves too, from mid-January to May: at most
 // two a season, each a man who would walk into the side (better than your starter in his part of the pitch by a point),
@@ -4720,7 +4720,7 @@ function deadlineTick(){ const w = WINDOWS().find(([a, b]) => S.date > b && days
 function stTick(){ for (const o of (S.stOff || []).filter(o => !o.done && S.date >= o.due)){ o.done = 1; const x = o.x, max = STAFF_ROLES[x.role][1];
     if ((S.staff || []).filter(y => y.role === x.role).length >= max){ news('club', `${x.n}: the job is filled`, `You have filled the post since offering it to ${esc(x.n)}.`); continue; }
     if (x.int === false || (!x.int && rng(`hire-${x.id}-${o.due}`)() < .45)){ news('club', `${x.n} says no`, `<b>${esc(x.n)}</b> has turned down the job of ${STAFF_ROLES[x.role][0].toLowerCase()}.`); S.exNo = [...(S.exNo || []), x.id]; continue; }
-    S.staff.push(x); news('club', `${x.n} joins`, `<b>${esc(x.n)}</b> has accepted and joins as ${STAFF_ROLES[x.role][0].toLowerCase()} on ${wage(x.w)}.`); }
+    x.jd = S.date; S.staff.push(x); news('club', `${x.n} joins`, `<b>${esc(x.n)}</b> has accepted and joins as ${STAFF_ROLES[x.role][0].toLowerCase()} on ${wage(x.w)}.`); }
   S.stOff = (S.stOff || []).filter(o => !o.done || daysBetween(o.due, S.date) < 30); }
 function scrFriendlies(){
   const L = (S.frs || []).filter(f => !f.x && f.d >= `${S.season}-06-01`).sort((a, b) => a.d < b.d ? -1 : 1), last = S.rounds.length ? S.rounds[S.rounds.length - 1].date : day(S.date, 200);
@@ -5490,7 +5490,7 @@ function newSeason(){
   euApply(); S.cwc = null;
   S.train.last = S.date; S.lastTr = S.date; monthSnap(); chInit(); awInitAll(); shieldSetup(); euSetup(); uscSetup(); ficSetup(); lcSetup();
   try { frPreseason(); } catch (e) { console.warn(e); }
-  S.bids = (S.bids || []).filter(b => b.st === 'done' || (b.st === 'pre' && b.pc)); S.offers = [];
+  S.bids = (S.bids || []).filter(b => b.st === 'done' || b.st === 'pre'); S.offers = [];   // a deal agreed in the spring goes through in the summer
   S.aim = aimFor(expRank(me())); S.conf = Math.max(45, Math.min(75, S.conf));
   if (S.visAdj){ S.conf = clamp(S.conf + S.visAdj * .5, 0, 100); S.visAdj = 0; }   // last summer's review of the club vision carries into the new season
   if (S.vis && S.season > S.vis.to) S.vis = null; try { visEnsure(); } catch (e) { console.warn(e); }
@@ -5671,7 +5671,7 @@ function linkMatches(txt, M){
     if (v){ out.push([st[i], en[j], v]); i = j; break; } }
   return out;
 }
-const LK_SKIP = 'a,button,select,option,input,textarea,label,[data-lp],[data-lc],[data-lm],[data-ln],[data-lk],[data-lst],[data-lpe],[data-nt],[data-tp],[data-dp],.mbx,.pitch,.mtree,.tok,.tbrow,.strip2,.box,thead,.dghost,.nl,.side,.mdl .tools,.tabs,.seg,svg,.banner h1';
+const LK_SKIP = 'a,button,select,option,input,textarea,label,[data-lag],[data-lrf],[data-lp],[data-lc],[data-lm],[data-ln],[data-lk],[data-lst],[data-lpe],[data-nt],[data-tp],[data-dp],.mbx,.pitch,.mtree,.tok,.tbrow,.strip2,.box,thead,.dghost,.nl,.side,.mdl .tools,.tabs,.seg,svg,.banner h1';
 function lkEl(v, text){ const sp = document.createElement('span'); sp.className = 'lk'; const [t0, ...r] = v.split(':'), x = r.join(':');
   if (t0 === 'p') sp.dataset.lp = x; else if (t0 === 'c') sp.dataset.lc = x; else if (t0 === 'n') sp.dataset.ln = x; else if (t0 === 'k') sp.dataset.lk = x; else if (t0 === 's') sp.dataset.lst = x; else if (t0 === 'e') sp.dataset.lpe = x; else sp.dataset.lm = x; sp.textContent = text; return sp; }
 /* a name two players share ("Riquelme, R": Rodrigo of Betis, Ramon of Miami): the row it stands in decides, by the player
@@ -5714,8 +5714,9 @@ document.addEventListener('click', e => { if (Date.now() - (window.__dragT || 0)
 // a tag beside a name (Ctr, Bid, Wrd, Inj...) opens that player's screen on the page it is about
 document.addEventListener('click', e => { const el = e.target.closest('[data-tp]'); if (!el || LIVE) return; e.stopImmediatePropagation(); e.preventDefault();
   const [id, tab] = el.dataset.tp.split(':'); go({ s: 'player', id: +id, tab: tab === 'talk' && P.get(+id).club !== me() ? 'profile' : tab }); }, true);
-document.addEventListener('click', e => { const el = e.target.closest('[data-lp],[data-lc],[data-lm],[data-ln],[data-lk],[data-lst],[data-lpe],[data-lme]'); if (!el) return; if (LIVE && el.closest('.side')) return; e.stopPropagation(); e.preventDefault();
+document.addEventListener('click', e => { const el = e.target.closest('[data-lp],[data-lc],[data-lm],[data-ln],[data-lk],[data-lst],[data-lpe],[data-lme],[data-lag],[data-lrf]'); if (!el) return; if (LIVE && el.closest('.side')) return; e.stopPropagation(); e.preventDefault();
   if (el.dataset.lme){ go({ s: 'manager', tab: 'hist' }); return; }
+  if (el.dataset.lag){ go({ s: 'agentp', k: +el.dataset.lag }); return; } if (el.dataset.lrf){ go({ s: 'ref', n: el.dataset.lrf }); return; }
   if (el.dataset.lpe){ const [cid, ...n] = el.dataset.lpe.split('|'); go({ s: 'person', cid: +cid, n: n.join('|') }); return; }
   if (el.dataset.lk){ go({ s: 'coach', n: el.dataset.lk }); return; } if (el.dataset.lst){ go({ s: 'staffp', id: +el.dataset.lst }); return; }
   if (el.dataset.lp){ if (!P.get(+el.dataset.lp)) return; go({ s: 'player', id: +el.dataset.lp }); } else if (el.dataset.lc) go({ s: 'club', cid: +el.dataset.lc, tab: 'ov' }); else if (el.dataset.ln) go({ s: 'nation', n: el.dataset.ln });
@@ -5783,7 +5784,7 @@ function artKey(){ ART_GUESSED = false; if (!S) return 'ball'; if (LIVE && !LIVE
   if (s === 'player') return ({ talk: 'talk', inj: 'med', con: 'deal', tr: 'plane', rep: 'binoc', pos: 'tactics', dev: 'growth', hist: 'trophy', profile: 'boot', '': 'boot' })[t] || artGuess();
   if (s === 'comp' || s === 'awl' || s === 'eu') return ({ fixtures: 'calendar', pstats: 'chart', tstats: 'chart', refs: 'whistle', table: 'trophy', ov: 'trophy', cup: 'trophy', lc: 'trophy', awards: 'trophy', q: 'calendar', '': 'trophy' })[t] || artGuess();
   return ({ home: 'stadium', press: 'mic', talk: 'talk', deal: 'deal', sale: 'sale', agent: 'deal', event: 'unveil', deadline: 'clock', nt: 'flag', ntjob: 'flag', nation: 'flag', holiday: 'sun', friendlies: 'cones',
-    news: 'paper', clubs: 'binoc', find: 'binoc', compare: 'binoc', manager: 'bench', managers: 'bench', person: 'bench', coach: 'bench', staffp: 'whistle', options: 'whistle', onboard: 'ball',
+    news: 'paper', clubs: 'binoc', find: 'binoc', compare: 'binoc', manager: 'bench', managers: 'bench', person: 'bench', coach: 'bench', staffp: 'whistle', agentp: 'deal', ref: 'whistle', options: 'whistle', onboard: 'ball',
     records: 'trophy', review: 'trophy', transfers: 'plane', resp: 'whistle' })[s] || artGuess(); }
 const ART_URL = {};
 // the drawings are flat shapes, as on a Swiss poster: the club's colour (c), ink (k), a pale disc of the club's colour (p),
@@ -5846,7 +5847,7 @@ function view(){
   if (!LIVE) benchSync();
   if (LIVE && !LIVE.peek){ artSet(); viewMatch(); sideArt(); return; }
   artSet();
-  const SCR = { home: scrHome, press: scrPress, talk: scrTalk, deal: scrDeal, sale: scrSale, agent: scrAgent, event: scrEvent, deadline: scrDeadline, nt: scrNT, ntjob: scrNTJob, holiday: scrHoliday, friendlies: scrFriendlies, nation: scrNation, news: scrNews, club: scrClub, player: scrPlayer, comp: scrComp, awl: scrAway, eu: scrEU, clubs: scrClubs, find: scrFind, manager: scrManager, options: scrOptions, compare: scrCompare, managers: scrManagers, records: scrRecords, review: scrReview, transfers: scrTransfers, resp: scrResp, onboard: scrOnboard, coach: scrCoach, staffp: scrStaffP, person: scrPerson };
+  const SCR = { agentp: scrAgentP, ref: scrRef, home: scrHome, press: scrPress, talk: scrTalk, deal: scrDeal, sale: scrSale, agent: scrAgent, event: scrEvent, deadline: scrDeadline, nt: scrNT, ntjob: scrNTJob, holiday: scrHoliday, friendlies: scrFriendlies, nation: scrNation, news: scrNews, club: scrClub, player: scrPlayer, comp: scrComp, awl: scrAway, eu: scrEU, clubs: scrClubs, find: scrFind, manager: scrManager, options: scrOptions, compare: scrCompare, managers: scrManagers, records: scrRecords, review: scrReview, transfers: scrTransfers, resp: scrResp, onboard: scrOnboard, coach: scrCoach, staffp: scrStaffP, person: scrPerson };
   if (typeof SCR[V.s] !== 'function') V = { s: 'home' };   // an old or unknown screen: home
   SCR[V.s]();
   if (ART_GUESSED) artSet();   // guessed before the screen was drawn: again, now its title is there to go by
@@ -7285,7 +7286,7 @@ function clubLast(cid, o){
   o.body = `${meta ? `<p class="small dim c" style="margin:0 0 6px">${esc(meta)}</p>` : ''}<div class="mteams"><div class="t" style="background:${kh};color:${kh2}">${crest(rr.h, 'mcr')}<span>${esc(club(rr.h).name)}</span><b>${rr.s[0]}</b></div><div class="t" style="background:${ka};color:${ka2}">${crest(rr.a, 'mcr')}<span>${esc(club(rr.a).name)}</span><b>${rr.s[1]}</b></div></div>
     ${rr.p ? `<p class="c yel"><b>${rr.p[0]}-${rr.p[1]} on penalties</b></p>` : ''}
     <div class="cols2" style="margin-top:8px"><div><div class="ptitle">Match Report</div><div class="inc">${(rr.inc || []).map(x => `<div class="h">${x.side === 'h' ? icon(x.k) + incT(x) : ''}</div><div class="m">${x.l}'</div><div>${x.side === 'a' ? icon(x.k) + incT(x) : ''}</div>`).join('') || '<div></div><div class="m">-</div><div></div>'}</div>
-      <dl class="kv" style="margin-top:10px">${rr.mom ? `<dt>Man of the match</dt><dd><span class="lk" data-lp="${rr.mom}">${esc(P.get(rr.mom).n)}</span></dd>` : ''}${rr.ref ? `<dt>Referee</dt><dd>${esc(rr.ref)}</dd>` : ''}${rr.att ? `<dt>Attendance</dt><dd>${rr.att.toLocaleString('en-GB')}</dd>` : ''}<dt>Weather</dt><dd>${esc(rr.wx || '')}</dd></dl></div>
+      <dl class="kv" style="margin-top:10px">${rr.mom ? `<dt>Man of the match</dt><dd><span class="lk" data-lp="${rr.mom}">${esc(P.get(rr.mom).n)}</span></dd>` : ''}${rr.ref ? `<dt>Referee</dt><dd><span class="lk" data-lrf="${esc(rr.ref)}">${esc(rr.ref)}</span></dd>` : ''}${rr.att ? `<dt>Attendance</dt><dd>${rr.att.toLocaleString('en-GB')}</dd>` : ''}<dt>Weather</dt><dd>${esc(rr.wx || '')}</dd></dl></div>
       <div><div class="ptitle">Match Stats</div>${statBars(rr.st, rr.h, rr.a)}</div></div>${lastRatings(rr)}`;
   frame(o);
 }
@@ -7790,14 +7791,15 @@ function scrPlayer(){
   else if (tab === 'con'){ const mineP = p.club === me(), left = con.y - S.season, ren = (S.renew || {})[p.id];
     let neg = '';
     if (mineP && !(S.loans || {})[p.id] && !onLoan(p)){   // talks whenever you want them, not only in the last two years
-      const out = ren === S.season ? null : wantsOut(p);
+      const out = wantsOut(p), rw = renewWait(p), again = ren === S.season && !rw;
+      const sit = (t, x = '') => `<div class="tools" style="justify-content:center;margin:6px 0"><button class="btn y" id="rengo">${t}</button></div>${x}`;
       if ((S.pre || {})[p.id] && club(S.pre[p.id].to)) neg = `<p class="c dim">He has agreed to join ${esc(club(S.pre[p.id].to).name)} on a free transfer when his contract ends.</p>`;
-      else if (ren === S.season) neg = `<p class="c dim">${((S.neg || {})[p.id] || {}).tries >= 3 || ((S.cn || {})[p.id] || {}).end === 2 ? 'His agent broke off the talks. Try again next season.' : left > 1 ? 'He has signed a new contract this season.' : 'He will not talk about a new contract this season.'}</p>`;
-      else if (out) neg = `<div class="ptitle">New Contract</div><p class="c dim">${out}</p>`;
-      else neg = (S.cdeal || {})[p.id] ? cdealHTML(p) : `<div class="ptitle">New Contract</div><div class="tools" style="justify-content:center;margin:6px 0"><button class="btn y" data-hv='${JSON.stringify({ s: 'agent', id: p.id, ctx: 'renew' })}'>Sit down with ${esc(agentOf(p).n)}, his agent</button></div>${cdealHTML(p)}`;
+      else if (rw) neg = `<p class="c dim">${rw.broke ? 'His agent broke off the talks.' : 'He has just signed a new contract.'} He will sit down again from ${fmtDate(rw.until)}.</p>`;
+      else if (out) neg = `<div class="ptitle">New Contract</div><p class="c dim">${out}</p>${sit(`Ask ${esc(agentOf(p).n)} anyway`, '<p class="small dim c">He will want a good deal more to stay.</p>')}`;
+      else neg = (S.cdeal || {})[p.id] && !again ? cdealHTML(p) : `<div class="ptitle">New Contract</div>${sit(`Sit down with ${esc(agentOf(p).n)}, his agent`)}${again ? '' : cdealHTML(p)}`;
     }
     else if (mineP && !(S.loans || {})[p.id] && !onLoan(p)) neg = `<p class="c dim small">${ren === S.season ? `He signed this contract this season.` : `Talks about a new contract open in the last two years of this one, from the summer of ${con.y - 2}.`}</p>`;
-    body = `<div class="ptitle">Contract</div><dl class="kv" style="max-width:480px;margin:0 auto"><dt>Club</dt><dd>${crest(p.club)}${esc(fullName(p.club))}</dd><dt>Wage</dt><dd>${wage(con.w)}</dd><dt>Expires</dt><dd>30.6.${String(con.y).slice(2)}${left <= 1 ? ' <span class="tag">Ends this season</span>' : ''}</dd>${mineP && roleOf(p) ? `<dt>Role</dt><dd>${roleName(roleOf(p))}</dd>` : ''}<dt>Value</dt><dd>${known(p) || mineP ? valueOf(p) : 'about ' + cash(roundFee(p.val * 1e6))}</dd><dt>Squad number</dt><dd>${p.no || '-'}</dd>${mineP ? clList(con.cl) : ''}${mineP && q.bon ? `<dt>Bonuses this season</dt><dd>${cash(q.bon)}</dd>` : ''}</dl>${mineP && con.cl && con.cl.ext && !con.cl.extUsed && left <= 1 ? `<div class="tools" style="justify-content:center"><button class="btn sm y" id="extopt">Take up the option: one more year</button></div>` : ''}${neg}`; }
+    body = `<div class="ptitle">Contract</div><dl class="kv" style="max-width:480px;margin:0 auto"><dt>Club</dt><dd>${crest(p.club)}${esc(fullName(p.club))}</dd><dt>Wage</dt><dd>${wage(con.w)}</dd>${(ag => `<dt>Agent</dt><dd><span class="lk" data-lag="${ag.k}">${esc(ag.n)}</span></dd>`)(agentOf(p))}<dt>Expires</dt><dd>30.6.${String(con.y).slice(2)}${left <= 1 ? ' <span class="tag">Ends this season</span>' : ''}</dd>${mineP && roleOf(p) ? `<dt>Role</dt><dd>${roleName(roleOf(p))}</dd>` : ''}<dt>Value</dt><dd>${known(p) || mineP ? valueOf(p) : 'about ' + cash(roundFee(p.val * 1e6))}</dd><dt>Squad number</dt><dd>${p.no || '-'}</dd>${mineP ? clList(con.cl) : ''}${mineP && q.bon ? `<dt>Bonuses this season</dt><dd>${cash(q.bon)}</dd>` : ''}</dl>${mineP && con.cl && con.cl.ext && !con.cl.extUsed && left <= 1 ? `<div class="tools" style="justify-content:center"><button class="btn sm y" id="extopt">Take up the option: one more year</button></div>` : ''}${neg}`; }
   if (tab === 'con' && p.club === me() && !onLoan(p) && !(S.loans || {})[p.id] && S.con[p.id]) body += releaseHTML(p);
   if (tab === 'talk') body = talkTab(p);
   const hon = (S.awards || []).filter(a => a.id === p.id);
@@ -7831,6 +7833,7 @@ function scrPlayer(){
   document.querySelectorAll('[data-talk]').forEach(b => b.addEventListener('click', () => { const r = talkTo(p, b.dataset.talk); V = { ...V, say: r.say }; save(); view(); }));
   const negRead = () => ({ ow: V.ow ?? negAsk(p).ask, oy: +$('#oy').value, orl: $('#orl').value, ocl: clIdx() });
   document.querySelectorAll('[data-ow]').forEach(b => b.addEventListener('click', () => { const o = negRead(), st = Math.max(500, Math.round(o.ow * .05 / 500) * 500); V = { ...V, ...o, ow: Math.max(500, o.ow + st * +b.dataset.ow), nsay: null }; view(); }));
+  const rg = $('#rengo'); if (rg) rg.addEventListener('click', () => { if (renewWait(p)) return; const n0 = (S.cn || {})[p.id]; if ((S.renew || {})[p.id] === S.season || (n0 && n0.end)) renewReopen(p); save(); go({ s: 'agent', id: p.id, ctx: 'renew' }); });
   const xo = $('#extopt'); if (xo) xo.addEventListener('click', () => { const c = S.con[p.id]; c.y++; c.cl.extUsed = 1; news('club', `${p.n} stays a year longer`, `The club have taken up the option in <b>${esc(p.n)}</b>'s contract: he is now tied to the club until 30.6.${String(c.y).slice(2)}.`, { id: p.id }); save(); view(); });
   const og = $('#ogo'); if (og) og.addEventListener('click', () => { const o = negRead(), r = offerTo(p, o.ow, o.oy, o.orl, o.ocl); V = { ...V, ...o, nsay: r.say }; if (r.ok) toast('New contract signed.'); save(); view(); });
   document.querySelectorAll('.cmlow [data-pl]').forEach(b => b.addEventListener('click', () => go({ s: 'player', id: +b.dataset.pl })));
@@ -7992,7 +7995,7 @@ function scrComp(){
       const aw = (n, x, v) => !x ? '' : `<div class="arow"><span>${n}</span><span>${x ? `<b class="sky" data-pl="${x.p.id}" style="cursor:pointer">${esc(x.p.n)}</b> <span class="small dim">${esc(club(x.p.club).name)}${v ? ', ' + v : ''}</span>` : '<span class="dim">-</span>'}</span></div>`;
       body = `<div class="ptitle">${S.done ? 'Awards' : 'Awards: as things stand'}</div><div style="max-width:620px;margin:0 auto">${aw('Player of the Season', best, best && rt(best).toFixed(1))}${aw('Young Player of the Season', young, young && rt(young).toFixed(1))}${aw('Golden Boot', gb, gb && `${gb.q.lg} league goal${gb.q.lg === 1 ? '' : 's'}`)}${(pm => aw('Playmaker', pm, pm && `${pm.q.la} league assist${pm.q.la === 1 ? '' : 's'}`))(top(x => x.q.la || 0, 1)[0])}${aw('Goalkeeper of the Year', pos('GK'))}${aw('Defender of the Year', pos('DEF'))}${aw('Midfielder of the Year', pos('MID'))}${aw('Forward of the Year', pos('FWD'))}</div>`; if (!S.done && S.round < 5) body = '<div class="ptitle">Awards</div><p class="empty">The race for the awards takes shape after the first few rounds of the league.</p>'; } }
   if (tab === 'refs'){ const R = {}; for (const r of allResults()){ if (!r.ref) continue; const x = R[r.ref] = R[r.ref] || { g: 0, yc: 0, rc: 0, pen: 0 }; x.g++; x.yc += (r.st.yc || [0, 0]).reduce((a, b) => a + b, 0); x.rc += (r.st.rc || [0, 0]).reduce((a, b) => a + b, 0); x.pen += (r.hs || []).filter(h => h.how === 'pen').length; }
-    body = `<div class="ptitle">Referee Stats</div><div class="tw"><table><thead><tr><th>Referee</th><th class="r">Games</th><th class="r">Yellow</th><th class="r">Red</th><th class="r">Yellow a game</th><th class="r">Penalty goals</th></tr></thead><tbody>${Object.entries(R).sort((a, b) => b[1].yc / b[1].g - a[1].yc / a[1].g).map(([n, x]) => `<tr><td><b>${esc(n)}</b></td><td class="r">${x.g}</td><td class="r">${x.yc}</td><td class="r">${x.rc}</td><td class="r yel">${(x.yc / x.g).toFixed(1)}</td><td class="r">${x.pen}</td></tr>`).join('') || '<tr><td class="dim">No matches yet</td></tr>'}</tbody></table></div>`; }
+    body = `<div class="ptitle">Referee Stats</div><div class="tw"><table><thead><tr><th>Referee</th><th class="r">Games</th><th class="r">Yellow</th><th class="r">Red</th><th class="r">Yellow a game</th><th class="r">Penalty goals</th></tr></thead><tbody>${Object.entries(R).sort((a, b) => b[1].yc / b[1].g - a[1].yc / a[1].g).map(([n, x]) => `<tr><td><b class="lk" data-lrf="${esc(n)}">${esc(n)}</b></td><td class="r">${x.g}</td><td class="r">${x.yc}</td><td class="r">${x.rc}</td><td class="r yel">${(x.yc / x.g).toFixed(1)}</td><td class="r">${x.pen}</td></tr>`).join('') || '<tr><td class="dim">No matches yet</td></tr>'}</tbody></table></div>`; }
   frame({ title: esc(tab === 'cup' ? CUP : tab === 'lc' && S.lc ? LC : D.league), nav: compNav({ s: 'comp' }), top: [['ov', 'Overview'], ['table', 'Table'], ['fixtures', 'Fixtures'], ['pstats', 'Player Stats'], ['tstats', 'Team Stats']], bottom: [['cup', esc(CUP === 'Cup' ? 'The Cup' : CUP)], ...(S.lc ? [['lc', LC]] : []), ['awards', 'Awards'], ['refs', 'Referees']], topOn: tab, bottomOn: tab,
     onTab: t => { V = { s: 'comp', tab: t }; view(); }, body });
   document.querySelectorAll('[data-tk]').forEach(b => b.addEventListener('click', () => { V = { ...V, tk: b.dataset.tk }; view(); }));
@@ -8462,7 +8465,8 @@ function scoutTick(){
    terms, other clubs' bids for your players, and the other clubs' own business ---- */
 const WINDOWS = () => [[`${S.season}-06-15`, `${S.season}-09-01`], ...((S.season === D.season && (D.rules || {}).windows) || [[`${S.season + 1}-01-01`, `${S.season + 1}-01-31`]])];
 const windowOpen = (d = S.date) => WINDOWS().some(([a, b]) => d >= a && d <= b);
-const windowNext = () => WINDOWS().find(([a]) => S.date < a);
+const windowNext = () => WINDOWS().find(([a]) => S.date < a) || [`${S.season + 1}-07-01`, `${S.season + 1}-09-01`];   // after January: the summer one, next season
+const nextSeasonW = () => !windowOpen() && windowNext()[0] > `${S.season + 1}-06`;
 const roundFee = v => v >= 1e7 ? Math.round(v / 5e5) * 5e5 : Math.round(v / 1e5) * 1e5;
 // a man's place in his club's pecking order: worked out once a day for each club (and again when anyone moves), since the
 // clubs' business asks for it thousands of times
@@ -10468,7 +10472,7 @@ const PEND_DO = {
     const o = { ...x.o, w: Math.round(x.o.w / rival) };
     const r = cnOffer(p, o), tab = x.ctx === 'renew' ? 'con' : 'tr';
     if (r.ok){ if (!cnDone(p, x.ctx, b, x.o)) news('club', `${p.n}: terms agreed, deal stuck`, `<b>${esc(p.n)}</b>'s agent accepts your terms, but the money for the deal is no longer in the transfer budget.`, { id: p.id, go: [{ l: 'See the talks', v: { s: 'player', id: p.id, tab } }] }); return; }
-    if (r.broke){ if (x.ctx === 'renew'){ (S.renew = S.renew || {})[p.id] = S.season; const q = ps(p.id); q.mor = clamp(q.mor - 5, 15, 100); news('club', `Talks with ${p.n} off`, `${esc(p.n)}'s agent has broken off the talks about a new contract.`, { id: p.id }); }
+    if (r.broke){ if (x.ctx === 'renew'){ renewMark(p.id); const q = ps(p.id); q.mor = clamp(q.mor - 5, 15, 100); news('club', `Talks with ${p.n} off`, `${esc(p.n)}'s agent has broken off the talks about a new contract.`, { id: p.id }); }
       else { b.st = 'off'; news('club', `Talks with ${p.n} collapse`, `<b>${esc(p.n)}</b> will not be joining: his agent broke off the talks.`, { id: p.id }); } return; }
     (S.cnr = S.cnr || {})[p.id] = r;
     news('club', `${p.n}'s agent answers`, `${esc(agentOf(p).n)} has come back on <b>${esc(p.n)}</b>: ${esc(r.lines.join(' '))}`, { id: p.id, go: [{ l: 'See the talks', v: { s: 'player', id: p.id, tab } }] }); },
@@ -10626,13 +10630,14 @@ function wireSell(p){
 // the offer you build for another club's man
 function obHTML(p, prevNo){
   if (!V.ob || V.ob.id !== p.id) V.ob = { id: p.id, t: 'buy', fee: roundFee(p.val * 1e6), up: 1, inst: 12, ao: 0, aog: 0, so: 0, swap: 0, lfee: 0, lw: 1, opt: 0, obl: 0 };
+  if (V.ob && V.ob.id === p.id && V.ob.t === 'loan' && nextSeasonW()) V.ob.t = 'buy';
   const o = V.ob, c = club(p.club), ban = (S.bidBan || {})[p.id], loanOK = p.age <= 23 || squadRank(p) >= 12;
   if (ban && S.date < ban) return `${prevNo || ''}<p class="dim">${esc(c.name)} will not talk about him again before ${fmtDate(ban)}.</p>`;
   const sel = (k, opts, cur) => `<select class="dd" data-ob="${k}">${opts.map(([v, n]) => `<option value="${v}" ${+cur === +v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   const stp = (k, v) => `<span class="stp2"><button class="btn sm" data-obs="${k}|-3">−−</button><button class="btn sm" data-obs="${k}|-1">−</button><b class="yel">${v ? cash(v) : 'None'}</b><button class="btn sm" data-obs="${k}|1">+</button><button class="btn sm" data-obs="${k}|3">++</button></span>`;
   const riv = derbyOf(me(), p.club), est = roundFee(askingPrice(p) * (riv ? 1.4 : 1) * (1 + (rng(`obe-${p.id}-${S.date}`)() * 2 - 1) * assSpread() / 60)), ap = (S.askP || {})[p.id], a = assOf();
   const mine = squadOf(me()).filter(x => !onLoan(x) && !(S.loans || {})[x.id]).sort((x, y) => y.val - x.val);
-  const typ = `<span class="seg" id="obt"><button data-v="buy" class="${o.t === 'buy' ? 'on' : ''}">Transfer</button><button data-v="loan" class="${o.t === 'loan' ? 'on' : ''}" ${loanOK ? '' : 'disabled title="They would not loan out a man this important"'}>Loan</button></span>`;
+  const typ = `<span class="seg" id="obt"><button data-v="buy" class="${o.t === 'buy' ? 'on' : ''}">Transfer</button><button data-v="loan" class="${o.t === 'loan' ? 'on' : ''}" ${nextSeasonW() ? 'disabled title="A loan runs to the end of this season, and no window opens before it ends"' : loanOK ? '' : 'disabled title="They would not loan out a man this important"'}>Loan</button></span>`;
   let body, now = 0;
   if (o.t === 'loan') body = `<table class="obt"><tbody><tr><td>Loan fee</td><td>${stp('lfee', o.lfee)}</td></tr>
     <tr><td>His wage (${wage((S.con[p.id] || contractFor(p)).w)})</td><td>${sel('lw', [[1, 'You pay all of it'], [.75, 'You pay 75%'], [.5, 'You pay half']], o.lw)}</td></tr>
@@ -10687,7 +10692,7 @@ function cnNeed(p, n, o){
   const a = n.ask, q = ps(p.id), cl = clFrom(o.ix, o.w, p), diff = a.af - (o.af ?? a.af);
   let need = a.w * (1 - (ROLE_LV[a.role] - ROLE_LV[o.role]) * .06 + Math.abs(o.y - a.y) * .04 - (q.mor - 60) / 400);
   need -= clVal(p, o.w, o.y, cl, o.role) + (o.loy || 0) * o.w / 52 * .9;
-  if (n.ctx === 'renew') need *= (1 - (hid(p).loy - 10) * .008) * (1 - opOf(p.id) * .01);
+  if (n.ctx === 'renew') need *= (1 - (hid(p).loy - 10) * .008) * (1 - opOf(p.id) * .01) * (wantsOut(p) ? 1.3 : 1);
   if (n.ctx === 'sign' && isFav(p, me())) need *= .93;   // coming back to a club he loves   // a loyal man asks less to stay, and so does one who rates you
   return need + diff / (52 * o.y) * (diff > 0 ? 1.2 : .5); }
 function cnViol(p, n, o){ const v = [], a = n.ask, ix = o.ix || {};
@@ -10719,18 +10724,19 @@ function cnOffer(p, o){
 }
 /* a signing agreed out of a window: the deal stands, the move (and the money) the day the window opens */
 function preTick(){ if (!windowOpen()) return; for (const b of (S.bids || []).filter(x => x.st === 'pre' && x.preD <= S.date)){ const p = P.get(b.id); if (!p || p.club === me()){ b.st = 'off'; continue; }
+  if (b.preC && !b.pc && ownerC(p) !== b.preC){ b.st = 'off'; news('club', `${p.n}: the deal falls through`, `<b>${esc(p.n)}</b> is no longer at ${esc(club(b.preC).name)}, so the move agreed with them cannot go through.`, { id: p.id }); continue; }
   b.st = 'yes'; b.pc = 0; if (!cnDone(p, 'sign', b, b.preO)){ b.st = 'off'; news('club', `${p.n}: the deal falls through`, `The move for <b>${esc(p.n)}</b> could not go through when the window opened: the money (fee, agent and signing-on) is no longer in the transfer budget.`, { id: p.id }); } } }
 function cnDone(p, ctx, b, o){
   const cl = clFrom(o.ix, o.w, p); if (o.loy) cl.loy = Math.round(o.loy * o.w / 100) * 100;
   const af = Math.max(0, o.af || 0), clx = Object.keys(cl).length ? { cl } : {}, n = S.cn[p.id];
   if (ctx === 'renew'){
     S.con[p.id] = { y: S.season + o.y, w: o.w, ...clx }; clSign(p, cl); S.fin.bal -= af; S.fin.wages += af;
-    (S.renew = S.renew || {})[p.id] = S.season; (S.role = S.role || {})[p.id] = o.role; if (S.neg) delete S.neg[p.id]; if (S.cdeal) delete S.cdeal[p.id]; if (n) n.end = 1;
+    renewMark(p.id); (S.role = S.role || {})[p.id] = o.role; if (S.neg) delete S.neg[p.id]; if (S.cdeal) delete S.cdeal[p.id]; if (n) n.end = 1;
     const q = ps(p.id); q.mor = clamp(q.mor + 5, 15, 100); opAdd(p.id, 2);
     news('club', `${p.n} signs a new contract`, `${esc(p.n)} has signed until 30.6.${String(S.season + o.y).slice(2)} on ${wage(o.w)}, as a ${roleName(o.role).toLowerCase()}${af ? `. His agent takes ${cash(af)}` : ''}.`, { id: p.id }); return true; }
   if (ctx === 'sign' && b.pc){ b.st = 'pre'; b.preD = `${S.season + 1}-07-01`; b.preO = { ...o, ix: { ...(o.ix || {}) } }; if (n) n.end = 1;
     if (!b.dof) news('club', `${p.n} agrees to join`, `<b>${esc(p.n)}</b> has agreed terms with you. His contract with ${esc(club(p.club).name)} ends on 30 June, and he joins you on a free transfer on ${fmtDate(b.preD, true)}: his wage starts then.`, { id: p.id }); return true; }
-  if (ctx === 'sign' && !b.fa && !windowOpen() && windowNext()){ b.st = 'pre'; b.preD = windowNext()[0]; b.preO = { ...o, ix: { ...(o.ix || {}) } }; if (n) n.end = 1;
+  if (ctx === 'sign' && !b.fa && !windowOpen() && windowNext()){ b.st = 'pre'; b.preD = windowNext()[0]; b.preC = ownerC(p); b.preO = { ...o, ix: { ...(o.ix || {}) } }; if (n) n.end = 1;
     news('club', `${p.n} agrees to join`, `<b>${esc(p.n)}</b> has agreed terms with you. He joins from ${esc(club(p.club).name)} the day the transfer window opens, ${fmtDate(b.preD, true)}: the fee and his wage start then.`, { id: p.id }); return true; }
   const from = ownerC(p), def = b.fee && (b.up ?? 1) < 1 && b.inst ? roundFee(b.fee * (1 - b.up)) : 0, now = (b.fee || 0) - def + af + (cl.sign || 0);
   if (now > S.fin.budget){ toast('There is not enough in the transfer budget (with the agent\'s fee and the signing-on fee).'); return false; }
@@ -10779,7 +10785,7 @@ function cnHTML(p, ctx, b){
   const sign = ((CL_OPTS.sign.o[(o.ix || {}).sign || 0]) || 0) * o.w, yr1 = o.w * 52 + sign + (o.loy || 0) * o.w + (o.af || 0);
   const bill = wageBill() - (ctx === 'renew' ? (S.con[p.id] || { w: 0 }).w : 0) + o.w;
   const r = V.cnr || (S.cnr || {})[p.id];
-  return `<div class="cnhead"><div><span class="small dim">His agent</span><b>${esc(ag.n)}</b><span class="small">${ag.hard ? 'A hard bargainer' : 'Reasonable to deal with'}</span></div><div><span class="small dim">Patience</span><b class="pat">${'●'.repeat(Math.max(0, n.pat))}<span class="dim">${'○'.repeat(Math.max(0, n.pat0 - n.pat))}</span></b></div><div><span class="small dim">He would be</span><b>${roleName(roleAt(p, rankHere(p)))}</b><span class="small dim">in your side, by your eye</span></div></div>
+  return `<div class="cnhead"><div><span class="small dim">His agent</span><b class="lk" data-lag="${ag.k}">${esc(ag.n)}</b><span class="small">${ag.hard ? 'A hard bargainer' : 'Reasonable to deal with'}</span></div><div><span class="small dim">Patience</span><b class="pat">${'●'.repeat(Math.max(0, n.pat))}<span class="dim">${'○'.repeat(Math.max(0, n.pat0 - n.pat))}</span></b></div><div><span class="small dim">He would be</span><b>${roleName(roleAt(p, rankHere(p)))}</b><span class="small dim">in your side, by your eye</span></div></div>
     <table class="cnt"><thead><tr><th>Term</th><th>He asks</th><th>You offer</th></tr></thead><tbody>${rows}</tbody></table>
     <p class="small c">First-year cost <b class="yel">${cash(yr1)}</b>. Your wage bill would be ${wage(bill)}. ${A0 ? `${esc(A0.n)} reckons he would sign on these terms for about <b>${wage(est)}</b>.` : ''}</p>
     ${r && r.lines ? `<div class="negres">${r.lines.map(x => `<div>${esc(x)}</div>`).join('')}${r.ct ? `<div class="small" style="margin-top:4px">He would sign for <b class="yel">${wage(r.ct.w)}</b>, ${yy(r.ct.y)}, as a ${roleName(r.ct.role).toLowerCase()}.</div>` : ''}</div>` : ''}
@@ -10810,7 +10816,7 @@ function cnWire(p, ctx, b){
   on('[data-cdw]', el => { o.w = Math.max(500, o.w + Math.max(500, Math.round(o.w * .025 / 500) * 500) * +el.dataset.cdw); });
   on('#cnask', () => { const a = S.cn[p.id].ask; V.cd = { id: p.id, w: a.w, y: a.y, role: a.role, ix: { sign: a.sign, rel: a.rel }, loy: a.loy, af: a.af }; });
   on('#cnct', () => { const r = V.cnr || (S.cnr || {})[p.id]; if (r && r.ct) V.cd = { ...r.ct, id: p.id }; });
-  const fail = why => { if (ctx === 'renew'){ (S.renew = S.renew || {})[p.id] = S.season; const q = ps(p.id); q.mor = clamp(q.mor - 5, 15, 100); news('club', `Talks with ${p.n} off`, `${esc(p.n)}'s agent has broken off the talks about a new contract.`, { id: p.id }); }
+  const fail = why => { if (ctx === 'renew'){ renewMark(p.id); const q = ps(p.id); q.mor = clamp(q.mor - 5, 15, 100); news('club', `Talks with ${p.n} off`, `${esc(p.n)}'s agent has broken off the talks about a new contract.`, { id: p.id }); }
     else if (b){ b.st = 'off'; news('club', `Talks with ${p.n} collapse`, `<b>${esc(p.n)}</b> will not be joining: ${esc(why)}`, { id: p.id }); } V.cd = null; V.cnr = null; };
   on('#cngo', () => { if (pendOf('cn', x => x.id === p.id)) return;
     // the wage bill is the board's call, there and then; the rest goes to his agent
@@ -10832,7 +10838,7 @@ function cnWire(p, ctx, b){
 const kpOf = p => (S.kp || {})[p.id] || 0;
 const knowPct = p => known(p) ? 100 : Math.min(95, Math.round(visFrac(p) * 100));
 function kpAdd(p, v){ S.kp = S.kp || {}; S.kp[p.id] = Math.min(95, Math.round((S.kp[p.id] || 0) + v)); }
-function scStaff(){ const H = (S.staff || []).filter(x => x.role === 'scout').sort((a, b) => (b.chief || 0) - (a.chief || 0)); if (!S.scSt){ const r = rng(`scst-${S.seed}`); S.scSt = [0, 1].map(() => ({ n: `${STAFF_FIRST[Math.floor(r() * STAFF_FIRST.length)]} ${STAFF_LAST[Math.floor(r() * STAFF_LAST.length)]}`, ju: 7 + Math.floor(r() * 9), jp: 6 + Math.floor(r() * 10) })); } return S.scSt.map((s, k) => H[k] ? { n: H[k].n, ju: H[k].ju, jp: H[k].jp ?? H[k].ju } : s); }
+function scStaff(){ const H = (S.staff || []).filter(x => x.role === 'scout').sort((a, b) => (b.chief || 0) - (a.chief || 0)); if (!S.scSt){ const r = rng(`scst-${S.seed}`); S.scSt = [0, 1].map(() => ({ n: `${STAFF_FIRST[Math.floor(r() * STAFF_FIRST.length)]} ${STAFF_LAST[Math.floor(r() * STAFF_LAST.length)]}`, ju: 7 + Math.floor(r() * 9), jp: 6 + Math.floor(r() * 10) })); } return S.scSt.map((s, k) => H[k] ? { id: H[k].id, n: H[k].n, ju: H[k].ju, jp: H[k].jp ?? H[k].ju } : s); }
 const scSpread = k => 3 + (20 - (scStaff()[k] || { ju: 8 }).ju) * .45;
 const POS_KEYS = { GK: ['ga', 'gc', 'gl', 'gr', 'gh', 'ju'], CB: ['da', 'bw', 'ag', 'he', 'ju', 'pc', 'sp', 'lp'], LB: ['da', 'bw', 'sp', 'ac', 'st', 'lp', 'lf', 'cu'], RB: ['da', 'bw', 'sp', 'ac', 'st', 'lp', 'lf', 'cu'], DMF: ['da', 'bw', 'lp', 'lf', 'st', 'pc', 'ag'], CMF: ['lp', 'lf', 'bc', 'tp', 'st', 'da', 'oa'],
   AMF: ['oa', 'bc', 'dr', 'tp', 'lp', 'fi', 'cu'], SS: ['oa', 'bc', 'dr', 'tp', 'lp', 'fi', 'cu'], LMF: ['sp', 'ac', 'dr', 'bc', 'lf', 'cu', 'st'], RMF: ['sp', 'ac', 'dr', 'bc', 'lf', 'cu', 'st'], LWF: ['sp', 'ac', 'dr', 'bc', 'fi', 'cu', 'oa'], RWF: ['sp', 'ac', 'dr', 'bc', 'fi', 'cu', 'oa'], CF: ['fi', 'oa', 'he', 'pc', 'sp', 'ac', 'bc', 'kp'] };
@@ -10845,7 +10851,7 @@ function makeReport(p, k){
   const sp = scSpread(k), r = rng(`rp-${p.id}-${S.date}-${k}`), nz = () => (r() * 2 - 1) * sp;
   const ab = ovrNow(p) + nz() * .6, pt = p.age < 24 ? Math.max(ab, projTo(ovrNow(p), 24 - p.age, potOf(p)) + nz()) : ab - Math.max(0, p.age - 29) * .9   /* from 24 he is what he is; past 30 only downhill */;
   const est = (POS_KEYS[p.prim] || POS_KEYS.CMF).filter(x => ATTR_NAME[x]).map(x => [x, A(p, x) + nz()]).sort((a, b) => b[1] - a[1]);
-  S.rpt = S.rpt || {}; S.rpt[p.id] = { d: S.date, k, ab: Math.round(ab), pt: Math.round(pt), pros: est.slice(0, 3).map(x => x[0]), cons: est.slice(-2).map(x => x[0]), est: Object.fromEntries(est.map(([k, v]) => [k, clamp(Math.round(v), 1, 99)])), fee: FAP.has(p.id) ? 0 : roundFee(askingPrice(p) * (1 + nz() / 40)), w: Math.round((FAP.has(p.id) ? faWage(p) : wageDemand(p)) * (1 + nz() / 50) / 500) * 500 };
+  S.rpt = S.rpt || {}; S.rpt[p.id] = { d: S.date, k, sid: (scStaff()[k] || {}).id, ab: Math.round(ab), pt: Math.round(pt), pros: est.slice(0, 3).map(x => x[0]), cons: est.slice(-2).map(x => x[0]), est: Object.fromEntries(est.map(([k, v]) => [k, clamp(Math.round(v), 1, 99)])), fee: FAP.has(p.id) ? 0 : roundFee(askingPrice(p) * (1 + nz() / 40)), w: Math.round((FAP.has(p.id) ? faWage(p) : wageDemand(p)) * (1 + nz() / 50) / 500) * 500 };
   (S.kn = S.kn || {})[p.id] = 1;
   // a scout asks around: the clubs and the people he feels for, more of them the better the judge
   { const ju = ((scStaff()[k] || {}).ju) || 10, n = 2 + (ju >= 13 ? 1 : 0) + (ju >= 17 ? 1 : 0);   /* judging on its 1-20 scale */ for (let i = 0; i < n; i++){ const q = revSlip(p, r); if (q && !S.rpt[p.id].q) S.rpt[p.id].q = q; } }
@@ -11008,7 +11014,7 @@ function scrStaff(tab){
     if ((S.stOff || []).some(o => o.id === x.id && !o.done)){ toast(`You are waiting for ${x.n}'s answer.`); return; }
     (S.stOff = S.stOff || []).push({ id: x.id, x: JSON.parse(JSON.stringify(x)), due: day(S.date, 1 + x.id % 3) }); save(); view(); toast(`Offer made to ${x.n}: he will think it over for a day or two.`); }));
   document.querySelectorAll('[data-fire]').forEach(b => b.addEventListener('click', () => { const x = S.staff.find(y => y.id === +b.dataset.fire); if (!x) return;
-    S.staff = S.staff.filter(y => y !== x); S.fin.bal -= x.w * 8; news('club', `${x.n} released`, `<b>${esc(x.n)}</b> has left the club with two months' pay.`); save(); view(); }));
+    S.staff = S.staff.filter(y => y !== x); S.fin.bal -= x.w * 8; (S.stGone = S.stGone || []).push({ ...x, ld: S.date }); S.stGone = S.stGone.slice(-40); news('club', `${x.n} released`, `<b>${esc(x.n)}</b> has left the club with two months' pay.`); save(); view(); }));
 }
 function scrScout(tab){
   const k = tab === 'sc2' ? 1 : 0; S.scouts = S.scouts || [null, null]; const sc = S.scouts[k] || {};
@@ -12159,6 +12165,7 @@ function exProFrom(p){
   const gk = p.prim === 'GK', co = f(avg(['lp', 'bc', 'tp', 'oa'])) - 1, ju = f(avg(['oa', 'da', 'lp'])), role = gk ? 'gk' : ju >= co + 2 && p.age >= 34 ? 'ass' : 'coach';
   const x = { id: Math.floor(r() * 1e9), n: p.n, role, age: p.age, nat: p.nat, co: gk ? clamp(co - 5, 1, 20) : co, cg: gk ? f(avg(GK_KEYS)) : clamp(Math.round(r() * 4) + 1, 1, 20), ju, mm: clamp(Math.round(7 + (p.age - 33) * .8 + r() * 6), 1, 20), ph: clamp(Math.round(r() * 3) + 1, 1, 20), ex: 1, exClub: club(p.club).name };
   const main = { ass: 'ju', coach: 'co', gk: 'cg' }[role]; x.w = Math.round((600 + (x[main] ** 2) * 18) / 50) * 50; x.int = p.club === me() || r() < .5; x.from = S.season;
+  try { x.pid = p.id; x.car = spells(p).map(([c, a, z, l]) => [tmName(c), a || '', z || '', l ? 1 : 0]); const q = ps(p.id); x.pst = { apps: (q.hs || []).reduce((t, h) => t + (h.apps || 0), 0) + (q.apps || 0), gl: (q.hs || []).reduce((t, h) => t + (h.g || 0), 0) + (q.g || 0) }; } catch (e) {}
   return x;
 }
 /* ---- scouting by region: a scout can cover a region instead of a club: for a few weeks he looks for young talent or for
@@ -12707,6 +12714,13 @@ function negAsk(p){ S.neg = S.neg || {}; let n = S.neg[p.id];
   if (!n || n.s !== S.season){ const age = p.age; n = S.neg[p.id] = { s: S.season, tries: 0, ask: Math.round(demandW(p) * (agentOf(p).hard ? 1.1 : 1) / 500) * 500, y: age < 24 ? 5 : age < 29 ? 4 : age < 32 ? 3 : 2, role: roleExp(p) }; }
   return n; }
 function negNeed(p, n, y, role){ const q = ps(p.id); return n.ask * (1 - (ROLE_LV[n.role] - ROLE_LV[role]) * .06 + Math.abs(y - n.y) * .04 - (q.mor - 60) / 400); }
+/* contract talks with your own man: open at any time. After a new deal or a breakdown he needs a while before he talks
+   again (90 days after signing, 30 after talks broke off), and an unhappy man can be asked but costs more */
+function renewMark(id){ (S.renew = S.renew || {})[id] = S.season; (S.renewD = S.renewD || {})[id] = S.date; return S.season; }
+function renewWait(p){ const d = (S.renewD || {})[p.id]; if ((S.renew || {})[p.id] !== S.season || !d) return null;
+  const left = (S.con[p.id] || {}).y - S.season, broke = ((S.neg || {})[p.id] || {}).tries >= 3 || ((S.cn || {})[p.id] || {}).end === 2 || left <= 1;
+  const until = day(d, broke ? 30 : 90); return S.date < until ? { until, broke } : null; }
+function renewReopen(p){ if (S.renew) delete S.renew[p.id]; if (S.cn) delete S.cn[p.id]; if (S.neg) delete S.neg[p.id]; }
 function wantsOut(p){ const q = ps(p.id);
   if (q.brk === S.season) return 'You broke a promise to him. He no longer trusts you and will not talk about a new contract.';
   if (q.mor < 40) return 'He is unhappy and will not talk about a new contract.';
@@ -12714,11 +12728,11 @@ function wantsOut(p){ const q = ps(p.id);
   return null; }
 function offerTo(p, w, y, role, ix){
   const n = negAsk(p), cl = clFrom(ix, w, p), need = negNeed(p, n, y, role) - clVal(p, w, y, cl, role), q = ps(p.id);
-  if (w >= need - 1){ S.con[p.id] = { y: S.season + y, w, ...(Object.keys(cl).length ? { cl } : {}) }; clSign(p, cl); (S.renew = S.renew || {})[p.id] = S.season; (S.role = S.role || {})[p.id] = role; delete S.neg[p.id]; if (S.cdeal && S.cdeal[p.id] && S.cdeal[p.id].d !== S.date) delete S.cdeal[p.id];
+  if (w >= need - 1){ S.con[p.id] = { y: S.season + y, w, ...(Object.keys(cl).length ? { cl } : {}) }; clSign(p, cl); renewMark(p.id); (S.role = S.role || {})[p.id] = role; delete S.neg[p.id]; if (S.cdeal && S.cdeal[p.id] && S.cdeal[p.id].d !== S.date) delete S.cdeal[p.id];
     q.mor = clamp(q.mor + 5, 15, 100);
     news('club', `${p.n} signs a new contract`, `${esc(p.n)} has signed until 30.6.${String(S.season + y).slice(2)} on ${wage(w)}, as a ${roleName(role).toLowerCase()}${Object.keys(cl).length ? `, with ${Object.keys(cl).map(k => CL_OPTS[k].n.toLowerCase()).join(', ')}` : ''}.`); return { ok: true, say: 'He has signed.' }; }
   n.tries++;
-  if (n.tries >= 3){ (S.renew = S.renew || {})[p.id] = S.season; q.mor = clamp(q.mor - 5, 15, 100); news('club', `Talks with ${p.n} off`, `${esc(p.n)}'s agent has broken off the talks about a new contract.`); return { ok: false, say: 'His agent has broken off the talks.' }; }
+  if (n.tries >= 3){ renewMark(p.id); q.mor = clamp(q.mor - 5, 15, 100); news('club', `Talks with ${p.n} off`, `${esc(p.n)}'s agent has broken off the talks about a new contract.`); return { ok: false, say: 'His agent has broken off the talks.' }; }
   const want = Math.ceil(need / 500) * 500;
   return { ok: false, say: w >= need * .9 ? `Close. On those terms he wants ${wage(want)}.` : `His agent calls that an insult. On those terms he wants ${wage(want)}.` };
 }
@@ -12940,25 +12954,111 @@ function scrCoach(){
     </div>` }));
 }
 /* ---- someone at another club who is not a player or the manager: a member of his backroom staff or of the board ---- */
+const MG_WHAT = { pres: 'Runs the club: the last word on money, the manager and the club\'s direction.', hon: 'An honorary post: a figure of the club\'s past, with a voice but no vote.', vp: 'Stands in for the president and sits on the board.', bd: 'Sits on the board, which sets the budget and judges the manager.', ceo: 'Runs the business side day to day: the money, the commercial deals, the staff.', td: 'Oversees the football side: recruitment, the academy and the style of play.', sec: 'Handles the paperwork: registrations, contracts and the league\'s rules.', kit: 'Looks after the kit, the boots and everything the players wear.' };
 function scrPerson(){
-  const c = club(V.cid), x = [...(c.staff || []), ...(c.mgmt || [])].find(y => y.n === V.n); if (!x){ go({ s: 'club', cid: V.cid, tab: 'staff' }); return; }
-  const job = MG_ROLES[x.r] || (STAFF_ROLES[x.r] || [x.r])[0];
-  frame(ofClub(V.cid, { title: esc(x.n), short: esc(x.n), sub: `${job}, ${esc(c.name)}`, body: `<div class="ovgrid"><div class="ovc"><div class="ovh"><span>Details</span></div><dl class="kv"><dt>Job</dt><dd>${job}</dd><dt>Club</dt><dd><span class="lk" data-lc="${V.cid}">${esc(c.name)}</span></dd>${x.nat ? `<dt>Nationality</dt><dd>${flag(x.nat)}${esc(x.nat)}</dd>` : ''}${dAge(x.age) ? `<dt>Age</dt><dd>${dAge(x.age)}</dd>` : ''}</dl><p class="small dim">From the club's staff page on Transfermarkt.${V.cid === me() || !MG_ROLES[x.r] ? '' : ''}</p></div></div>` }));
+  const c = club(V.cid), all = [...(c.staff || []).map(y => ({ ...y, st: 1 })), ...(c.mgmt || [])], x = all.find(y => y.n === V.n); if (!x){ go({ s: 'club', cid: V.cid, tab: 'staff' }); return; }
+  if (V.cid === me()){ const y = (S.staff || []).find(z => z.n === x.n); if (y){ V = { s: 'staffp', id: y.id }; view(); return; } }
+  const job = MG_ROLES[x.r] || (STAFF_ROLES[x.r] || [x.r])[0], tab = ['profile', 'coll'].includes(V.tab) ? V.tab : 'profile';
+  const mg = coachOf(V.cid), k = LG.has(V.cid) ? HOME : leagueOf(V.cid);
+  const row = k ? (() => { try { return (LG.has(V.cid) ? standings() : awTbl(S.aw[k] || {})).map((r, i) => ({ ...r, pos: i + 1 })).find(r => r.id === V.cid); } catch (e) { return null; } })() : null;
+  const what = MG_WHAT[x.r] || ({ ass: 'Works beside the manager on the training ground and on match days.', coach: 'Coaches the players on the training ground.', gk: 'Coaches the goalkeepers.', phys: 'Treats the injured and gets them back.', fit: 'Keeps the players fit through the season.', doc: 'The club\'s doctor.', scout: 'Watches players for the club.', dof: 'Runs the club\'s transfers and contracts.', ana: 'Studies the numbers of the club\'s games and its opponents.', hoy: 'Runs the academy.', sci: 'Looks after the players\' bodies: loads, recovery, the risk of injury.', spc: 'Works on the set pieces.' })[x.r] || '';
+  const coll = all.filter(y => y.n !== x.n), sec = (t, L) => L.length ? `<div class="ovc"><div class="ovh"><span>${t}</span></div>${L.map(y => `<div><span class="lk" data-lpe="${V.cid}|${esc(y.n)}">${esc(y.n)}</span> <span class="small dim">${MG_ROLES[y.r] || (STAFF_ROLES[y.r] || [y.r])[0]}</span></div>`).join('')}</div>` : '';
+  let body;
+  if (tab === 'profile') body = `<div class="ovgrid"><div class="ovc"><div class="ovh"><span>Details</span></div><dl class="kv"><dt>Job</dt><dd>${job}</dd><dt>Club</dt><dd><span class="lk" data-lc="${V.cid}">${esc(c.name)}</span></dd>${x.nat ? `<dt>Nationality</dt><dd>${flag(x.nat)}${esc(x.nat)}</dd>` : ''}${dAge(x.age) ? `<dt>Age</dt><dd>${dAge(x.age)}</dd>` : ''}</dl>${what ? `<p class="small">${what}</p>` : ''}<p class="small dim">From the club's staff page on Transfermarkt.</p></div>
+    <div class="ovc"><div class="ovh"><span>His club this season</span></div><dl class="kv">${mg ? `<dt>Manager</dt><dd><span class="lk" data-lk="${esc(mg)}">${esc(mg)}</span></dd>` : ''}${row ? `<dt>League</dt><dd>${ordinal(row.pos)} in ${esc(theLg(D.lgs[k].league))}</dd>` : ''}</dl></div></div>`;
+  else body = `<div class="ovgrid">${sec('The board and management', coll.filter(y => !y.st))}${sec('The backroom staff', coll.filter(y => y.st))}</div>`;
+  frame(ofClub(V.cid, { title: esc(x.n), short: esc(x.n), sub: `${job}, ${esc(c.name)}`, top: [['profile', 'Profile'], ['coll', 'Colleagues']], topOn: tab, onTab: t => { V = { ...V, tab: t }; view(); }, body }));
 }
-/* ---- a member of staff, yours or one on the market: his job, his abilities, what he looks after, and hire or release ---- */
+/* ---- a member of staff, yours or one on the market, on his own screen as a player has his: his profile (job, abilities,
+   what he looks after), his work for you this season, his view of your players (as good as his judging), and his
+   history (when he came, his playing days if he had them). Hire or release from the top of the page ---- */
+const stJob = x => (STAFF_ROLES[x.role] || [x.role])[0];
+function stView(x, p, k){ const r = rng(`stv-${x.id}-${p.id}-${S.season}-${k}`), sp = (21 - (x.ju || 8)) * .5; return (r() * 2 - 1) * sp; }   // what he sees in a man: the worse the judge, the wider of the mark
+function stHas(x){ const mine = (S.staff || []).includes(x), judge = ['ass', 'coach', 'dof', 'scout', 'hoy', 'ana', 'ysc', 'gk'].includes(x.role); return { mine, judge }; }
+function stWork(x){
+  const pl = p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`, sq = squadOf(me()), out = [];
+  const R = RESP.filter(([k, , , can]) => whoDoes(k) === x.role && can.includes(x.role)).map(r => r[1]);
+  if (R.length) out.push(['His duties', `<p>${R.map(esc).join(', ')}.</p><div class="tools"><button class="btn sm" data-hv='${JSON.stringify({ s: 'resp' })}'>Responsibilities</button></div>`]);
+  if (x.role === 'scout'){ const k = scStaff().findIndex(y => y.id === x.id), sc = k >= 0 ? (S.scouts || [])[k] : null;
+    out.push(['Now', !sc ? '<p>Free: no assignment.</p>' : sc.reg ? `<p>Covering ${esc(areaOf(sc.reg)[1])} since ${fmtDate(sc.from)}.</p>` : sc.pl && P.get(sc.pl) ? `<p>Watching ${pl(P.get(sc.pl))} since ${fmtDate(sc.from)}.</p>` : sc.c ? `<p>Watching <span class="lk" data-lc="${sc.c}">${esc(club(sc.c).name)}</span> since ${fmtDate(sc.from)}.</p>` : sc.next ? '<p>Watching your next opponents.</p>' : '<p>Free: no assignment.</p>']);
+    const L = Object.entries(S.rpt || {}).filter(([, v]) => v.sid === x.id).map(([id, v]) => [P.get(+id), v]).filter(([p]) => p).sort((a, b) => b[1].pt - a[1].pt);
+    out.push([`His reports (${L.length})`, L.length ? `<table><tbody>${L.slice(0, 12).map(([p, v]) => `<tr><td>${pl(p)}</td><td class="small">${cmPos(p.pos, p)}, ${p.age}</td><td class="small">${p.club ? esc(club(p.club).name) : 'Free agent'}</td><td class="small dim">${shortDate(v.d)}</td></tr>`).join('')}</tbody></table>${L.length > 12 ? `<p class="small dim">And ${L.length - 12} more, on each player's Report tab.</p>` : ''}` : '<p class="dim">None filed yet.</p>']); }
+  if (['phys', 'doc', 'sci', 'fit'].includes(x.role)){ const I = sq.filter(p => ps(p.id).injD).sort((a, b) => injEst(b) - injEst(a));
+    out.push(['In the treatment room', I.length ? `<table><tbody>${I.map(p => `<tr><td>${pl(p)}</td><td class="small">out about ${plz(Math.max(1, Math.ceil(injEst(p) / 7)), 'weeks')}</td></tr>`).join('')}</tbody></table>` : '<p class="dim">Nobody injured.</p>']);
+    const T = sq.filter(p => !ps(p.id).injD && ps(p.id).cond < 85).sort((a, b) => ps(a.id).cond - ps(b.id).cond).slice(0, 6);
+    if (T.length) out.push(['Short of a full tank', `<p>${T.map(p => `${pl(p)} (${Math.round(ps(p.id).cond)}%)`).join(', ')}.</p>`]); }
+  if (['coach', 'ass', 'gk', 'hoy'].includes(x.role)){ const pool = x.role === 'gk' ? sq.filter(p => p.prim === 'GK') : x.role === 'hoy' ? sq.filter(p => p.age <= 21) : sq;
+    const g = p => Object.values(ps(p.id).d || {}).reduce((t, v) => t + v, 0), U = pool.filter(p => g(p) > 0).sort((a, b) => g(b) - g(a)).slice(0, 6);
+    out.push([x.role === 'gk' ? 'His keepers' : x.role === 'hoy' ? 'Coming on, the young ones' : 'Coming on in training', U.length ? `<p>${U.map(pl).join(', ')}.</p>` : x.role === 'gk' ? `<p>${pool.map(pl).join(', ') || 'No keepers.'}</p>` : '<p class="dim">Nobody has moved on yet this season.</p>']); }
+  if (!out.length) out.push(['His work', `<p>${esc(stJob(x))}: his work shows in the club's results rather than in a list.</p>`]);
+  return out.map(([t, b]) => `<div class="ovc"><div class="ovh"><span>${t}</span></div>${b}</div>`).join(''); }
+function stOpinion(x){
+  const sq = squadOf(me()).filter(p => !onLoan(p)), pl = p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span> <span class="small dim">(${cmPos(p.pos, p)}, ${p.age})</span>`;
+  const now = sq.map(p => [p, ovrNow(p) + stView(x, p, 'n')]).sort((a, b) => b[1] - a[1]), lv = now.slice(0, 11).reduce((t, y) => t + y[1], 0) / Math.max(1, Math.min(11, now.length));
+  const fut = sq.filter(p => p.age <= 21).map(p => [p, projTo(ovrNow(p), 24 - p.age, potOf(p)) + stView(x, p, 'f')]).sort((a, b) => b[1] - a[1]);
+  const keen = sq.filter(p => p.age >= 24).map(p => [p, ovrNow(p) + stView(x, p, 'n') - lv]).sort((a, b) => a[1] - b[1]).filter(y => y[1] < -6).slice(0, 3);
+  const card = (t, L, e) => `<div class="ovc"><div class="ovh"><span>${t}</span></div>${L.length ? L.map(y => `<div>${pl(y[0])}</div>`).join('') : `<p class="dim">${e}</p>`}</div>`;
+  const how = (x.ju || 8) >= 15 ? 'A fine judge of a player: take his word.' : (x.ju || 8) >= 10 ? 'A fair judge: mostly right, now and then wide of the mark.' : 'Not the best judge: his list can be well off.';
+  return `<p class="small dim">How ${esc(x.n)} sees your squad. ${how}</p><div class="ovgrid">${card('The best in the squad', now.slice(0, 5), 'No players.')}${card('The best young prospects', fut.slice(0, 5), 'No players of 21 or under.')}${card('He would not miss', keen, 'He rates every one of them.')}</div>`; }
+function stHist(x, mine, gone){
+  const L = [], c = club(me());
+  if (mine) L.push(x.jd ? `Joined ${esc(c.name)} as ${esc(stJob(x).toLowerCase())} on ${fmtDate(x.jd, true)}.` : `Already ${esc(stJob(x).toLowerCase())} at ${esc(c.name)} when you arrived.`);
+  if (gone) L.push(`${x.jd ? `At ${esc(c.name)} from ${fmtDate(x.jd, true)}` : `At ${esc(c.name)} before you`}, released on ${fmtDate(gone.ld, true)}.`);
+  if (x.ex && !x.car) L.push(`A former player${x.exClub ? `, last with ${esc(x.exClub)}` : ''}.`);
+  const car = (x.car || []).length ? `<div class="ptitle">As a player</div><table><tbody>${x.car.map((y, i) => `<tr><td class="small">${y[1] && y[2] && y[1] !== y[2] && i < x.car.length - 1 ? `${y[1]}–${y[2]}` : y[1] || ''}${i === x.car.length - 1 && y[1] ? '–' + (x.from || '') : ''}</td><td><b>${esc(y[0])}</b>${y[3] ? ' <span class="small dim">(loan)</span>' : ''}</td></tr>`).join('')}</tbody></table>${x.pst && x.pst.apps ? `<p class="small dim">In this game: ${plz(x.pst.apps, 'games')}, ${plz(x.pst.gl, 'goals')}.</p>` : ''}` : '';
+  return `<div class="ptitle">History</div>${L.length ? L.map(t => `<p>${t}</p>`).join('') : '<p class="dim">Nothing in this game yet.</p>'}${car}`; }
 function scrStaffP(){
-  ensureStaff(); const x = (S.staff || []).find(y => y.id === V.id) || staffPool().find(y => y.id === V.id); if (!x){ V = { s: 'find', tab: 'staff' }; view(); return; }
-  const mine = (S.staff || []).includes(x), main = STAFF_MAIN[x.role], num = (v, hi) => `<span class="sab ${v >= 16 ? 'hi' : v >= 11 ? 'md' : 'lo'}${hi ? ' main' : ''}">${S99(v)}</span>`;
+  ensureStaff(); const gone = (S.stGone || []).slice().reverse().find(y => y.id === V.id && !(S.staff || []).some(z => z.id === y.id));
+  const x = (S.staff || []).find(y => y.id === V.id) || staffPool().find(y => y.id === V.id) || gone; if (!x){ V = { s: 'find', tab: 'staff' }; view(); return; }
+  const mine = (S.staff || []).includes(x), avail = !mine && staffPool().includes(x), main = STAFF_MAIN[x.role], num = (v, hi) => `<span class="sab ${v >= 16 ? 'hi' : v >= 11 ? 'md' : 'lo'}${hi ? ' main' : ''}">${S99(v)}</span>`;
+  const { judge } = stHas(x), tabs = [['profile', 'Profile'], ...(mine ? [['work', 'His Work']] : []), ...(mine && judge ? [['view', 'His View']] : []), ['hist', 'History']], tab = tabs.some(t => t[0] === V.tab) ? V.tab : 'profile';
   const ab = [['co', 'Coaching'], ['cg', 'Goalkeeper coaching'], ['ju', 'Judging ability'], ...(x.jp != null ? [['jp', 'Judging potential']] : []), ['mm', 'Man management'], ['ph', 'Physiotherapy']];
   const R = RESP.filter(([k, , , can]) => whoDoes(k) === x.role && can.includes(x.role)).map(r => r[1].toLowerCase());
   const what = { ass: 'Picks the side while you are away, briefs you every week, and coaches.', coach: 'Coaches the players: the better he coaches, the faster they improve.', gk: 'Coaches the goalkeepers.', phys: 'Gets injured players back sooner.', dof: 'Can take on transfers, loans and contracts for you.', hoy: 'Brings better youngsters through the academy and reports on them.', sci: 'Cuts the risk of injury and speeds recovery.', ana: 'Sharpens your opposition instructions and your assistant\'s reading of the game.', spc: 'Makes your corner routines more dangerous.', fit: 'Gets the players\' legs back sooner after games.', doc: 'Shortens the time out with injury a little more.', scout: 'Watches clubs, regions and players for you, and writes the reports.', ysc: 'Finds better boys for the youth intake.' }[x.role] || '';
-  frame((mine ? o => ofClub(me(), o) : o => o)({ title: esc(x.n), short: esc(x.n), sub: `${mine ? '' : 'Available: '}${STAFF_ROLES[x.role][0]}${mine ? ` at ${esc(club(me()).name)}` : ''}`,
-    act: mine ? `<button class="btn sm" id="spfire">Release</button>` : `<button class="btn sm y" id="sphire">Offer Contract</button>`,
-    body: `<div class="ovgrid"><div class="ovc"><div class="ovh"><span>Details</span></div><dl class="kv"><dt>Job</dt><dd>${STAFF_ROLES[x.role][0]}</dd>${x.nat ? `<dt>Nationality</dt><dd>${flag(x.nat)}${esc(x.nat)}</dd>` : ''}<dt>Age</dt><dd>${x.age}</dd><dt>Wage</dt><dd>${wage(x.w)}</dd>${x.ex && x.exClub ? `<dt>As a player</dt><dd>${esc(x.exClub)}</dd>` : ''}</dl><p class="small">${what}</p>${R.length ? `<p class="small">Looks after: ${R.join(', ')}.</p>` : ''}</div>
-      <div class="ovc"><div class="ovh"><span>Abilities</span></div><div class="stab">${ab.map(([k, l]) => `<span><i>${l}</i>${num(x[k], main === k)}</span>`).join('')}</div><p class="small dim">From 40 to 99. The one that matters most for his job is marked.</p></div></div>` }));
+  const srt = ab.slice().sort((a, b) => (x[b[0]] || 0) - (x[a[0]] || 0)), best = srt[0], worst = srt[srt.length - 1];
+  const sum = `${esc(x.n)} is at his best in ${best[1].toLowerCase()}${(x[worst[0]] || 0) <= 6 ? `, and has little to offer in ${worst[1].toLowerCase()}` : ''}. ${(x.mm || 8) >= 15 ? 'Players listen to him.' : (x.mm || 8) <= 6 ? 'He is not one for an arm round the shoulder.' : ''}`;
+  let body;
+  if (tab === 'profile') body = `<div class="ovgrid"><div class="ovc"><div class="ovh"><span>Details</span></div><dl class="kv"><dt>Job</dt><dd>${esc(stJob(x))}${x.chief ? ' (chief)' : x.head ? ' (head)' : ''}</dd><dt>Club</dt><dd>${mine ? `<span class="lk" data-lc="${me()}">${esc(club(me()).name)}</span>` : gone ? 'None: you released him' : 'None: on the market'}</dd>${x.nat ? `<dt>Nationality</dt><dd>${flag(x.nat)}${esc(x.nat)}</dd>` : ''}<dt>Age</dt><dd>${x.age}</dd><dt>Wage</dt><dd>${wage(x.w)}${mine ? '' : ' (what he would ask)'}</dd>${x.ex && x.exClub ? `<dt>As a player</dt><dd>${esc(x.exClub)}</dd>` : ''}${!mine && avail ? `<dt>Interested</dt><dd>${x.int === false ? 'Not really' : x.int ? 'Keen to talk' : 'He might be'}</dd>` : ''}</dl><p class="small">${what}</p>${R.length && mine ? `<p class="small">Looks after: ${R.join(', ')}.</p>` : ''}</div>
+      <div class="ovc"><div class="ovh"><span>Abilities</span></div><div class="stab">${ab.map(([k, l]) => `<span><i>${l}</i>${num(x[k], main === k)}</span>`).join('')}</div><p class="small">${sum}</p><p class="small dim">From 40 to 99. The one that matters most for his job is marked.</p></div></div>`;
+  if (tab === 'work') body = `<div class="ovgrid">${stWork(x)}</div>`;
+  if (tab === 'view') body = stOpinion(x);
+  if (tab === 'hist') body = stHist(x, mine, gone);
+  frame((mine ? o => ofClub(me(), o) : o => o)({ title: esc(x.n), short: esc(x.n), sub: `${mine ? '' : gone ? 'Formerly: ' : 'Available: '}${esc(stJob(x))}${mine ? ` at ${esc(club(me()).name)}` : ''}`,
+    act: mine ? `<button class="btn sm" id="spfire">Release</button>` : avail ? `<button class="btn sm y" id="sphire">Offer Contract</button>` : '',
+    top: tabs, topOn: tab, onTab: k => { V = { ...V, tab: k }; view(); }, body }));
+  document.querySelectorAll('[data-hv]').forEach(b => b.addEventListener('click', () => go(JSON.parse(b.dataset.hv))));
   const h = $('#sphire'), f = $('#spfire');
   if (h) h.addEventListener('click', () => { V = { s: 'find', tab: 'staff' }; view(); const b = document.querySelector(`[data-hire="${x.id}"]`); if (b) b.click(); });
   if (f) f.addEventListener('click', () => { V = { s: 'find', tab: 'staff' }; view(); const b = document.querySelector(`[data-fire="${x.id}"]`); if (b) b.click(); });
+}
+/* ---- an agent: the players he looks after (any club), how he bargains and what he takes ---- */
+let AGC = null;
+function agClients(k){ if (!AGC || AGC.n !== P.size){ const m = {}; for (const p of P.values()) if (p && p.club !== undefined){ const a = agentOf(p).k; (m[a] = m[a] || []).push(p.id); } AGC = { n: P.size, m }; } return (AGC.m[k] || []).map(id => P.get(id)).filter(Boolean); }
+function scrAgentP(){
+  const k = +V.k, L = agClients(k), any = L[0]; if (!any){ go({ s: 'home' }); return; } const ag = agentOf(any);
+  const mineL = L.filter(p => p.club === me()), top = L.slice().sort((a, b) => b.val - a.val), tab = ['profile', 'clients'].includes(V.tab) ? V.tab : 'profile';
+  const row = p => `<tr><td><span class="lk" data-lp="${p.id}">${esc(p.n)}</span></td><td class="small">${cmPos(p.pos, p)}, ${p.age}</td><td class="small">${p.club ? `${crest(p.club)}${esc(club(p.club).name)}` : 'Free agent'}</td><td class="r small">${known(p) || p.club === me() ? valueOf(p) : 'about ' + cash(roundFee(p.val * 1e6))}</td></tr>`;
+  const deals = (S.transfers || []).filter(t => L.some(p => p.n === t.n)).slice(-8).reverse();
+  let body;
+  if (tab === 'profile') body = `<div class="ovgrid"><div class="ovc"><div class="ovh"><span>Details</span></div><dl class="kv"><dt>Job</dt><dd>Players' agent</dd><dt>Clients</dt><dd>${plz(L.length, 'players')}${mineL.length ? `, ${mineL.length} of them yours` : ''}</dd><dt>His cut of a fee</dt><dd>${Math.round(ag.pct * 100)}%</dd><dt>At the table</dt><dd>${ag.hard ? 'A hard bargainer: his men are slow to sign and quick to stir' : 'Reasonable to deal with'}</dd></dl></div>
+    <div class="ovc"><div class="ovh"><span>His biggest names</span></div><table><tbody>${top.slice(0, 6).map(row).join('')}</tbody></table></div>
+    ${mineL.length ? `<div class="ovc"><div class="ovh"><span>At your club</span></div><table><tbody>${mineL.map(row).join('')}</tbody></table></div>` : ''}
+    ${deals.length ? `<div class="ovc"><div class="ovh"><span>Deals this season</span></div>${deals.map(t => `<div class="small">${esc(t.n)}: ${esc(t.from || '')} to ${esc(t.to || '')}</div>`).join('')}</div>` : ''}</div>`;
+  else body = `<div class="ptitle">Clients</div><div class="tw"><table><tbody>${top.slice(0, 100).map(row).join('')}</tbody></table></div>${top.length > 100 ? `<p class="small dim">The top 100 of ${top.length}.</p>` : ''}`;
+  frame({ title: esc(ag.n), short: esc(ag.n), sub: "Players' agent", top: [['profile', 'Profile'], ['clients', `Clients (${L.length})`]], topOn: tab, onTab: t => { V = { ...V, tab: t }; view(); }, body });
+}
+/* ---- a referee: where he is from, how strict, and his games in this game (yours among them) ---- */
+function refInfo(n){ for (const k of ['ENG', ...Object.keys(REF_NAMES)]){ try { const x = refsOf(k).find(r => r.n === n); if (x) return { ...x, k }; } catch (e) {} } return null; }
+function scrRef(){
+  const n = V.n, x = refInfo(n), G = allResults().filter(r => r.ref === n), mine = G.filter(r => r.h === me() || r.a === me());
+  const t = G.reduce((o, r) => { o.yc += (r.st && r.st.yc || [0, 0]).reduce((a, b) => a + b, 0); o.rc += (r.st && r.st.rc || [0, 0]).reduce((a, b) => a + b, 0); o.pen += (r.hs || []).filter(h => h.how === 'pen').length; return o; }, { yc: 0, rc: 0, pen: 0 });
+  const rec = mine.reduce((o, r) => { const w = r.w === me() ? 'w' : r.w ? 'l' : 'd'; o[w]++; return o; }, { w: 0, d: 0, l: 0 });
+  const st = x ? (x.s >= 13 ? 'Strict, quick to book' : x.s <= 7 ? 'Lenient, lets the game flow' : 'Fair') : null;
+  const line = r => `<tr><td class="small dim">${r.date ? shortDate(r.date) : ''}</td><td>${esc(club(r.h).name)} ${r.s[0]}-${r.s[1]} ${esc(club(r.a).name)}</td><td class="small r">${(r.st && r.st.yc || [0, 0]).reduce((a, b) => a + b, 0)} yellow${(r.st && r.st.rc || [0, 0]).reduce((a, b) => a + b, 0) ? `, ${(r.st.rc).reduce((a, b) => a + b, 0)} red` : ''}</td></tr>`;
+  const body = `<div class="ovgrid"><div class="ovc"><div class="ovh"><span>Details</span></div><dl class="kv"><dt>Job</dt><dd>Referee</dd>${x && x.k ? `<dt>Country</dt><dd>${esc(({ ENG: 'England', ...STAFF_NAT })[x.k] || x.k)}</dd>` : ''}${st ? `<dt>Style</dt><dd>${st}</dd>` : ''}<dt>Games</dt><dd>${G.length}</dd>${G.length ? `<dt>Yellow cards a game</dt><dd>${(t.yc / G.length).toFixed(1)}</dd><dt>Red cards</dt><dd>${t.rc}</dd><dt>Penalty goals</dt><dd>${t.pen}</dd>` : ''}</dl></div>
+    <div class="ovc"><div class="ovh"><span>With you</span></div>${mine.length ? `<p>${plz(mine.length, 'games')}: ${rec.w} won, ${rec.d} drawn, ${rec.l} lost.</p><table><tbody>${mine.slice(-6).reverse().map(line).join('')}</tbody></table>` : '<p class="dim">He has not refereed one of your games yet.</p>'}</div>
+    ${G.length ? `<div class="ovc"><div class="ovh"><span>His latest games</span></div><table><tbody>${G.slice(-8).reverse().map(line).join('')}</tbody></table></div>` : ''}</div>`;
+  frame({ title: esc(n), short: esc(n), sub: 'Referee', body });
 }
 // a job application is answered after the board has met, a few days later (at once if you are out of work and wait for it)
 function jobAppTick(all){ try { jobApproach(); } catch (e) { console.warn(e); }
@@ -13916,7 +14016,7 @@ function viewMatch(){
     <div class="mnow"><div class="big ${bigCls} ${last.c === 'goal' ? 'gcol' : ''} ${fresh ? (last.c === 'red' ? 'rfl' : 'gfl') : ''}" style="${gst || comSt(last)}${fresh ? fd : ''};font-size:${(() => { const n = String(last.t || '').replace(/<[^>]+>/g, '').length; return n > 150 ? 14 : n > 110 ? 15.5 : n > 70 ? 17 : 19; })()}px" id="now">${fresh ? `<span class="bban">${last.c === 'red' ? 'RED CARD' : M.half === 5 && M.so ? `SCORED &nbsp;${M.so.h}–${M.so.a}` : `GOAL &nbsp;${M.H.goals}–${M.A.goals}`}</span>` : ''}<span>${last.m ? `${last.m}' &nbsp;` : ''}${last.t}</span></div>
     <div class="mrec">${M.feed.slice(-4, -1).reverse().map(f => `<p class="${comCls(f)}" style="${comSt(f) || (f.cid != null && f.c === 'goal' ? `--k1:${kitOf(f.cid)[0]}` : '')}"><span class="m">${f.m ? f.m + "'" : ''}</span><span>${f.t}</span></p>`).join('') || '<p class="calm mempty"><span class="dim">The commentary runs here.</span></p>'}</div></div>
     <div class="mstrip"><div class="l5"><span>Last 5 Mins</span><span class="bar"><i style="width:${p5}%;background:${kh};color:${kh2};text-shadow:none">${p5}%</i><i style="width:${100 - p5}%;background:${ka};color:${ka2};text-shadow:none">${100 - p5}%</i></span></div>
-    <div class="minfo"><span>Referee <b>${esc(M.ref.n)}</b></span><span>Attendance <b>${(M.att || 0).toLocaleString('en-GB')}</b></span><span>${esc(M.weather)}, <b>${M.temp}°C</b></span></div></div>
+    <div class="minfo"><span>Referee <b class="lk" data-lrf="${esc(M.ref.n)}">${esc(M.ref.n)}</b></span><span>Attendance <b>${(M.att || 0).toLocaleString('en-GB')}</b></span><span>${esc(M.weather)}, <b>${M.temp}°C</b></span></div></div>
     ${momentum(M)}
     <div class="mov">${livePitch(M, M.H)}${liveMid(M)}${livePitch(M, M.A)}</div>`;
   else panelBody = mPanel();
