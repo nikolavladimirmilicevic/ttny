@@ -3747,7 +3747,7 @@ const wantsWord = p => { (S.word = S.word || {})[p.id] = S.date; };
    how he takes it, and what follows from that: an apology or standing your ground when he takes it badly, another topic
    when it goes well. Two topics at most, then he goes back to training */
 const CON_LINE = { time: "Boss, I need to play more. I'm not getting the games I deserve.", pay: 'I think my wage should match what I do for this team.', rej: 'Why did you turn that offer down? I wanted that move.', req: 'I want to leave. I think it is best for everyone.', res: "I don't want to be in the reserves. I'm better than that.", amb: 'Is this club really going to compete? I want to win things.' };
-const TALK_SAY = { rejk: 'Let me explain why I turned that bid down.', praise: 'Your form has been excellent. Keep it up.', crit: 'I need more from you. Your performances have not been good enough.', calm: 'You are an important part of my plans.', honest: "I'll be straight with you: you are not in my plans right now. Keep working.", time: 'You will get your chance in the next few games.', time2: 'You will get more chances as the season goes on.', youth: 'You will get a first-team chance this season.', pay: 'You will have a new contract offer within a month.', pay2: 'You will have a new contract offer by the end of the season.', sign: 'We will bring in a player of real quality.', go: 'If a fair offer comes, I will let you go.' };
+const TALK_SAY = { rejk: 'Let me explain why that bid was turned down.', praise: 'Your form has been excellent. Keep it up.', crit: 'I need more from you. Your performances have not been good enough.', calm: 'You are an important part of my plans.', honest: "I'll be straight with you: you are not in my plans right now. Keep working.", time: 'You will get your chance in the next few games.', time2: 'You will get more chances as the season goes on.', youth: 'You will get a first-team chance this season.', pay: 'You will have a new contract offer within a month.', pay2: 'You will have a new contract offer by the end of the season.', sign: 'We will bring in a player of real quality.', go: 'If a fair offer comes, I will let you go.' };
 function talkOpen(p, by){ if (S.chat && S.chat.id === p.id && S.chat.d === S.date && S.chat.st === 'open') return; const q = ps(p.id), cs = concerns(p);
   const first = by === 'him' ? (cs.length ? (CON_LINE[cs[0].k] || 'Boss, can I have a word?') : 'Boss, have you got a minute?') : q.mor >= 70 ? 'Boss. You wanted to see me?' : q.mor >= 45 ? 'You wanted a word?' : 'What is it?';
   S.chat = { id: p.id, d: S.date, by, st: 'open', n: 0, log: [{ w: 'him', t: first }], fu: null }; }
@@ -10535,7 +10535,7 @@ function offerHand(i){
   // a club in a poorer league lives by selling up: a bid from a much richer league is met nearer the player's value
   const up = lgWealth(o.from) > lgWealth() * 2 ? .8 : 1;
   const want = askingPrice(p) * up * (1 - (mm - 10) * .012), top = o.fee * (1.08 + rng(`hand-${S.seed}-${o.id}-${o.d}`)() * .25);   // how far the buyer will go
-  if (o.fee < want * .92 && top < want * .92){ o.st = 'rej'; try { bidRefused(o); } catch (e) {} news(SR, `${p.n} stays`, `${esc(nm)} went back to ${esc(club(o.from).name)} for more than ${cash(o.fee)} for <b>${esc(p.n)}</b>, but they would not go near a fair price, so he turned the bid down.`); save(); return `${nm} turned the bid down: not enough.`; }
+  if (o.fee < want * .92 && top < want * .92){ o.st = 'rej'; try { bidRefused(o, false, nm); } catch (e) {} news(SR, `${p.n} stays`, `${esc(nm)} went back to ${esc(club(o.from).name)} for more than ${cash(o.fee)} for <b>${esc(p.n)}</b>, but they would not go near a fair price, so he turned the bid down.`); save(); return `${nm} turned the bid down: not enough.`; }
   const was = o.fee; if (o.fee < want) o.fee = roundFee(Math.min(top, want)); o.mine = 1;
   const more = o.fee > was ? ` after getting them up from ${cash(was)}` : '';
   if (dof){ o.agD = windowOpen() ? [day(S.date, 2), winEnd()].sort()[0] : S.date; news(SR, `${p.n}: a sale agreed`, `${esc(nm)} has agreed to sell <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}${more}. The deal goes through on ${fmtDate(o.agD)} unless you stop it.`, { do: [['Stop the sale', 'sellStop', i]] }); save(); return `${nm} has agreed a sale for ${cash(o.fee)}.`; }
@@ -11439,15 +11439,15 @@ function promTick(){
       news('club', `${p.n} reminds you`, `${esc(p.n)} has not forgotten your promise of ${promSay(x)}: ${st.prog}, ${st.due}.`, { id: p.id }); } }
 }
 // a bid of yours turned down: a promise to let him go broken, or a player upset you stood in the way of a bigger club
-function bidRefused(o, ignored){
+function bidRefused(o, ignored, by){   // by: the member of staff who said no for you (a sporting director with the say on sales)
   const p = P.get(o.id); if (!p || p.club !== me() || onLoan(p)) return;
   if (ps(p.id).req === S.season) opAdd(p.id, -2);   // he wanted that move
   const q = ps(p.id), g = (S.prom || []).find(x => x.id === p.id && x.k === 'go');
-  if (g){ if (o.fee >= g.fair) promBroken(g, `${esc(club(o.from).name)} offered ${cash(o.fee)} and you ${ignored ? 'let the offer lapse' : 'turned it down'}.`); return; }
+  if (g){ if (o.fee >= g.fair) promBroken(g, `${esc(club(o.from).name)} offered ${cash(o.fee)} and ${by ? `${esc(by)} turned it down for the club` : `you ${ignored ? 'let the offer lapse' : 'turned it down'}`}.`); return; }
   const big = (club(o.from).q || 0) > club(me()).q + 2;
   if (!big || q.rej || rng(`rej-${p.id}-${o.d}`)() > .6) return;
-  q.rej = { c: o.from, d: S.date }; q.mor = clamp(q.mor - 6, 15, 100); wantsWord(p);
-  news('club', `${p.n} unhappy about the bid`, `<b>${esc(p.n)}</b> is upset that you ${ignored ? 'ignored' : 'turned down'} ${esc(club(o.from).name)}'s offer. He wants a word.`, { id: p.id, go: [{ l: 'Talk to him', v: { s: 'player', id: p.id, tab: 'talk' } }] });
+  q.rej = { c: o.from, d: S.date, ...(by ? { by } : {}) }; q.mor = clamp(q.mor - 6, 15, 100); wantsWord(p);
+  news('club', `${p.n} unhappy about the bid`, `<b>${esc(p.n)}</b> is upset that ${by ? `the club (${esc(by)}) turned down` : `you ${ignored ? 'ignored' : 'turned down'}`} ${esc(club(o.from).name)}'s offer. He wants a word.`, { id: p.id, go: [{ l: 'Talk to him', v: { s: 'player', id: p.id, tab: 'talk' } }] });
 }
 function concerns(p){
   if (p.club !== me() || (S.loans || {})[p.id] || onLoan(p)) return [];
@@ -11465,7 +11465,7 @@ function concerns(p){
     out.push({ k: 'pay', t: 'He feels his wage no longer matches his standing in the side.' });
   if (R >= 19 && squadRank(p) < 3 && ovrNow(p) > club(me()).q + 6 && standings().findIndex(r => r.id === me()) >= 10 && !has('sign'))
     out.push({ k: 'amb', t: 'He wonders whether the club is ambitious enough for him.' });
-  if (q.rej && daysBetween(q.rej.d, S.date) <= 45 && !has('pay')) out.push({ k: 'rej', t: `He is upset that you turned down ${club(q.rej.c).name}'s offer for him.` });
+  if (q.rej && daysBetween(q.rej.d, S.date) <= 45 && !has('pay')) out.push({ k: 'rej', t: `He is upset that ${q.rej.by ? 'the club' : 'you'} turned down ${club(q.rej.c).name}'s offer for him.` });
   if (q.req === S.season) out.push({ k: 'req', t: has('go') ? 'He has asked to leave. You promised to let him go for a fair offer.' : 'He has asked to leave.' });
   return out;
 }
@@ -11488,7 +11488,7 @@ function dressingRoom(){
   if (unh >= need && !meetWait() && !(S.meetAsk && daysBetween(S.meetAsk, S.date) < (unh > (S.meetN || 0) + 1 ? 30 : 60)) && !(S.meet && daysBetween(S.meet.d, S.date) < 30)){ S.meetAsk = S.date; S.meetN = unh;
     news('club', 'The players want a meeting', `${plz(unh, 'players')} are unsettled, and the senior men have asked for a team meeting. You can call one from the Dressing Room screen.`); }
 }
-const TALKS = [['rejk', 'Explain why you turned the bid down'], ['praise', 'Praise his form'], ['crit', 'Tell him to do better'], ['calm', 'Tell him he is part of the plans'], ['honest', 'Tell him straight: he is not in the plans now, keep working'], ...Object.entries(PROMS).map(([k, v]) => [k, v.n])];
+const TALKS = [['rejk', 'Explain why the bid was turned down'], ['praise', 'Praise his form'], ['crit', 'Tell him to do better'], ['calm', 'Tell him he is part of the plans'], ['honest', 'Tell him straight: he is not in the plans now, keep working'], ...Object.entries(PROMS).map(([k, v]) => [k, v.n])];
 // which promises make sense for him now
 function talkOpts(p){
   const q = ps(p.id), cs = concerns(p).map(c => c.k), pr = promOf(p), has = k => pr.some(x => x.k === k), res = inRes(p);
@@ -12303,11 +12303,11 @@ function dofTick(){
     // a poorer league's club sells up: a fair bid from a much richer league for a man outside the best three is his to take
     // (below), and for one of the best three, yours to decide
     if (upSell(o, p)){ if (squadRank(p) >= 3) continue; o.dofRef = 1; continue; }
-    o.st = 'rej'; try { bidRefused(o); } catch (e) {} news(SR, 'Bid turned down', `${esc(d.n)} has turned down ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b>: he is part of your first team.`); } }
+    o.st = 'rej'; try { bidRefused(o, false, d.n); } catch (e) {} news(SR, 'Bid turned down', `${esc(d.n)} has turned down ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b>: he is part of your first team.`); } }
   if (whoDoes('sell') === 'dof') for (const o of S.offers || []){ const p = P.get(o.id); if (o.st !== 'open' || o.loan || o.agD || o.mine || !p || p.club !== me() || (ft.has(p.id) && !(upSell(o, p) && squadRank(p) >= 3)) || ((roleCnt().get(me()) || {})[ROLEK(p)] || 0) <= ROLEMIN[ROLEK(p)]) continue;   // he would leave the squad short in his line
     const want = askingPrice(p) * (upSell(o, p) ? .8 : 1) * ((tlOf(p) || {}).st === 'tl' ? .8 : 1) * (1 - (d.mm - 10) * .012), i = S.offers.indexOf(o);   /* a man he has listed goes for a little less */
     if (o.fee >= want * .92){ o.agD = windowOpen() ? [day(S.date, 2), winEnd()].sort()[0] : S.date; news(SR, `${p.n}: a sale agreed`, `${esc(d.n)} has agreed to sell <b>${esc(p.n)}</b> to ${esc(club(o.from).name)} for ${cash(o.fee)}: ${ft.has(p.id) ? 'a fair price from a club in a bigger league' : 'a fair price for a man outside your first team'}. The deal goes through on ${fmtDate(o.agD)} unless you stop it.`, { do: [['Stop the sale', 'sellStop', i]], go: [{ l: 'His Transfer screen', v: { s: 'player', id: p.id, tab: 'tr' } }] }); }
-    else { o.st = 'rej'; try { bidRefused(o); } catch (e) {} news(SR, 'Bid turned down', `${esc(d.n)} has turned down ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b>: not enough.`); } }
+    else { o.st = 'rej'; try { bidRefused(o, false, d.n); } catch (e) {} news(SR, 'Bid turned down', `${esc(d.n)} has turned down ${esc(club(o.from).name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b>: not enough.`); } }
   // the surplus: with the job in his hands he lists the men the side can do without (beyond a squad of about 25, or
   // far below the first team, not young prospects), and the bids that follow he answers as above
   if (whoDoes('sell') === 'dof' && windowOpen() && S.sellLW !== S.date.slice(0, 7)){ S.sellLW = S.date.slice(0, 7);
