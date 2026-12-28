@@ -1849,3 +1849,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Deadline day: with your director in charge of sales, a late bid is answered within the hour (a fair one for a man outside the first team is agreed and done before the deadline, one for the first team turned down), not left to lapse at eleven.
 - A player who asked for a word opens the talk with what he came about (the bid turned down, a broken promise, his place in the side, his wage, a transfer request), and the answers to it come first.
 - The match's tactics pitch: a man on the right of the pitch has his rating, goals and card on the left of his dot, as a goal pushed the yellow card off the pitch's edge.
+- A man who crossed to his old club's rivals (Çalhanoğlu, Milan to Inter) no longer says after the derby that playing the old club is always special for him, and it is not among the clubs he likes.
