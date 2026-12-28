@@ -1851,3 +1851,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The match's tactics pitch: a man on the right of the pitch has his rating, goals and card on the left of his dot, as a goal pushed the yellow card off the pitch's edge.
 - A man who crossed to his old club's rivals (Çalhanoğlu, Milan to Inter) no longer says after the derby that playing the old club is always special for him, and it is not among the clubs he likes.
 - A man out on loan is nobody's to offer or sell but his own club's: an agent no longer offers you one of your own players out on loan, your scouts and staff do not put him on your lists, and the club he is on loan at cannot sell him to a third club.
+- The development picture's arrow has its head on the end of the line again, pointing the way the line goes.
