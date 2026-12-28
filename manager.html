@@ -5445,7 +5445,7 @@ function newSeason(){
     for (const p of D.players){ if (!S.con[p.id]) S.con[p.id] = contractFor(p); const q = ps(p.id); if (q.r) continue; const r = {};
       for (const a of Object.keys(p.a || {})){ const off = Math.floor(rz() * 5) - 2, b = p.a[a]; if (off && b + off >= 40 && b + off <= 99) r[a] = off; } q.r = r; } }
   for (const [cid, v] of Object.entries(S.vac || {})) if (+cid !== me() && (v.aw || !LG.has(+cid))){
-    S.coachOv = S.coachOv || {}; S.coachOv[cid] = mgPick(+cid); delete S.vac[cid]; }
+    S.coachOv = S.coachOv || {}; S.coachOv[cid] = mgPick(+cid); delete S.vac[cid]; try { mgJin(S.coachOv[cid], +cid); } catch (e) {} }
   const ids = D.clubs.map(c => c.id), was = S.season;
   for (const id in S.pl){ const q = S.pl[id], p = P.get(+id);
     if (q.apps) for (const x of seasonSpells(q, p ? p.club : null)) if (x.apps > 0) (q.hs = q.hs || []).push({ s: was, c: x.c, apps: x.apps, g: x.g, a: x.a, lg: x.lg || 0, la: x.la || 0, rt: x.rt });   // a season split between clubs: a line for each
@@ -12859,7 +12859,9 @@ function mgPick(cid){
 }
 // a manager sacked in this game goes on the list, his record a little under what his club wanted (and nobody hires him for
 // four months)
-function mgOut(nm, c){ nm = nm && nm.replace(/ \(caretaker\)$/, ''); if (!nm || / manager$/.test(nm) || nm === S.manager) return; S.mgSacked = (S.mgSacked || []).filter(x => x.n !== nm);
+// a manager's jobs in this game, appointments and departures, for his Career tab
+function mgJin(nm, cid){ if (!nm || / manager$/.test(nm)) return; const n = nm.replace(/ \(caretaker\)$/, ''), L = (S.mgJ = S.mgJ || {})[n] = (S.mgJ || {})[n] || []; for (const j of L) if (!j.z) j.z = S.date; L.push({ c: cid, a: S.date }); }
+function mgOut(nm, c){ nm = nm && nm.replace(/ \(caretaker\)$/, ''); if (!nm || / manager$/.test(nm) || nm === S.manager) return; try { for (const j of (S.mgJ || {})[nm] || []) if (!j.z && (!c || j.c === c.id)) j.z = S.date; } catch (e) {} S.mgSacked = (S.mgSacked || []).filter(x => x.n !== nm);
   S.mgSacked.push({ n: nm, ppm: +clamp(.95 + ((c.q || 70) - 65) * .05, .8, 2).toFixed(2), nat: ctryName(c), d: S.date }); }
 /* ---- the coaches' awards: World's Best Club Coach and World's Best National Team Coach (IFFHS; Transfermarkt's lists,
    cm.json coach_awards), and this game's own: the club award to the coach whose side wins the Champions League, the
@@ -12891,7 +12893,7 @@ function aiSackings(){
   S.vac = S.vac || {}; S.coachOv = S.coachOv || {};
   for (const [cid, v] of Object.entries(S.vac)) if (+cid !== me() && !(v.aw && S.done) && daysBetween(v.d, S.date) >= 10 && !((S.jobOff || {})[cid] && daysBetween(S.jobOff[cid], S.date) < 10)){
     const pch = poachMg(+cid), nm = pch ? pch.n : mgPick(+cid);
-    S.coachOv[cid] = nm; (S.mgIn = S.mgIn || {})[cid] = S.date; delete S.vac[cid];
+    S.coachOv[cid] = nm; (S.mgIn = S.mgIn || {})[cid] = S.date; delete S.vac[cid]; try { mgJin(nm, +cid); } catch (e) {}
     if (pch){ S.vac[pch.from] = { d: S.date, prev: nm };
       news('club', `${club(+cid).name} take ${nm}`, `${esc(club(+cid).name)} have named <b>${esc(nm)}</b> as their new manager, taking him from ${esc(club(pch.from).name)}, ${ordinal(pch.pos)} in the table. ${esc(club(pch.from).name)} are looking for a new man.`); }
     else news('club', `${club(+cid).name} appoint ${nm}`, `${esc(club(+cid).name)} have named <b>${esc(nm)}</b> as their new manager.`); }
@@ -12964,14 +12966,19 @@ function scrCoach(){
     ['League', row ? `${ordinal(row.pos)} in ${esc(theLg(D.lgs[k].league))}, ${row.w} won, ${row.d} drawn, ${row.l} lost` : null]]) : '';
   const aw = [...(S.coachAw || []).filter(a => a.n === n).map(a => `${a.y}: World's best ${a.k === 'nt' ? 'national team' : 'club'} coach`), ...(S.awards || []).filter(a => a.mgr === n).map(a => `${a.s}/${String((a.s + 1) % 100).padStart(2, '0')}: ${esc(a.k)}`)];
   const fr = (S.mgL || {})[n], liked = fr ? fr.l.map(id => P.get(id)).filter(p => p && revHas(p, 'm+:' + n)) : [];
-  frame((cid ? ofClub : (x, o) => o)(cid, { title: esc(n), short: esc(n), sub: cid ? esc(c.name) : 'Out of work', body: `<div class="ovgrid">
+  const tab = ['profile', 'car', 'hon'].includes(V.tab) ? V.tab : 'profile', J = ((S.mgJ || {})[n] || []).slice().reverse();
+  const jobs = J.length ? `<div class="ptitle">In this game</div><table><tbody>${J.map(j => `<tr><td class="small">${shortDate(j.a)} to ${j.z ? shortDate(j.z) : 'now'}</td><td>${club(j.c) ? `${crest(j.c)}<span class="lk" data-lc="${j.c}">${esc(club(j.c).name)}</span>` : ''}</td></tr>`).join('')}</tbody></table>` : '';
+  const before = (cx.car || []).filter(j => j[0]).slice().reverse().map(j => `<tr><td class="small">${j[1] ? `${j[1]}${j[2] && j[2] !== j[1] ? `–${j[2]}` : j[2] ? '' : '–'}` : ''}</td><td><b>${esc(j[0])}</b></td></tr>`).join('');
+  let body;
+  if (tab === 'profile') body = `<div class="ovgrid">
     <div class="ovc"><div class="ovh"><span>Details</span></div>${det}</div>
     ${st ? `<div class="ovc"><div class="ovh"><span>This season</span></div>${st}</div>` : ''}
-    ${car.length ? `<div class="ovc"><div class="ovh"><span>Before</span></div><p class="small">He has managed ${car.slice(-8).join(', ')}.${won.length ? ` Won as a manager: ${won.slice(-6).join(', ')}.` : ''}</p></div>` : ''}
     <div class="ovc"><div class="ovh"><span>You and him</span></div><p style="color:${rw[1]}"><b>${rw[0]}</b></p><p class="small dim">Built by what you say about him and his side in the press, and by how your games go.</p></div>
-    <div class="ovc"><div class="ovh"><span>Honours in this game</span></div>${aw.length ? aw.map(x => `<div>${x}</div>`).join('') : '<p class="dim">None yet.</p>'}</div>
     ${liked.length ? `<div class="ovc"><div class="ovh"><span>Players who speak well of him</span></div>${liked.map(p => `<div><span class="lk" data-lp="${p.id}">${esc(p.n)}</span></div>`).join('')}</div>` : ''}
-    </div>` }));
+    </div>`;
+  if (tab === 'car') body = `${jobs}${before ? `<div class="ptitle">Before</div><table><tbody>${before}</tbody></table>` : ''}${!jobs && !before ? '<p class="dim">Nothing known of his career.</p>' : ''}`;
+  if (tab === 'hon') body = `<div class="ptitle">Honours in this game</div>${aw.length ? aw.map(x => `<div>${x}</div>`).join('') : '<p class="dim">None yet.</p>'}${won.length ? `<div class="ptitle">Won as a manager before</div><ul class="hon">${won.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}`;
+  frame((cid ? ofClub : (x, o) => o)(cid, { title: esc(n), short: esc(n), sub: cid ? esc(c.name) : 'Out of work', top: [['profile', 'Profile'], ['car', 'Career'], ['hon', 'Honours']], topOn: tab, onTab: t => { V = { ...V, tab: t }; view(); }, body }));
 }
 /* ---- someone at another club who is not a player or the manager: a member of his backroom staff or of the board ---- */
 const MG_WHAT = { pres: 'Runs the club: the last word on money, the manager and the club\'s direction.', hon: 'An honorary post: a figure of the club\'s past, with a voice but no vote.', vp: 'Stands in for the president and sits on the board.', bd: 'Sits on the board, which sets the budget and judges the manager.', ceo: 'Runs the business side day to day: the money, the commercial deals, the staff.', td: 'Oversees the football side: recruitment, the academy and the style of play.', sec: 'Handles the paperwork: registrations, contracts and the league\'s rules.', kit: 'Looks after the kit, the boots and everything the players wear.' };
