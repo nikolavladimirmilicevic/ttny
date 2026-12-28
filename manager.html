@@ -8446,14 +8446,15 @@ function scoutTick(){
     if (opp && !(S.seen || []).includes(opp) && daysBetween(S.date, ev.date) <= 7){ (S.seen = S.seen || []).push(opp); news('scout', `Scout report: ${club(opp).name}`, `Your scout has watched ${esc(club(opp).name)} ahead of your game: you know their players in full now.`); } }
   for (const [k, sc] of (S.scouts || []).entries()){
     if (sc && sc.reg && daysBetween(sc.from, S.date) >= scoutDays() + areaDays(sc.reg)){ regionReport(k, sc); S.scouts[k] = null; continue; }
-    if (sc && sc.pl && daysBetween(sc.from, S.date) >= Math.ceil(scoutDays() / 2)){ const p = P.get(sc.pl); if (p){ S.kn = S.kn || {}; S.kn[p.id] = 1;
+    if (sc && sc.pl && daysBetween(sc.from, S.date) >= Math.ceil(scoutDays() / 2)){ const p = P.get(sc.pl); if (p){ S.kn = S.kn || {}; S.kn[p.id] = 1; try { makeReport(p, k); } catch (e) { console.warn(e); }
       news('scout', `Scout report: ${p.n}`, `${scName(k)} has watched <span class="lk" data-lp="${p.id}">${esc(p.n)}</span> (${cmPos(p.pos, p)}, ${p.age}, ${esc(club(p.club).name)}): every attribute of his is now known to you.`); } S.scouts[k] = null; continue; }
     if (!sc || !sc.c || daysBetween(sc.from, S.date) < scoutDays()) continue;
     const c = club(sc.c), sq = squadOf(sc.c).filter(p => p.prim !== 'GK').sort((a, b) => ovrNow(b) - ovrNow(a));
     S.seen = S.seen || []; if (!S.seen.includes(sc.c)) S.seen.push(sc.c);
+    for (const p of squadOf(sc.c)) try { makeReport(p, k); } catch (e) { console.warn(e); }   // a report on every man there, one by one, as for a player watched on his own
     const pick3 = sq.slice(0, 3).map(p => `<b>${esc(p.n)}</b> (${cmPos(p.pos, p)}, ${p.age})`).join(', ');
     const young = sq.filter(p => p.age <= 21).slice(0, 1)[0];
-    news('scout', `Scout report: ${c.name}`, `${scName(k)} has finished watching ${esc(c.name)}. Every player there is now known to you in full. He rates ${pick3} as their key men${young ? `, and keeps an eye on young <b>${esc(young.n)}</b> (${young.age})` : ''}.`);
+    news('scout', `Scout report: ${c.name}`, `${scName(k)} has finished watching ${esc(c.name)}. Every player there is now known to you in full, with a report on each of them. He rates ${pick3} as their key men${young ? `, and keeps an eye on young <b>${esc(young.n)}</b> (${young.age})` : ''}.`);
     S.scouts[k] = { c: null, last: sc.c };
   }
 }
@@ -9006,6 +9007,7 @@ function windowSummary(){ const W = WINDOWS(), last = W.filter(([a, b]) => b < S
 function transferTick(){
   if (!S.fin) return;
   try { windowSummary(); } catch (e) { console.warn(e); }
+  if (!S.rptB){ S.rptB = 1; try { for (const cid of S.seen || []) if (C.has(cid) && cid !== me()) for (const p of squadOf(cid)) if (!(S.rpt || {})[p.id]) makeReport(p, 0); } catch (e) { console.warn(e); } }   // a save from before: the clubs your scouts watched get their men's reports
   if (!S.promoB){ S.promoB = 1; const nm = club(me()).name; for (const t of S.transfers || []){ const p = P.get(t.id); if (p && p.club === me() && t.to === nm && t.fee !== 'Loan return' && (p.ac || p.yth) && (S.promo || {})[p.id] === undefined) (S.promo = S.promo || {})[p.id] = 1; } }   // a save from before: youngsters signed from other clubs were kept in the reserves
   if (!S.estMg){ S.estMg = 1; try { for (const t of S.transfers || []){ const p = P.get(t.id), q = p && S.pl[p.id]; if (!q || !p.club || !EU.has(p.club) || t.to !== club(p.club).name) continue;   // a save from before: the seasons already played at such a club
       const s0 = +t.d.slice(0, 4) - (t.d.slice(5, 7) < '07' ? 1 : 0); for (let s = s0; s < S.season; s++) if (!(q.hs || []).some(x => x.s === s && x.c === p.club)){ const e = estSeason(p, s); if (e) (q.hs = q.hs || []).push(e); } } } catch (e) { console.warn(e); } }

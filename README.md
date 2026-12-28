@@ -1853,3 +1853,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A man out on loan is nobody's to offer or sell but his own club's: an agent no longer offers you one of your own players out on loan, your scouts and staff do not put him on your lists, and the club he is on loan at cannot sell him to a third club.
 - The development picture's arrow has its head on the end of the line again, pointing the way the line goes.
 - A one-word club name followed by a surname is a man's first name, not the club: Milan Rastavac no longer gets AC Milan's crest and link.
+- A scout who watches a whole club files a report on every man there (ability and potential grades, strengths, weaknesses, the price, what he likes), as for a player watched on his own, who now gets one too. In an older save, the clubs already watched get theirs on the first day.
