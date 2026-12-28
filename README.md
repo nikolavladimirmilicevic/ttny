@@ -1864,3 +1864,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - On an agent's screen you can ask him, once a month, who he has for you: he puts forward up to three of his clients who would improve your side and are within your money.
 - A member of your staff can be given new terms at any time from his screen (15% more, once a season), and then no other club tempts him away that season.
 - A player of yours out on loan can be offered a new contract too, from his Contract tab.
+- National team coaches open their own screen from the nation's page, with the job, nationality and when they took it.
