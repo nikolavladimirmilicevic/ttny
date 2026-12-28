@@ -1875,3 +1875,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Another club's backroom staff can be approached from their screen, as a player can be bid for: if he says yes (likelier when your club is at least as big as his) his club takes twenty weeks of his wage in compensation and he joins your staff, with abilities that fit the club he came from. Turned down, you can try again next season.
 - Clubs come for your staff less often, never in your first six months at a club, and never for your only assistant manager.
 - More Searches has a People list: managers, your staff and the free ones, every club's backroom staff and board, referees and agents, each opening his own screen, searchable by name, club or job.
+- Staff change over the years: each summer a younger man (45 or under) may get better at his main job, the more likely the more room he has, and one past 62 may lose a little. The change is on his History tab.
