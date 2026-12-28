@@ -1509,6 +1509,23 @@ def _value_fit(out_players):
     return feats, _solve(A, b)
 
 
+_DS_CACHE = {}
+def _dob_sur(people, name, dob, skip):
+    """The API's man for a Transfermarkt name that is spelled another way ('Chris Mepham' and 'Christopher Mepham'):
+    the same birth date and the same surname, and only one such man."""
+    if not dob or not people:
+        return None
+    k = id(people)
+    if k not in _DS_CACHE:
+        ix = {}
+        for kk, e in people.items():
+            if e.get('bd'):
+                ix.setdefault((e['bd'], (_fold(e.get('n') or '').split() or [''])[-1]), []).append(int(kk))
+        _DS_CACHE.clear(); _DS_CACHE[k] = ix
+    sur = (_fold(name).split() or [''])[-1]
+    c = [x for x in _DS_CACHE[k].get((dob, sur), []) if not skip(x)]
+    return c[0] if len(c) == 1 else None
+
 def build_second(out_players, today, season, people, src=None, ids=None, short=None, kitmap=None, name='Championship', have_extra=(), ctry='ENG', id_base=3000000, strict=False):
     """A second tier in the background (the Championship by default): clubs and players from Transfermarkt's squad pages
     (pipeline/tm_championship.json). A player's overall comes from a fit of the league's own players (overall on log
@@ -1548,6 +1565,8 @@ def build_second(out_players, today, season, people, src=None, ids=None, short=N
             for cand, e in pidx.get(_fold(p['n']), []):
                 if cand not in have and cand not in used and (not strict or not e.get('bd') or e['bd'] == p['dob']) and (not e.get('age') or abs((e.get('age') or age) - age) <= 2):   # strict (Serbia): a namesake born on another day is someone else
                     pid = cand; break
+            if pid is None:
+                pid = _dob_sur(people, p['n'], p.get('dob'), lambda x: x in have or x in used)
             if pid is None:
                 pid = -(id_base + int.from_bytes(f"{p['n']}|{p['dob']}".encode(), 'little') % 900000)
             if pid in have or pid in used:
@@ -1816,6 +1835,8 @@ def build_league(world, out_players, clubs, kits, alias, today, season, people, 
                 if pid is None:
                     pid = next((int(kk) for kk, e in (people or {}).items() if int(kk) not in used and int(kk) not in have and (same(e.get('n')) or same(e.get('sq')))
                                 and (e.get('bd') == t['dob'] if e.get('bd') and t.get('dob') else not e.get('age') or abs(e['age'] - age) <= 2)), None)
+            if pid is None:
+                pid = _dob_sur(people, t['n'], t.get('dob'), lambda x: x in used or x in have)
             if pid is None:
                 pid = -(spec['id_base'] + int.from_bytes(f"{t['n']}|{t['dob']}".encode(), 'little') % 900000)
             if pid in have or pid in used:
