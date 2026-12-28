@@ -4734,8 +4734,8 @@ function stLeave(x, cid, late){ S.staff = S.staff.filter(y => y !== x); const co
   news('staff', `${x.n} leaves for ${club(cid).name}`, `<b>${esc(x.n)}</b> has joined ${esc(club(cid).name)}${late ? ': you did not answer their offer in time' : ''}. They pay ${cash(comp)} in compensation.`); }
 function stTick(){ try { stPoachTick(); } catch (e) { console.warn(e); } for (const o of (S.stOff || []).filter(o => !o.done && S.date >= o.due)){ o.done = 1; const x = o.x, max = STAFF_ROLES[x.role][1];
     if ((S.staff || []).filter(y => y.role === x.role).length >= max){ news('club', `${x.n}: the job is filled`, `You have filled the post since offering it to ${esc(x.n)}.`); continue; }
-    if (x.int === false || (!x.int && rng(`hire-${x.id}-${o.due}`)() < .45)){ news('club', `${x.n} says no`, `<b>${esc(x.n)}</b> has turned down the job of ${STAFF_ROLES[x.role][0].toLowerCase()}.`); S.exNo = [...(S.exNo || []), x.id]; continue; }
-    x.jd = S.date; S.staff.push(x); news('club', `${x.n} joins`, `<b>${esc(x.n)}</b> has accepted and joins as ${STAFF_ROLES[x.role][0].toLowerCase()} on ${wage(x.w)}.`); }
+    if (x.int === false || (!x.int && rng(`hire-${x.id}-${o.due}`)() < .45)){ news('club', `${x.n} says no`, `<b>${esc(x.n)}</b> has turned down the job of ${STAFF_ROLES[x.role][0].toLowerCase()}${x.fromC && club(x.fromC) ? ` and stays at ${esc(club(x.fromC).name)}` : ''}.`); S.exNo = [...(S.exNo || []), x.id]; if (x.fromC) (S.stApNo = S.stApNo || {})[x.fromC + '|' + x.n] = S.season; continue; }
+    x.jd = S.date; S.staff.push(x); if (x.fromC){ S.fin.bal -= x.comp || 0; (S.stTaken = S.stTaken || {})[x.fromC + '|' + x.n] = 1; } news('club', `${x.n} joins`, `<b>${esc(x.n)}</b> has accepted and joins as ${STAFF_ROLES[x.role][0].toLowerCase()} on ${wage(x.w)}${x.fromC && club(x.fromC) ? `, from ${esc(club(x.fromC).name)}, who take ${cash(x.comp || 0)} in compensation` : ''}.`); }
   S.stOff = (S.stOff || []).filter(o => !o.done || daysBetween(o.due, S.date) < 30); }
 function scrFriendlies(){
   const L = (S.frs || []).filter(f => !f.x && f.d >= `${S.season}-06-01`).sort((a, b) => a.d < b.d ? -1 : 1), last = S.rounds.length ? S.rounds[S.rounds.length - 1].date : day(S.date, 200);
@@ -6226,7 +6226,7 @@ function qsIndex(){
   const seen = new Set();
   for (const c of everyClub()){ add('Clubs', c.name, `data-lc="${c.id}"`, esc(c.full && c.full !== c.name ? c.full : (c.city || '')), (c.q || 60) + (LG.has(c.id) ? 30 : 0));
     if (c.coach && !seen.has(c.coach)){ seen.add(c.coach); add('Managers', c.coach, `data-lk="${esc(c.coach)}"`, `Manager, ${esc(c.name)}`, c.q || 60); }
-    for (const x of [...(c.staff || []), ...(c.mgmt || [])]) add('Staff and boards', x.n, `data-lpe="${c.id}|${esc(x.n)}"`, `${MG_ROLES[x.r] || (STAFF_ROLES[x.r] || [x.r])[0]}, ${esc(c.name)}`, 0); }
+    for (const x of [...cStaff(c), ...(c.mgmt || [])]) add('Staff and boards', x.n, `data-lpe="${c.id}|${esc(x.n)}"`, `${MG_ROLES[x.r] || (STAFF_ROLES[x.r] || [x.r])[0]}, ${esc(c.name)}`, 0); }
   for (const m of D.managers_free || []) if (!seen.has(m.n)){ seen.add(m.n); add('Managers', m.n, `data-lk="${esc(m.n)}"`, 'Out of work', 50); }
   for (const x of S.staff || []) add('Staff and boards', x.n, `data-lst="${x.id}"`, `${STAFF_ROLES[x.role] ? STAFF_ROLES[x.role][0] : x.role}, your staff`, 100);
   try { for (const r of refsOf(S.home || 'ENG') || []) add('Referees and agents', r.n, `data-lrf="${esc(r.n)}"`, 'Referee', 20); for (let k = 0; k < 48; k++){ const ra = rng(`agn-${k}`); add('Referees and agents', `${AG_FIRST[Math.floor(ra() * AG_FIRST.length)]} ${AG_LAST[Math.floor(ra() * AG_LAST.length)]}`, `data-lag="${k}"`, "Players' agent", 10); } } catch (e) {}
@@ -12663,7 +12663,7 @@ function clubStaff(cid, o){
   const person = (nm, nat, age, extra, lk) => `<div class="stp"><div>${nat ? flag(nat) : ''}<b${lk ? ` class="lk" ${lk}` : ''}>${esc(nm)}</b>${age ? ` <span class="small dim">${age}</span>` : ''}</div>${extra || ''}</div>`;
   if (!mine){
     const mgCard = cid => { const M = (club(cid) || {}).mgmt || []; return M.length ? `<div class="ovc"><div class="ovh"><span>Board and management</span></div>${M.map(x => person(x.n, x.nat, dAge(x.age), `<div class="small dim">${MG_ROLES[x.r] || ''}</div>`, `data-lpe="${cid}|${esc(x.n)}"`)).join('')}</div>` : ''; };
-    const L = c.staff || [], by = r => L.filter(x => x.r === r);
+    const L = cStaff(c), by = r => L.filter(x => x.r === r);
     const sec = (t, r) => by(r).length ? `<div class="ovc"><div class="ovh"><span>${t}</span></div>${by(r).map(x => person(x.n, x.nat, dAge(x.age), '', `data-lpe="${cid}|${esc(x.n)}"`)).join('')}</div>` : '';
     o.body = `<div class="ovgrid"><div class="ovc"><div class="ovh"><span>Manager</span></div>${person(coachOf(cid) || 'Not known', null, null, '', coachOf(cid) ? `data-lk="${esc(coachOf(cid))}"` : '')}</div>${sec('Assistant managers', 'ass')}${sec('Coaches', 'coach')}${sec('Goalkeeping coaches', 'gk')}${sec('Fitness coaches', 'fit')}${sec('Director of football', 'dof')}${sec('Data analysts', 'ana')}${sec('Scouts', 'scout')}${sec('Head of youth scouting', 'ysc')}${sec('Club doctors', 'doc')}${sec('Physios', 'phys')}${sec('Head of youth development', 'hoy')}${mgCard(cid)}</div>
       ${L.length ? '<p class="small dim">Names from Transfermarkt\'s staff page.</p>' : '<p class="small dim">Only the manager of this club is in the game.</p>'}`;
@@ -13008,8 +13008,14 @@ function scrCoach(){
 }
 /* ---- someone at another club who is not a player or the manager: a member of his backroom staff or of the board ---- */
 const MG_WHAT = { pres: 'Runs the club: the last word on money, the manager and the club\'s direction.', hon: 'An honorary post: a figure of the club\'s past, with a voice but no vote.', vp: 'Stands in for the president and sits on the board.', bd: 'Sits on the board, which sets the budget and judges the manager.', ceo: 'Runs the business side day to day: the money, the commercial deals, the staff.', td: 'Oversees the football side: recruitment, the academy and the style of play.', sec: 'Handles the paperwork: registrations, contracts and the league\'s rules.', kit: 'Looks after the kit, the boots and everything the players wear.' };
+/* another club's backroom man can be approached as a player can be bid for: the game gives him abilities fitting his
+   club, his club takes compensation (twenty weeks of his wage) if he says yes, and he leaves their staff page */
+const cStaff = c => (c.staff || []).filter(y => !(S.stTaken || {})[c.id + '|' + y.n]);
+function stApMake(c, y){ const r = rng(`stap-${c.id}-${y.n}`), lvl = clamp(6 + ((c.q || 72) - 72) * .5, 5, 15), x = makeStaff(y.r, lvl, r); x.n = y.n; if (y.age) x.age = dAge(y.age); if (y.nat) x.nat = y.nat;
+  x.id = Math.floor(r() * 1e9); x.fromC = c.id; x.comp = stApComp(c, y); x.int = (c.q || 70) <= (club(me()).q || 70) + 2 ? r() < .8 : r() < .3; return x; }
+function stApComp(c, y){ const r = rng(`stap-${c.id}-${y.n}`), lvl = clamp(6 + ((c.q || 72) - 72) * .5, 5, 15); return Math.round(staffPay(y.r, clamp(Math.round(lvl + 2), 1, 20)) * 20 / 1e4) * 1e4; }
 function scrPerson(){
-  const c = club(V.cid), all = [...(c.staff || []).map(y => ({ ...y, st: 1 })), ...(c.mgmt || [])], x = all.find(y => y.n === V.n); if (!x){ go({ s: 'club', cid: V.cid, tab: 'staff' }); return; }
+  const c = club(V.cid), all = [...cStaff(c).map(y => ({ ...y, st: 1 })), ...(c.mgmt || [])], x = all.find(y => y.n === V.n); if (!x){ const y = (S.staff || []).find(z => z.n === V.n && z.fromC === V.cid); if (y){ V = { s: 'staffp', id: y.id }; view(); return; } go({ s: 'club', cid: V.cid, tab: 'staff' }); return; }
   if (V.cid === me()){ const y = (S.staff || []).find(z => z.n === x.n); if (y){ V = { s: 'staffp', id: y.id }; view(); return; } }
   const job = MG_ROLES[x.r] || (STAFF_ROLES[x.r] || [x.r])[0], tab = ['profile', 'coll'].includes(V.tab) ? V.tab : 'profile';
   const mg = coachOf(V.cid), k = LG.has(V.cid) ? HOME : leagueOf(V.cid);
@@ -13021,7 +13027,10 @@ function scrPerson(){
     ${V.cid === me() && ['pres', 'vp', 'bd', 'ceo', 'td', 'hon'].includes(x.r) && S.mode !== 'owner' ? (cf => `<div class="ovc"><div class="ovh"><span>His view of you</span></div><p><b style="color:${cf >= 65 ? 'var(--win)' : cf >= 45 ? 'var(--gold)' : 'var(--loss)'}">${cf >= 80 ? 'Delighted with you' : cf >= 65 ? 'Pleased with your work' : cf >= 45 ? 'Content, for now' : cf >= 30 ? 'Losing patience' : 'Close to the end of his patience'}</b></p><p class="small">The board's target this season: ${esc((AIMS[S.aim] || {}).name || '')}.</p><p class="small dim">The board's mind, which he shares: it moves with results and with how you spend.</p></div>`)(S.conf || 60) : ''}
     <div class="ovc"><div class="ovh"><span>His club this season</span></div><dl class="kv">${mg ? `<dt>Manager</dt><dd><span class="lk" data-lk="${esc(mg)}">${esc(mg)}</span></dd>` : ''}${row ? `<dt>League</dt><dd>${ordinal(row.pos)} in ${esc(theLg(D.lgs[k].league))}</dd>` : ''}</dl></div></div>`;
   else body = `<div class="ovgrid">${sec('The board and management', coll.filter(y => !y.st))}${sec('The backroom staff', coll.filter(y => y.st))}</div>`;
-  frame(ofClub(V.cid, { title: esc(x.n), short: esc(x.n), sub: `${job}, ${esc(c.name)}`, top: [['profile', 'Profile'], ['coll', 'Colleagues']], topOn: tab, onTab: t => { V = { ...V, tab: t }; view(); }, body }));
+  const canAp = V.cid !== me() && x.st && STAFF_ROLES[x.r] && !EU.has(V.cid), off = (S.stOff || []).find(o => o.x && o.x.fromC === V.cid && o.x.n === x.n && !o.done), no = (S.stApNo || {})[V.cid + '|' + x.n] === S.season;
+  const act = !canAp ? '' : off ? '<span class="small dim">Approached: he is thinking it over</span>' : no ? '<span class="small dim">He said no this season</span>' : `<button class="btn sm y" id="stap">Approach him (${cash(stApComp(c, x))} to ${esc(c.name)})</button>`;
+  setTimeout(() => { const b = $('#stap'); if (b) b.addEventListener('click', () => { const y = stApMake(c, x); stHire(y); }); }, 0);
+  frame(ofClub(V.cid, { title: esc(x.n), short: esc(x.n), sub: `${job}, ${esc(c.name)}`, act, top: [['profile', 'Profile'], ['coll', 'Colleagues']], topOn: tab, onTab: t => { V = { ...V, tab: t }; view(); }, body }));
 }
 /* ---- a member of staff, yours or one on the market, on his own screen as a player has his: his profile (job, abilities,
    what he looks after), his work for you this season, his view of your players (as good as his judging), and his
@@ -13068,7 +13077,7 @@ function stOpinion(x){
   return `<p class="small dim">How ${esc(x.n)} sees your squad. ${how}</p><div class="ovgrid">${card('The best in the squad', now.slice(0, 5), 'No players.')}${card('The best young prospects', fut.slice(0, 5), 'No players of 21 or under.')}${card('He would not miss', keen, 'He rates every one of them.')}</div>`; }
 function stHist(x, mine, gone){
   const L = [], c = club(me());
-  if (mine) L.push(x.jd ? `Joined ${esc(c.name)} as ${esc(stJob(x).toLowerCase())} on ${fmtDate(x.jd, true)}.` : `Already ${esc(stJob(x).toLowerCase())} at ${esc(c.name)} when you arrived.`);
+  if (mine) L.push(x.jd ? `Joined ${esc(c.name)} as ${esc(stJob(x).toLowerCase())} on ${fmtDate(x.jd, true)}${x.fromC && club(x.fromC) ? `, from <span class="lk" data-lc="${x.fromC}">${esc(club(x.fromC).name)}</span> (${cash(x.comp || 0)} in compensation)` : ''}.` : `Already ${esc(stJob(x).toLowerCase())} at ${esc(c.name)} when you arrived.`);
   if (gone) L.push(`${x.jd ? `At ${esc(c.name)} from ${fmtDate(x.jd, true)}` : `At ${esc(c.name)} before you`}, ${gone.to && club(gone.to) ? `left for <span class="lk" data-lc="${gone.to}">${esc(club(gone.to).name)}</span>` : 'released'} on ${fmtDate(gone.ld, true)}.`);
   if (mine && (S.stPo || {})[x.id] === S.season && S.stApp && S.stApp.id === x.id && S.stApp.done) L.push(`${esc(club(S.stApp.c).name)} tried to take him this season. He stayed.`);
   if (x.ex && !x.car) L.push(`A former player${x.exClub ? `, last with ${esc(x.exClub)}` : ''}.`);

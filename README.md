@@ -1872,3 +1872,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Recently viewed (the clock by the search) keeps staff, board members, referees and agents too.
 - A member of staff is offered a contract, or released (after a second click that shows the cost), from his own screen, and you stay on it.
 - A director of football's His Work tab lists the deals he is doing and the club's moves this season.
+- Another club's backroom staff can be approached from their screen, as a player can be bid for: if he says yes (likelier when your club is at least as big as his) his club takes twenty weeks of his wage in compensation and he joins your staff, with abilities that fit the club he came from. Turned down, you can try again next season.
