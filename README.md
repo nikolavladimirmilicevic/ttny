@@ -1838,3 +1838,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Manager awards won in the game show the coach's flag, as the real years do.
 - Values: a second, firmer ceiling past 200m. An older save had lifted Yamal to 408m at 28 (now 248m), and in a new game he tops out near 210m.
 - A club whose list has run long with youngsters (36 and more, as Čukarički's 41) sends some of them out on loan too, not only the big clubs: in a test season Čukarički went from 44 in January to 39.
+- Transfermarkt, Red Star Belgrade squad page and the Super liga start page (mid December 2026): new values for 20 Red Star players (Kostov 22m, Dieng 10m, Gashtarov 3.5m, Gudelj 4m) and the clubs' squad sizes, ages and values. The squad itself and the table after 18 rounds were already right.
