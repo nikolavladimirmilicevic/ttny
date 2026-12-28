@@ -1865,3 +1865,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A member of your staff can be given new terms at any time from his screen (15% more, once a season), and then no other club tempts him away that season.
 - A player of yours out on loan can be offered a new contract too, from his Contract tab.
 - National team coaches open their own screen from the nation's page, with the job, nationality and when they took it.
+- While you are on holiday, your assistant matches a club's offer for one of your staff rather than let him go.
