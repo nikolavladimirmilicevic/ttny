@@ -11039,6 +11039,11 @@ function staffPool0(){
 }
 const physioRate = () => { const ph = (S.staff || []).filter(x => x.role === 'phys'), dc = staffBest('doc', 'ph'), m = ((S.fac || {}).medical || 0) * .1 + (dc ? .03 + dc.ph * .004 : 0); if (!ph.length) return .85 + m; return .85 + m + Math.max(...ph.map(x => x.ph)) * .015; };   // a club doctor shortens it a little more   // 10/20: a day a day, as at every other club; 20/20: 1.15
 const manMgmt = () => { const a = (S.staff || []).find(x => x.role === 'ass'); return a ? a.mm : 8; };
+function stFire(x){ S.staff = S.staff.filter(y => y !== x); S.fin.bal -= x.w * 8; (S.stGone = S.stGone || []).push({ ...x, ld: S.date }); S.stGone = S.stGone.slice(-40); news('club', `${x.n} released`, `<b>${esc(x.n)}</b> has left the club with two months' pay.`); }
+function stHire(x){ const max = STAFF_ROLES[x.role][1], same = S.staff.filter(y => y.role === x.role);
+  if (same.length >= max){ toast(`You have ${max === 1 ? 'an' : max} ${STAFF_ROLES[x.role][0].toLowerCase()}${max > 1 ? 's' : ''} already: release one first.`); return; }
+  if ((S.stOff || []).some(o => o.id === x.id && !o.done)){ toast(`You are waiting for ${x.n}'s answer.`); return; }
+  (S.stOff = S.stOff || []).push({ id: x.id, x: JSON.parse(JSON.stringify(x)), due: day(S.date, 1 + x.id % 3) }); save(); view(); toast(`Offer made to ${x.n}: he will think it over for a day or two.`); }
 function scrStaff(tab){
   ensureStaff(); const pool = staffPool(), mine = S.staff, wageAll = mine.reduce((t, x) => t + x.w, 0);
   const cell = (v, hi) => `<td class="c ${hi ? 'yel' : ''}"><b>${S99(v)}</b></td>`, exTag = x => x.ex ? ` <span class="tag" title="Played for ${esc(x.exClub || '')}">Ex-player</span>` : '';
@@ -11051,13 +11056,8 @@ function scrStaff(tab){
     body: `<div class="ptitle">Your Staff</div><div class="tw"><table>${head}<tbody>${mine.map(x => row(x, 'fire')).join('')}</tbody></table></div><p class="small dim">Staff wages: ${wage(wageAll)}. Coaching speeds training (Training shows your level), Physiotherapy recovery from injury, Man Management keeps players happy. The assistant's Judging Ability picks your side while you are away.</p>
       <div class="ptitle">Available Staff</div><div class="tw"><table>${head}<tbody>${pool.filter(x => !mine.some(y => y.id === x.id)).sort((a, b) => b.int - a.int || a.role.localeCompare(b.role)).map(x => row(x, 'hire')).join('')}</tbody></table></div><p class="small dim">A new list of free staff each month. Players who have just retired and want to coach stay on it for two seasons.</p>${respHTML()}` });
   document.querySelectorAll('[data-goresp]').forEach(b => b.addEventListener('click', () => go({ s: 'resp' })));
-  document.querySelectorAll('[data-hire]').forEach(b => b.addEventListener('click', () => { const x = pool.find(y => y.id === +b.dataset.hire); if (!x) return;
-    const max = STAFF_ROLES[x.role][1], same = S.staff.filter(y => y.role === x.role);
-    if (same.length >= max){ toast(`You have ${max === 1 ? 'an' : max} ${STAFF_ROLES[x.role][0].toLowerCase()}${max > 1 ? 's' : ''} already: release one first.`); return; }
-    if ((S.stOff || []).some(o => o.id === x.id && !o.done)){ toast(`You are waiting for ${x.n}'s answer.`); return; }
-    (S.stOff = S.stOff || []).push({ id: x.id, x: JSON.parse(JSON.stringify(x)), due: day(S.date, 1 + x.id % 3) }); save(); view(); toast(`Offer made to ${x.n}: he will think it over for a day or two.`); }));
-  document.querySelectorAll('[data-fire]').forEach(b => b.addEventListener('click', () => { const x = S.staff.find(y => y.id === +b.dataset.fire); if (!x) return;
-    S.staff = S.staff.filter(y => y !== x); S.fin.bal -= x.w * 8; (S.stGone = S.stGone || []).push({ ...x, ld: S.date }); S.stGone = S.stGone.slice(-40); news('club', `${x.n} released`, `<b>${esc(x.n)}</b> has left the club with two months' pay.`); save(); view(); }));
+  document.querySelectorAll('[data-hire]').forEach(b => b.addEventListener('click', () => { const x = pool.find(y => y.id === +b.dataset.hire); if (x) stHire(x); }));
+  document.querySelectorAll('[data-fire]').forEach(b => b.addEventListener('click', () => { const x = S.staff.find(y => y.id === +b.dataset.fire); if (x){ stFire(x); save(); view(); } }));
 }
 function scrScout(tab){
   const k = tab === 'sc2' ? 1 : 0; S.scouts = S.scouts || [null, null]; const sc = S.scouts[k] || {};
@@ -13088,13 +13088,13 @@ function scrStaffP(){
   if (tab === 'view') body = stOpinion(x);
   if (tab === 'hist') body = stHist(x, mine, gone);
   frame((mine ? o => ofClub(me(), o) : o => o)({ title: esc(x.n), short: esc(x.n), sub: `${mine ? '' : gone ? 'Formerly: ' : 'Available: '}${esc(stJob(x))}${mine ? ` at ${esc(club(me()).name)}` : ''}`,
-    act: mine ? `${(S.stRaise || {})[x.id] === S.season || (S.stApp && S.stApp.id === x.id && !S.stApp.done) ? '' : `<button class="btn sm" id="spraise" title="15% more: he will not be tempted away this season">New terms: ${wage(Math.round(x.w * 1.15 / 50) * 50)}</button>`}<button class="btn sm" id="spfire">Release</button>` : avail ? `<button class="btn sm y" id="sphire">Offer Contract</button>` : '',
+    act: !mine && (S.stOff || []).some(o => o.id === x.id && !o.done) ? '<span class="small dim">Offer made: he is thinking it over</span>' : mine ? `${(S.stRaise || {})[x.id] === S.season || (S.stApp && S.stApp.id === x.id && !S.stApp.done) ? '' : `<button class="btn sm" id="spraise" title="15% more: he will not be tempted away this season">New terms: ${wage(Math.round(x.w * 1.15 / 50) * 50)}</button>`}<button class="btn sm" id="spfire">Release</button>` : avail ? `<button class="btn sm y" id="sphire">Offer Contract</button>` : '',
     top: tabs, topOn: tab, onTab: k => { V = { ...V, tab: k }; view(); }, body }));
   document.querySelectorAll('[data-hv]').forEach(b => b.addEventListener('click', () => go(JSON.parse(b.dataset.hv))));
   const h = $('#sphire'), f = $('#spfire'), rz = $('#spraise');
   if (rz) rz.addEventListener('click', () => { x.w = Math.round(x.w * 1.15 / 50) * 50; (S.stRaise = S.stRaise || {})[x.id] = S.season; (S.stPo = S.stPo || {})[x.id] = S.season; news('staff', `${x.n} signs new terms`, `<b>${esc(x.n)}</b> has signed new terms, on ${wage(x.w)}.`); save(); view(); toast(`${x.n} is on ${wage(x.w)} now.`); });
-  if (h) h.addEventListener('click', () => { V = { s: 'find', tab: 'staff' }; view(); const b = document.querySelector(`[data-hire="${x.id}"]`); if (b) b.click(); });
-  if (f) f.addEventListener('click', () => { V = { s: 'find', tab: 'staff' }; view(); const b = document.querySelector(`[data-fire="${x.id}"]`); if (b) b.click(); });
+  if (h) h.addEventListener('click', () => stHire(x));
+  if (f) f.addEventListener('click', () => { if (f.dataset.sure){ stFire(x); save(); V = { s: 'staffp', id: x.id, tab: 'hist' }; view(); toast(`${x.n} has left the club.`); return; } f.dataset.sure = 1; f.textContent = `Release him: ${cash(x.w * 8)}?`; f.classList.add('y'); });
 }
 /* ---- an agent: the players he looks after (any club), how he bargains and what he takes ---- */
 let AGC = null;

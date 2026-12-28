@@ -1870,3 +1870,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The Contract tab of a player at another club whose deal ends in June says so, and from January points to his Transfer tab to agree a free move.
 - The search finds referees and agents too.
 - Recently viewed (the clock by the search) keeps staff, board members, referees and agents too.
+- A member of staff is offered a contract, or released (after a second click that shows the cost), from his own screen, and you stay on it.
