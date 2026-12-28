@@ -1874,3 +1874,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A director of football's His Work tab lists the deals he is doing and the club's moves this season.
 - Another club's backroom staff can be approached from their screen, as a player can be bid for: if he says yes (likelier when your club is at least as big as his) his club takes twenty weeks of his wage in compensation and he joins your staff, with abilities that fit the club he came from. Turned down, you can try again next season.
 - Clubs come for your staff less often, never in your first six months at a club, and never for your only assistant manager.
+- More Searches has a People list: managers, your staff and the free ones, every club's backroom staff and board, referees and agents, each opening his own screen, searchable by name, club or job.

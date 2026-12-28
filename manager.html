@@ -11084,7 +11084,7 @@ function scrScout(tab){
 // Search: players, staff, clubs, nations and competitions; then your short list, your scouts and the staff you hire
 // every club the game knows: the leagues and their second tiers, the European cups' and the Club World Cup's clubs
 const everyClub = () => [...C.values()].filter(c => c && c.id > 0 && c.name);
-const FIND_TABS = [['search', 'Players'], ['people', 'Staff &amp; Managers'], ['fclubs', 'Clubs'], ['nations', 'Nations'], ['comps', 'Competitions']];
+const FIND_TABS = [['search', 'Players'], ['people', 'People'], ['fclubs', 'Clubs'], ['nations', 'Nations'], ['comps', 'Competitions']];
 // the tabs above a Search screen: searching, scouting (your short list and your two scouts) or your own staff
 const findTitle = t => ['short', 'scout', 'sc1', 'sc2'].includes(t) ? (t === 'short' ? 'Short List' : 'Scouting') : t === 'staff' ? 'Your Staff' : 'Search';
 const findTabs = t => ['short', 'scout', 'sc1', 'sc2'].includes(t) ? [['short', 'Short List'], ['scout', 'Scouting'], ['sc1', esc(scName(0))], ['sc2', esc(scName(1))]] : t === 'staff' ? [['staff', 'Your Staff'], ['people', 'Find Staff']] : FIND_TABS;
@@ -11114,15 +11114,18 @@ const findQ = () => { const el = $('#fq'); if (!el) return; const ft = $('#fft')
 function scrPeople(){
   const qv = V.q || '', L = [];
   L.push({ n: S.manager, job: 'Manager', cid: me(), v: { s: 'manager', tab: 'hist' } });
-  for (const c of everyClub()){ if (c.id === me()) continue; const n = coachOf(c.id); if (!n || / manager$/.test(n)) continue; L.push({ n, job: 'Manager', cid: c.id, v: { s: 'club', cid: c.id, tab: 'ov' } }); }
-  ensureStaff(); for (const x of S.staff || []) L.push({ n: x.n, job: STAFF_ROLES[x.role][0], cid: me(), age: x.age, nat: x.nat, v: { s: 'find', tab: 'staff' } });
-  for (const x of staffPool()) if (!(S.staff || []).some(y => y.id === x.id)) L.push({ n: x.n, job: STAFF_ROLES[x.role][0], cid: null, age: x.age, nat: x.nat, v: { s: 'find', tab: 'staff' } });
-  const F = L.filter(x => !qv || fold(x.n).includes(fold(qv)) || (x.cid && fold(club(x.cid).name).includes(fold(qv))));
+  for (const c of everyClub()){ if (c.id === me()) continue; const n = coachOf(c.id); if (!n || / manager$/.test(n)) continue; L.push({ n, job: 'Manager', cid: c.id, v: { s: 'coach', n } });
+    for (const y of [...cStaff(c), ...(c.mgmt || [])]) L.push({ n: y.n, job: MG_ROLES[y.r] || (STAFF_ROLES[y.r] || [y.r])[0], cid: c.id, age: dAge(y.age), nat: y.nat, v: { s: 'person', cid: c.id, n: y.n } }); }
+  for (const y of club(me()).mgmt || []) L.push({ n: y.n, job: MG_ROLES[y.r] || y.r, cid: me(), age: dAge(y.age), nat: y.nat, v: { s: 'person', cid: me(), n: y.n } });
+  try { for (const r of refsOf(S.home || 'ENG') || []) L.push({ n: r.n, job: 'Referee', cid: null, v: { s: 'ref', n: r.n } }); for (let k = 0; k < 48; k++){ const c0 = agClients(k)[0]; if (c0) L.push({ n: agentOf(c0).n, job: "Players' agent", cid: null, v: { s: 'agentp', k } }); } } catch (e) {}
+  ensureStaff(); for (const x of S.staff || []) L.push({ n: x.n, job: STAFF_ROLES[x.role][0], cid: me(), age: x.age, nat: x.nat, v: { s: 'staffp', id: x.id } });
+  for (const x of staffPool()) if (!(S.staff || []).some(y => y.id === x.id)) L.push({ n: x.n, job: STAFF_ROLES[x.role][0], cid: null, age: x.age, nat: x.nat, v: { s: 'staffp', id: x.id } });
+  const F = L.filter(x => !qv || fold(x.n).includes(fold(qv)) || fold(x.job).includes(fold(qv)) || (x.cid && fold(club(x.cid).name).includes(fold(qv))));
   const R = resTable(F, [{ k: 'name', label: 'Name', v: x => surname(x.n), h: x => `${x.nat ? flag(x.nat) : ''}<b>${esc(x.n)}</b>` }, { k: 'job', label: 'Job', v: x => x.job, h: x => esc(x.job), cls: 'dim' },
     { k: 'club', label: 'Club', v: x => x.cid ? club(x.cid).name : '~', h: x => x.cid ? `${crest(x.cid, 'mcr')}${esc(club(x.cid).name)}` : '<span class="dim">Free</span>', cls: 'sky' },
     { k: 'based', label: 'Based', v: x => x.cid ? basedOf(x.cid) : '~', h: x => x.cid ? esc(basedOf(x.cid)) : '', cls: 'yel mh' }, ...(F.length && F.every(x => x.age) ? [{ k: 'age', label: 'Age', v: x => x.age || 0, h: x => x.age || '', cls: 'r' }] : [])],
     { attrs: x => `class="click" data-gov='${JSON.stringify(x.v)}'` });
-  findFrame('people', findBox('Name or club', qv), `${R.html}<p class="small dim">${F.length} found. A manager opens his club. Your own staff and the free ones open Your Staff.</p>`);
+  findFrame('people', findBox('Name, club or job', qv), `${R.html}<p class="small dim">${F.length} found. Everyone opens his own screen. Search by name, club or job ("referee", "agent", "physio").</p>`);
   findQ(); R.wire(); document.querySelectorAll('[data-gov]').forEach(r => r.addEventListener('click', () => go(JSON.parse(r.dataset.gov))));
 }
 function scrFClubs(){
