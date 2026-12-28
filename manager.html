@@ -3731,7 +3731,7 @@ function pendingActs(){
     out.push({ txt: `${esc(club(o.from).name)} have bid ${cash(o.fee)} for <b>${esc(p.n)}</b>. Accept or reject it.`, btn: 'To the negotiating table', v: { s: 'sale', id: p.id } }); }
   for (const b of S.bids || []) if (['counter', 'yes'].includes(b.st)){ const p = P.get(b.id); if (!p || p.club === me()){ b.st = 'off'; continue; }
     if (b.ag && dealOf(b.id)) continue;   // your staff are on it
-    out.push({ txt: b.fa && b.st === 'yes' ? `<b>${esc(p.n)}</b> (free agent) is waiting for your contract offer. Agree his terms or walk away.` : b.st === 'yes' ? `${esc(club(p.club).name)} have accepted your bid for <b>${esc(p.n)}</b>. Agree his terms or walk away.` : `${esc(club(p.club).name)} want ${cash(b.ask)} for <b>${esc(p.n)}</b>. Pay it or walk away.`, btn: 'To the negotiating table', v: { s: 'deal', id: p.id }, v0: { s: 'player', id: p.id, tab: 'tr' } }); }
+    out.push({ txt: b.fa && b.st === 'yes' ? `<b>${esc(p.n)}</b> (free agent) is waiting for your contract offer. Agree his terms or walk away.` : b.st === 'yes' ? `${esc(club(ownerC(p)).name)} have accepted your bid for <b>${esc(p.n)}</b>. Agree his terms or walk away.` : `${esc(club(ownerC(p)).name)} want ${cash(b.ask)} for <b>${esc(p.n)}</b>. Pay it or walk away.`, btn: 'To the negotiating table', v: { s: 'deal', id: p.id }, v0: { s: 'player', id: p.id, tab: 'tr' } }); }
   if (S.press && !S.press.done) out.push({ txt: 'The press are waiting for you.', btn: 'To the press room', v: { s: 'press', id: 'press' } });
   if (S.evt) out.push({ txt: 'A matter in the dressing room needs your answer.', btn: 'Deal with it', v: { s: 'event', id: 'evt' } });
   // a national team's offer does not hold the game up: it waits ten days in the news, then they look elsewhere
@@ -9089,7 +9089,7 @@ function transferTab(p){
   if (p.club === me()) return feelHTML(p) + sellHTML(p);
   const open = windowOpen(), nx = windowNext();
   const when = open ? `<b class="yel">The transfer window is open</b> until ${fmtDate(WINDOWS().find(([a, b]) => S.date >= a && S.date <= b)[1])}.` : nx ? `The transfer window is closed. It opens on ${fmtDate(nx[0])}: a deal agreed now goes through that day.` : 'The transfer window is closed for this season.';
-  const b = (S.bids || []).slice().reverse().find(x => x.id === p.id && !['off'].includes(x.st)), c = club(p.club);
+  const b = (S.bids || []).slice().reverse().find(x => x.id === p.id && !['off'].includes(x.st)), c = club(ownerC(p));
   let act = '';
   const why = x => (x.why || []).length ? `<div class="small">${x.why.map(t => esc(t)).join('<br>')}</div>` : '';
   const trialB = trialOK(p) ? (onTrial(p.id) ? `<p class="small">He is with you on trial until ${shortDate(S.trials.find(x => x.id === p.id).until)}.</p>` : `<div class="tools" style="margin-top:6px"><button class="btn sm" id="trialgo" ${(S.trials || []).length >= 3 ? 'disabled title="Three on trial already"' : ''}>Invite him on trial (two weeks)</button></div>`) : '';
@@ -10247,8 +10247,8 @@ function dealLog(p){ const L = [], B = (S.bids || []).filter(b => b.id === p.id 
     if (b.walk) L.push({ w: 'note', t: 'You walked away from the table.' }); }
   return L; }
 function scrDeal(){
-  const p = P.get(V.id); if (!p || p.club === me()){ go({ s: 'home' }); return; } const c = club(p.club) || {}, [k1, k2] = kitOf(p.club || me());
-  const head = `<div class="ovclub" style="--k1:${k1};--k2:${k2}">${p.club ? crest(p.club, 'bigcr') : ''}<div class="ovci"><div class="ovcn">${esc(p.n)}</div><div class="small dim">${p.club ? `Talks with ${esc(c.name)}` : 'A free agent'} · valued at ${known(p) ? valueOf(p) : 'about ' + cash(roundFee(p.val * 1e6))} · ${fmtDate(S.date)}</div></div></div>`;
+  const p = P.get(V.id); if (!p || p.club === me()){ go({ s: 'home' }); return; } const oc = p.club ? ownerC(p) : 0, c = club(oc) || {}, [k1, k2] = kitOf(oc || me());
+  const head = `<div class="ovclub" style="--k1:${k1};--k2:${k2}">${p.club ? crest(oc, 'bigcr') : ''}<div class="ovci"><div class="ovcn">${esc(p.n)}</div><div class="small dim">${p.club ? `Talks with ${esc(c.name)}${oc !== p.club ? ` (he is on loan at ${esc(club(p.club).name)})` : ''}` : 'A free agent'} · valued at ${known(p) ? valueOf(p) : 'about ' + cash(roundFee(p.val * 1e6))} · ${fmtDate(S.date)}</div></div></div>`;
   const L = dealLog(p), log = L.length ? `<div class="chat">${L.map(m => m.w === 'note' ? `<div class="cn">${esc(m.t)}</div>` : `<div class="${m.w === 'you' ? 'ca' : 'cq'}">${m.w === 'you' ? '' : `<span class="cwho">${esc(c.name || 'They')}</span>`}"${esc(m.t)}"${m.why && m.why.length > 1 ? `<div class="small dim">${m.why.slice(0, -1).map(esc).join(' ')}</div>` : ''}</div>`).join('')}</div>` : '<p class="dim c">Nothing said yet. Make your opening offer.</p>';
   const b = (S.bids || []).slice().reverse().find(x => x.id === p.id && x.st !== 'off');
   const walk = b && b.st === 'wait' ? '<button class="btn sm" id="dlwalk">Withdraw the offer</button>' : '';
@@ -10259,15 +10259,19 @@ function scrDeal(){
   const bk = $('#dlback'); if (bk) bk.addEventListener('click', () => go({ s: 'player', id: p.id, tab: 'tr' }));
 }
 // the selling club's answer to a bid of yours (a day later; on deadline day within the hour), with its reasons
+/* who sells a man out on loan: the club that owns him, not the one he is on loan at (a Barcelona man at Atlético is Barcelona's to sell) */
+const ownerC = p => { const ln = (S.loans || {})[p.id]; return ln && ln.to === p.club && ln.from && ln.from !== me() && club(ln.from) ? ln.from : p.club; };
+const loanedAt = p => ownerC(p) !== p.club;
 function answerBid(b, p){
-  const riv = derbyOf(me(), p.club), c = club(p.club), ask = Math.round(askingPrice(p) * (riv ? 1.4 : 1) * relPrice(p.club)); b.rd = (b.rd || 0) + 1; b.why = [];
+  const oc = ownerC(p), riv = derbyOf(me(), oc), c = club(oc), ask = Math.round(askingPrice(p) * (riv ? 1.4 : 1) * relPrice(oc)); b.rd = (b.rd || 0) + 1; b.why = [];
+  if (b.loan && loanedAt(p)){ b.st = 'no'; b.why.push(`He is on loan at ${club(p.club).name} already: ${c.name} cannot loan him out again this season.`); news('club', `${c.name} say no to a loan`, `${esc(c.name)} cannot loan <b>${esc(p.n)}</b> to you: he is already on loan at ${esc(club(p.club).name)}.`, { id: p.id }); return; }
   if (relOf(coachOf(p.club)) <= -5) b.why.push(`Their manager, ${coachOf(p.club)}, does not like you, and it shows in the price.`);
   if (b.loan) return answerLoan(b, p, c);
   const sw = b.swap && P.get(b.swap);
   if (sw && !swapOK(sw, c)){ b.why.push(`They have no interest in ${sw.n} as part of the deal.`); b.swap = 0; }
-  if (squadOf(p.club).length <= 18 && !b.swap){ b.st = 'no'; b.why.push('Their squad is too thin as it is.'); news('club', `${c.name} reject your bid`, `${esc(c.name)} will not sell <b>${esc(p.n)}</b>: their squad is too thin as it is.`, { id: p.id }); return; }
+  if (!loanedAt(p) && squadOf(p.club).length <= 18 && !b.swap){ b.st = 'no'; b.why.push('Their squad is too thin as it is.'); news('club', `${c.name} reject your bid`, `${esc(c.name)} will not sell <b>${esc(p.n)}</b>: their squad is too thin as it is.`, { id: p.id }); return; }
   // a big club does not sell one of its best men to a much smaller one, whatever the money: it would not even pick up the phone
-  if (squadRank(p) < 8 && (c.q || 60) >= (club(me()).q || 60) + 6 && !b.swap){ b.st = 'no'; b.why.push('He is one of their best, and not for sale to a club of your size.'); news('club', `${c.name} reject your bid`, `${esc(c.name)} will not sell <b>${esc(p.n)}</b>: he is one of their best men, and not for sale to a club of ${esc(club(me()).name)}'s size.`, { id: p.id }); return; }
+  if (!loanedAt(p) && squadRank(p) < 8 && (c.q || 60) >= (club(me()).q || 60) + 6 && !b.swap){ b.st = 'no'; b.why.push('He is one of their best, and not for sale to a club of your size.'); news('club', `${c.name} reject your bid`, `${esc(c.name)} will not sell <b>${esc(p.n)}</b>: he is one of their best men, and not for sale to a club of ${esc(club(me()).name)}'s size.`, { id: p.id }); return; }
   const w = bidWorth(b, p, c);
   if (w >= ask){ b.st = 'yes'; b.w = wageDemand(p); if (b.ag && dealOf(p.id)) return;   /* your staff's deal says it in its own news */ news('club', `${c.name} accept your bid`, `${esc(c.name)} have accepted your offer of ${cash(b.fee)}${dealCl(b)} for <b>${esc(p.n)}</b>. ${b.ag ? 'Your staff will now talk terms with him and his agent.' : 'Sit down with his agent on his Transfer screen.'}`, { id: p.id }); return; }
   if (b.inst >= 24 && (b.up ?? 1) <= .5) b.why.push('They would rather have more of the money up front.');
@@ -10507,7 +10511,7 @@ const PEND_DO = {
   // their price, as they see it the day they answer (a derby rival pays more)
   askp(x){ const p = P.get(x.id); if (!p || p.club !== x.c) return; const riv = derbyOf(me(), p.club);
     (S.askP = S.askP || {})[p.id] = { v: roundFee(askingPrice(p) * (riv ? 1.4 : 1) * (.96 + rng(`ap-${p.id}-${S.season}`)() * .12)), d: S.date };
-    news('club', `${club(x.c).name} name their price`, `${esc(club(x.c).name)} want <b>${cash(S.askP[p.id].v)}</b> for <b>${esc(p.n)}</b>, all up front.`, { id: p.id, go: [{ l: 'Make an offer', v: { s: 'player', id: p.id, tab: 'tr' } }] }); },
+    news('club', `${club(ownerC(p)).name} name their price`, `${esc(club(ownerC(p)).name)} want <b>${cash(S.askP[p.id].v)}</b> for <b>${esc(p.n)}</b>, all up front.`, { id: p.id, go: [{ l: 'Make an offer', v: { s: 'player', id: p.id, tab: 'tr' } }] }); },
   // a national team: the federation weighs your name when it meets, and offers you the job, or not
   ntapp(x){ if (!(S.ntVac || {})[x.n] || (S.ntJob && S.ntJob.n === x.n)) return;
     if (ntFits(x.n)){ S.ntOffer = { n: x.n, d: S.date }; news('board', `${x.n} want you as their coach`, `The ${esc(x.n)} federation have looked at your application and would like you to take charge, alongside your work at ${esc(club(S.club).name)}.${S.ntJob ? ` You would leave ${esc(S.ntJob.n)}.` : ''}`, { go: [{ l: 'The offer', v: { s: 'ntjob' } }] }); }
@@ -10643,14 +10647,14 @@ function wireOB(p){
   document.querySelectorAll('[data-ob]').forEach(s => s.addEventListener('change', () => { o[s.dataset.ob] = +s.value; view(); }));
   on('[data-obs]', el => { const [k, n] = el.dataset.obs.split('|'), st = feeStep(Math.max(o[k] || 0, p.val * 1e6 * .2)); o[k] = Math.max(k === 'fee' ? 1e5 : 0, (o[k] || 0) + st * +n); });
   on('[data-obq]', el => { o.fee = +el.dataset.obq; o.t = 'buy'; });
-  on('#obask', () => { if (pendOf('askp', x => x.id === p.id)) return; const it = pendAdd('askp', { id: p.id, c: p.club }); toast(`Asked ${club(p.club).name} their price: an answer ${pendWhen(it)}.`); });
+  on('#obask', () => { if (pendOf('askp', x => x.id === p.id)) return; const it = pendAdd('askp', { id: p.id, c: p.club }); toast(`Asked ${club(ownerC(p)).name} their price: an answer ${pendWhen(it)}.`); });
   on('#obgo', () => { S.bids = S.bids || []; const prev = S.bids.slice().reverse().find(x => x.id === p.id && daysBetween(x.d, S.date) <= 30 && !x.loan === (o.t !== 'loan')), rd = prev ? prev.rd || 1 : 0;
     for (const x of S.bids) if (x.id === p.id && ['wait', 'counter', 'no'].includes(x.st)) x.st = 'off';
     if (o.t === 'loan') S.bids.push({ id: p.id, loan: 1, fee: 0, lfee: o.lfee, lw: o.lw, opt: o.opt, obl: o.opt ? o.obl : 0, d: S.date, st: 'wait', rd });
     else S.bids.push({ id: p.id, fee: o.fee, up: o.up, inst: o.up < 1 ? o.inst : 0, ao: o.ao, aog: o.aog, so: o.so, swap: o.swap, d: S.date, st: 'wait', rd });
     V.rebid = 0;
     if (V.s === 'deal'){ const nb = S.bids[S.bids.length - 1]; try { answerBid(nb, p); nb.res = nb.st; } catch (e) { console.warn(e); } }   // at the table they answer on the spot
-    else toast(`Offer sent to ${club(p.club).name}.`); });
+    else toast(`Offer sent to ${club(ownerC(p)).name}${loanedAt(p) ? `, who own him (he is on loan at ${club(p.club).name})` : ''}.`); });
 }
 /* ---- contract talks with the agent: he brings the terms he wants and names the one or two he will not give up; you
    put an offer; he answers term by term and says what would do. Each failed offer costs patience (an insulting one
@@ -10720,11 +10724,12 @@ function cnDone(p, ctx, b, o){
     if (!b.dof) news('club', `${p.n} agrees to join`, `<b>${esc(p.n)}</b> has agreed terms with you. His contract with ${esc(club(p.club).name)} ends on 30 June, and he joins you on a free transfer on ${fmtDate(b.preD, true)}: his wage starts then.`, { id: p.id }); return true; }
   if (ctx === 'sign' && !b.fa && !windowOpen() && windowNext()){ b.st = 'pre'; b.preD = windowNext()[0]; b.preO = { ...o, ix: { ...(o.ix || {}) } }; if (n) n.end = 1;
     news('club', `${p.n} agrees to join`, `<b>${esc(p.n)}</b> has agreed terms with you. He joins from ${esc(club(p.club).name)} the day the transfer window opens, ${fmtDate(b.preD, true)}: the fee and his wage start then.`, { id: p.id }); return true; }
-  const from = p.club, def = b.fee && (b.up ?? 1) < 1 && b.inst ? roundFee(b.fee * (1 - b.up)) : 0, now = (b.fee || 0) - def + af + (cl.sign || 0);
+  const from = ownerC(p), def = b.fee && (b.up ?? 1) < 1 && b.inst ? roundFee(b.fee * (1 - b.up)) : 0, now = (b.fee || 0) - def + af + (cl.sign || 0);
   if (now > S.fin.budget){ toast('There is not enough in the transfer budget (with the agent\'s fee and the signing-on fee).'); return false; }
   const wg = wpGate(p);
   if (wg === 'no'){ b.st = 'off'; if (n) n.end = 2; news('club', `No work permit for ${p.n}`, `<b>${esc(p.n)}</b> has been refused a work permit (${plz(wpOf(p).pts, 'points')}${wpOf(p).v === 'panel' ? ', and the exceptions panel said no' : ''}). The deal is off.`, { id: p.id }); toast('Work permit refused: the deal is off.'); return false; }
   S.fin.budget -= af; S.fin.bal -= af;
+  if (from !== p.club){ delete S.loans[p.id]; p.club = from; CLUBV++; }   // bought from the club that owns him: his loan ends with the move
   S.con[p.id] = { y: S.season + o.y, w: o.w, ...clx }; b.st = 'done'; moveP(p, me(), b.fee || 0); clSign(p, cl);
   if (def){ S.fin.bal += def; S.fin.budget += def; instAdd(p, from, def, b.inst, -1); }
   if (b.ao) (S.addons = S.addons || []).push({ id: p.id, to: from, amt: roundFee(b.fee * b.ao), n: 25, got: 0 });
