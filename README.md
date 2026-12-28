@@ -1867,3 +1867,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - National team coaches open their own screen from the nation's page, with the job, nationality and when they took it.
 - While you are on holiday, your assistant matches a club's offer for one of your staff rather than let him go.
 - In squad lists and searches, a player your scouts have reported on carries his grades for your side, now and potential (A/B), opening his report.
+- The Contract tab of a player at another club whose deal ends in June says so, and from January points to his Transfer tab to agree a free move.
