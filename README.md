@@ -1871,3 +1871,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The search finds referees and agents too.
 - Recently viewed (the clock by the search) keeps staff, board members, referees and agents too.
 - A member of staff is offered a contract, or released (after a second click that shows the cost), from his own screen, and you stay on it.
+- A director of football's His Work tab lists the deals he is doing and the club's moves this season.
