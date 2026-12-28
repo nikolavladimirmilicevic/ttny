@@ -7806,7 +7806,7 @@ function scrPlayer(){
   if (tab === 'con' && FAP.has(p.id)) body = `<div class="ptitle">Contract</div><dl class="kv" style="max-width:480px;margin:0 auto"><dt>Club</dt><dd>None: a free agent</dd>${p.last ? `<dt>Last club</dt><dd>${esc(tmName(p.last))}</dd>` : ''}${p.since ? `<dt>Without a club since</dt><dd>${shortDate(p.since)}</dd>` : ''}<dt>Value</dt><dd>${valueOf(p)}</dd><dt>Would ask for</dt><dd>about ${wage(faWage(p))}</dd></dl><p class="c dim small">He can sign for any club at any time, for no fee. Make him an offer on his Transfer screen.</p>`;
   else if (tab === 'con'){ const mineP = p.club === me(), left = con.y - S.season, ren = (S.renew || {})[p.id];
     let neg = '';
-    if (mineP && !(S.loans || {})[p.id] && !onLoan(p)){   // talks whenever you want them, not only in the last two years
+    if ((mineP && !(S.loans || {})[p.id] && !onLoan(p)) || myOut(p)){   // talks whenever you want them, not only in the last two years, and with a man out on loan too
       const out = wantsOut(p), rw = renewWait(p), again = ren === S.season && !rw;
       const sit = (t, x = '') => `<div class="tools" style="justify-content:center;margin:6px 0"><button class="btn y" id="rengo">${t}</button></div>${x}`;
       if ((S.pre || {})[p.id] && club(S.pre[p.id].to)) neg = `<p class="c dim">He has agreed to join ${esc(club(S.pre[p.id].to).name)} on a free transfer when his contract ends.</p>`;
@@ -7840,7 +7840,7 @@ function scrPlayer(){
   if (tab === 'dev'){ devWire(); traitsWire(p); }
   if (tab === 'con' && p.club === me()){ releaseWire(p); cdealWire(p); }
   if (tab === 'talk') retWire(p);
-  if (tab === 'con' && p.club === me() && S.cn && S.cn[p.id] && S.cn[p.id].ctx === 'renew' && !S.cn[p.id].end) cnWire(p, 'renew');
+  if (tab === 'con' && (p.club === me() || myOut(p)) && S.cn && S.cn[p.id] && S.cn[p.id].ctx === 'renew' && !S.cn[p.id].end) cnWire(p, 'renew');
   if (tab !== 'tr') document.querySelectorAll(`[data-hv*='"s":"talk"'], [data-hv*='"s":"agent"']`).forEach(b => b.addEventListener('click', () => go(JSON.parse(b.dataset.hv))));   // the doors to the talk and the agent's table
   const scp = $('#scpl'); if (scp) scp.addEventListener('click', () => { toast(scoutPlayer(p)); save(); view(); });
   if (tab === 'int'){ document.querySelectorAll('[data-nt]').forEach(el => el.addEventListener('click', e => { e.stopPropagation(); go({ s: 'nation', n: el.dataset.nt }); }));
@@ -10289,6 +10289,7 @@ function scrDeal(){
 }
 // the selling club's answer to a bid of yours (a day later; on deadline day within the hour), with its reasons
 /* who sells a man out on loan: the club that owns him, not the one he is on loan at (a Barcelona man at Atlético is Barcelona's to sell) */
+const myOut = p => { const ln = (S.loans || {})[p.id]; return !!(ln && ln.from === me() && ln.to === p.club && p.club !== me()); };   // a man of yours out on loan
 const ownerC = p => { const ln = (S.loans || {})[p.id]; return ln && ln.to === p.club && ln.from && ln.from !== me() && club(ln.from) ? ln.from : p.club; };
 const loanedAt = p => ownerC(p) !== p.club;
 function answerBid(b, p){
@@ -10497,7 +10498,7 @@ const PEND_DO = {
   cn(x){ const p = P.get(x.id); if (!p) return; const n = (S.cn || {})[p.id]; if (!n || n.end) return;
     const b = x.ctx === 'sign' ? (S.bids || []).slice().reverse().find(y => y.id === p.id && y.st === 'yes') : null;
     if (x.ctx === 'sign' && (!b || p.club === me())) return;
-    if (x.ctx === 'renew' && p.club !== me()) return;
+    if (x.ctx === 'renew' && p.club !== me() && !myOut(p)) return;
     // the world moved on: another club's bid, a dip in his morale or his place, all priced in now
     const rival = x.ctx === 'sign' && (S.offers || []).some(o => o.id === p.id && o.st === 'open') ? 1.04 : 1;
     const o = { ...x.o, w: Math.round(x.o.w / rival) };
@@ -10829,7 +10830,7 @@ function cnHTML(p, ctx, b){
    not give up), you put your terms, he answers on the spot: a deal, what would do, or he walks when his patience runs out */
 const cnSum = (p, o) => { const cl = Object.entries(o.ix || {}).filter(([k, v]) => v && CL_OPTS[k]).map(([k, v]) => `${CL_OPTS[k].n.toLowerCase()} ${CL_OPTS[k].lab(CL_OPTS[k].o[v], o.w, p)}`.replace(/\s+/g, ' ')); return `${wage(o.w)} for ${plz(o.y, 'years')}, as a ${roleName(o.role).toLowerCase()}${o.loy ? `, a loyalty bonus of ${plz(o.loy, 'weeks')}' wages` : ''}${cl.length ? ', ' + cl.join(', ') : ''}, and ${o.af ? cash(o.af) : 'nothing'} for me.`; };
 function scrAgent(){
-  const p = P.get(V.id), ctx = V.ctx || (p && p.club === me() ? 'renew' : 'sign'); if (!p){ go({ s: 'home' }); return; }
+  const p = P.get(V.id), ctx = V.ctx || (p && (p.club === me() || myOut(p)) ? 'renew' : 'sign'); if (!p){ go({ s: 'home' }); return; }
   const b = ctx === 'sign' ? (S.bids || []).slice().reverse().find(y => y.id === p.id && y.st === 'yes') : null;
   if (ctx === 'sign' && !b){ go({ s: 'player', id: p.id, tab: 'tr' }); return; }
   const n0 = (S.cn || {})[p.id], n = n0 && n0.s === S.season && n0.ctx === ctx && (n0.end || (ctx === 'renew' && (S.renew || {})[p.id] === S.season)) ? n0 : cnOpen(p, ctx, b), ag = agentOf(p), a = n.ask, [k1, k2] = kitOf(me());   // a finished talk stays on the table to be read

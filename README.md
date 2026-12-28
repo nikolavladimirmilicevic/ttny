@@ -1863,3 +1863,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A player's Report tab shows what your staff make of him: each judge on the staff (the assistant, the coaches, the director of football, the scouts, and the head of youth for a young one) grades him now and for the future against your side, each with his own eye.
 - On an agent's screen you can ask him, once a month, who he has for you: he puts forward up to three of his clients who would improve your side and are within your money.
 - A member of your staff can be given new terms at any time from his screen (15% more, once a season), and then no other club tempts him away that season.
+- A player of yours out on loan can be offered a new contract too, from his Contract tab.
