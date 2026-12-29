@@ -5508,7 +5508,7 @@ function newSeason(){
   euApply(); S.cwc = null;
   S.train.last = S.date; S.lastTr = S.date; monthSnap(); chInit(); awInitAll(); shieldSetup(); euSetup(); uscSetup(); ficSetup(); lcSetup();
   try { frPreseason(); } catch (e) { console.warn(e); }
-  S.bids = (S.bids || []).filter(b => b.st === 'done' || b.st === 'pre'); S.offers = [];   // a deal agreed in the spring goes through in the summer
+  S.bids = (S.bids || []).filter(b => b.st === 'done' || b.st === 'pre'); S.offers = (S.offers || []).filter(o => o.st === 'pre');   // a deal agreed in the spring goes through in the summer
   S.aim = aimFor(expRank(me())); S.conf = Math.max(45, Math.min(75, S.conf));
   if (S.visAdj){ S.conf = clamp(S.conf + S.visAdj * .5, 0, 100); S.visAdj = 0; }   // last summer's review of the club vision carries into the new season
   if (S.vis && S.season > S.vis.to) S.vis = null; try { visEnsure(); } catch (e) { console.warn(e); }
@@ -8652,7 +8652,7 @@ function ddStep(){
   const n = (D0.h >= 19 ? 3 : 2) + (Math.random() < .5 ? 1 : 0); for (let k = 0; k < n; k++) try { ddDeal(); } catch (e) { console.warn(e); }
   // a late offer for one of yours, open until the deadline
   if (Math.random() < (D0.h >= 17 ? .35 : .22)){
-    const mine = squadOf(me()).filter(p => !onLoan(p) && !(S.loans || {})[p.id] && !newSign(p) && !S.offers.some(o => o.id === p.id && o.st === 'open')).sort((a, b) => b.val - a.val).slice(0, 18);
+    const mine = squadOf(me()).filter(p => !onLoan(p) && !(S.loans || {})[p.id] && !newSign(p) && !S.offers.some(o => o.id === p.id && (o.st === 'open' || o.st === 'pre'))).sort((a, b) => b.val - a.val).slice(0, 18);
     const wants = mine.filter(p => ps(p.id).req === S.season), p = wants.length && Math.random() < .6 ? wants[0] : mine[Math.floor(Math.pow(Math.random(), 1.4) * mine.length)];
     const buyers = p ? bidders(p) : [];
     if (p && buyers.length){ const c = buyers[Math.floor(Math.random() * buyers.length)], fee = Math.min(roundFee(p.val * 1e6 * (1 + Math.random() * .6)), roundFee(feeCap(c)));
@@ -9059,12 +9059,13 @@ function transferTick(){
   // other clubs' bids for your players, open a week
   try { boardOffers(!open); } catch (e) { console.warn(e); }
   if (!open) sellAgreed(true);
-  for (const o of S.offers) if (o.st === 'open' && !o.agD && (daysBetween(o.d, S.date) > 7 || !open)){ o.st = 'gone'; try { bidRefused(o, true); } catch (e) { console.warn(e); } }
+  for (const o of S.offers) if (o.st === 'open' && !o.agD && (daysBetween(o.d, S.date) > 7 || (!open && !o.sum))){ o.st = 'gone'; try { bidRefused(o, true); } catch (e) { console.warn(e); } }
   rumours(open);
   try { faAiTick(); } catch (e) { console.warn(e); }
   try { myFloor(); } catch (e) { console.warn(e); }
   try { aiGkFix(); } catch (e) { console.warn(e); }
   try { carLoans(); } catch (e) { console.warn(e); }
+  try { sumTick(open); } catch (e) { console.warn(e); }
   if (!open) return;
   const days = Math.max(1, Math.min(14, daysBetween(S.lastTr || S.date, S.date))); S.lastTr = S.date;
   try { aiWeekBuy(); } catch (e) { console.warn(e); }
@@ -10388,7 +10389,15 @@ function boardOffers(final){
     if (b.sell === 'force' && (final || daysBetween(o.bw, S.date) >= 2 || daysBetween(o.d, S.date) >= 7)){
       sellDone(o, p, 1); S.conf = clamp((S.conf ?? 60) - 2, 0, 100); news('board', `The board have sold ${p.n}`, `You left ${esc(c.name)}'s ${cash(o.fee)} for <b>${esc(p.n)}</b> unanswered, and the board have accepted it themselves. The money is in the transfer budget.`, { id: p.id }); } }
 }
+/* out of the window, from February to May, clubs may bid for the summer: a fee agreed now, the man leaves the day the
+   window opens. Bids that come in then do not lapse when the window is shut, only after their week */
+function sumTick(open){
+  if (!open){ const m = +S.date.slice(5, 7); if (m >= 2 && m <= 5 && S.date.slice(0, 7) !== S.sumW + '' && rng(`sum-${S.seed}-${S.date}`)() < .12 && !(S.dd && !S.dd.over)){ const n0 = S.offers.length; aiBidDay();
+      const N = S.offers.slice(n0); S.offers = S.offers.filter((o, i) => i < n0 || !o.loan); for (const o of N) if (!o.loan){ o.sum = 1; } if (N.some(o => !o.loan)) S.sumW = S.date.slice(0, 7); } return; }
+  for (const o of S.offers || []) if (o.st === 'pre' && o.preD <= S.date){ const p = P.get(o.id); if (!p || p.club !== me()){ o.st = 'gone'; continue; } o.st = 'open'; delete o.sum; sellDone(o, p); }
+}
 function sellDone(o, p, quiet){
+  if (o.sum && !o.loan && !windowOpen()){ o.st = 'pre'; o.preD = windowNext()[0]; news('club', `${p.n} will leave in the summer`, `<b>${esc(p.n)}</b> will join ${esc(club(o.from).name)} for ${cash(o.fee)} on ${fmtDate(o.preD, true)}, when the window opens.`, { id: p.id }); return; }
   o.st = 'acc'; S.con[p.id] = { y: S.season + 3, w: wageDemand(p, o.from) }; moveP(p, o.from, o.fee);
   const def = o.up != null && o.up < 1 && o.inst ? roundFee(o.fee * (1 - o.up)) : 0;
   if (def){ S.fin.bal -= def; S.fin.budget = Math.max(0, S.fin.budget - def); instAdd(p, o.from, def, o.inst, 1); }
@@ -10428,7 +10437,7 @@ function loanDest(p, gap = 4, max = 30){
    days (or the day the window opens) the interested ones bid. The nearer your price to his value, the more of them */
 const pitchOf = p => (S.pitch || []).find(x => x.id === p.id && !x.done);
 const pitchWait = p => { const x = (S.pitch || []).filter(y => y.id === p.id && y.done).pop(); return x && daysBetween(x.dn, S.date) < 30 ? day(x.dn, 30) : null; };
-function pitchStart(p, ask){ if (pitchOf(p) || pitchWait(p)) return; const open = windowOpen();
+function pitchStart(p, ask){ if (pitchOf(p) || pitchWait(p) || (S.offers || []).some(o => o.id === p.id && o.st === 'pre')) return; const open = windowOpen();
   (S.pitch = S.pitch || []).push({ id: p.id, ask, d: S.date, due: open ? day(S.date, 2 + Math.floor(Math.random() * 3)) : windowNext()[0] }); }
 function pitchTick(){ if (!windowOpen()) return; S.offers = S.offers || [];
   for (const x of (S.pitch || []).filter(y => !y.done && y.due <= S.date)){ x.done = 1; x.dn = S.date; const p = P.get(x.id); if (!p || p.club !== me()) continue;
@@ -10440,7 +10449,7 @@ function pitchTick(){ if (!windowOpen()) return; S.offers = S.offers || [];
   S.pitch = (S.pitch || []).filter(y => !y.done || daysBetween(y.dn, S.date) < 60); }
 // other clubs' bids for your players: the listed ones draw more, near your price; a club may ask for a man listed for loan
 function aiBidDay(){
-  const openO = id => S.offers.some(o => o.id === id && o.st === 'open');
+  const openO = id => S.offers.some(o => o.id === id && (o.st === 'open' || o.st === 'pre'));
   const sq = squadOf(me()).filter(p => !(S.loans || {})[p.id] && !onLoan(p) && !openO(p.id) && !newSign(p));
   const TL = sq.filter(p => (tlOf(p) || {}).st === 'tl'), LN = sq.filter(p => (tlOf(p) || {}).st === 'loan');
   if (LN.length && Math.random() < .05){ const p = LN[Math.floor(Math.random() * LN.length)], L = D.allClubs.filter(c => c.id !== me() && !EU.has(c.id) && c.q < club(me()).q && c.q >= ovrNow(p) - 8 && squadOf(c.id).length < 32 && loanCtryOK(p, c));
@@ -10605,11 +10614,11 @@ function sellHTML(p){
   const lnAsk = ln && ln.to === me() && !ln.opt && ln.pre ? `<div class="ptitle">A Permanent Move</div>${ln.no === S.season ? `<p class="small dim">${esc(club(ln.from).name)} want him back in the summer: they will not sell him this season.</p>` : `<p class="small dim">His loan has no option to buy. You can ask ${esc(club(ln.from).name)} whether they would sell him${open ? '' : ' when the transfer window opens'}.</p>${open ? '<div class="tools"><button class="btn sm" id="lnask">Ask his club</button></div>' : ''}`}` : '';
   const lnIn = ln && ln.to === me() && ln.opt ? `<div class="ptitle">Option to Buy</div><p>You can make his move permanent for <b class="yel">${cash(ln.opt)}</b>${ln.obl ? ': an obligation, it happens at the end of the season' : ''}.</p>${ln.obl ? '' : `<div class="tools"><button class="btn sm y" id="lnbuy" ${ln.opt > S.fin.budget ? 'disabled title="Over your budget"' : ''}>Take up the option</button></div>`}` : '';
   const st = ln ? '' : `<div class="ptitle">Transfer Status</div><div class="tools"><span class="seg" id="tlst">${TL_ST.map(([k, n]) => `<button data-v="${k}" class="${(t.st || '') === k ? 'on' : ''}">${n}</button>`).join('')}</span></div>${t.st === 'tl' ? `<div class="tools"><span class="small dim">Asking price</span><button class="btn sm" data-tla="-1">−</button><b class="yel" style="min-width:90px;text-align:center">${cash(t.ask)}</b><button class="btn sm" data-tla="1">+</button><span class="small dim">His value: ${valueOf(p)}</span></div>` : ''}<p class="small dim">${TL_TXT[t.st || '']}</p>`;
-  const rows = L.map(o => { const i = S.offers.indexOf(o), c = club(o.from); return `<tr><td>${crest(o.from)}<b>${esc(c.name)}</b>${o.ag ? ' <span class="tag" style="background:#1E6B43;color:#fff">Agreed</span>' : ''}</td><td>${o.loan ? '<span class="yel">A loan to the end of the season</span>' : `<b class="yel">${cash(o.fee)}</b><span class="small">${dealCl(o)}</span>${(b => b.sell === 'force' ? '<div class="small" style="color:var(--loss)">The board will accept it if you do not</div>' : b.sell === 'want' ? '<div class="small yel">The board want it accepted</div>' : o.fee < b.min ? `<div class="small dim">The board will not sell below ${cash(b.min)}</div>` : '')(boardView(o, p))}`}</td><td class="small">${shortDate(o.d)}</td><td class="r"><button class="btn sm y" data-oacc="${i}">Accept</button>${o.loan || o.ag ? '' : ` <button class="btn sm" data-oneg="${i}">Negotiate</button>`} <button class="btn sm" data-orej="${i}">Reject</button>${o.ag ? '' : ` <button class="btn sm" data-ohand="${i}" title="He asks a fair price, haggles a little and sells only if it is reached">Let ${esc((sellerOf() || { n: 'your assistant' }).n.split(' ').pop())} handle it</button>`}</td></tr>${V.sneg === i && !o.loan && !o.ag ? `<tr><td colspan="4">${sellNegHTML(o)}</td></tr>` : ''}`; }).join('');
+  const rows = L.map(o => { const i = S.offers.indexOf(o), c = club(o.from); return `<tr><td>${crest(o.from)}<b>${esc(c.name)}</b>${o.ag ? ' <span class="tag" style="background:#1E6B43;color:#fff">Agreed</span>' : ''}${o.sum ? ' <span class="tag" title="He would leave the day the summer window opens">Summer</span>' : ''}</td><td>${o.loan ? '<span class="yel">A loan to the end of the season</span>' : `<b class="yel">${cash(o.fee)}</b><span class="small">${dealCl(o)}</span>${(b => b.sell === 'force' ? '<div class="small" style="color:var(--loss)">The board will accept it if you do not</div>' : b.sell === 'want' ? '<div class="small yel">The board want it accepted</div>' : o.fee < b.min ? `<div class="small dim">The board will not sell below ${cash(b.min)}</div>` : '')(boardView(o, p))}`}</td><td class="small">${shortDate(o.d)}</td><td class="r"><button class="btn sm y" data-oacc="${i}">Accept</button>${o.loan || o.ag ? '' : ` <button class="btn sm" data-oneg="${i}">Negotiate</button>`} <button class="btn sm" data-orej="${i}">Reject</button>${o.ag ? '' : ` <button class="btn sm" data-ohand="${i}" title="He asks a fair price, haggles a little and sells only if it is reached">Let ${esc((sellerOf() || { n: 'your assistant' }).n.split(' ').pop())} handle it</button>`}</td></tr>${V.sneg === i && !o.loan && !o.ag ? `<tr><td colspan="4">${sellNegHTML(o)}</td></tr>` : ''}`; }).join('');
   const when = open ? `<b class="yel">The transfer window is open</b> until ${fmtDate(WINDOWS().find(([a, b]) => S.date >= a && S.date <= b)[1])}.` : windowNext() ? `The transfer window is closed. It opens on ${fmtDate(windowNext()[0])}.` : 'The transfer window is closed for this season.';
   const room = V.s !== 'sale' && L.length ? `<div class="tools" style="margin:6px 0 10px"><button class="btn y" data-hv='${JSON.stringify({ s: 'sale', id: p.id })}'>To the negotiating table (${L.length === 1 ? 'one bid' : L.length + ' bids'})</button><span class="small dim">Clubs answer on the spot there.</span></div>` : '';
   return `<div class="ptitle">Transfer</div><p>${when}</p>${room}<dl class="kv" style="max-width:520px"><dt>Value</dt><dd>${valueOf(p)}</dd><dt>Wage</dt><dd>${wage((S.con[p.id] || contractFor(p)).w)}</dd><dt>Contract</dt><dd>${S.con[p.id] ? 'until 30.6.' + String(S.con[p.id].y).slice(2) : '-'}</dd>${ln ? `<dt>On loan</dt><dd>${ln.to === me() ? `from ${esc(club(ln.from).name)}` : `at ${esc(club(ln.to).name)}`} until the end of the season</dd>` : ''}</dl>
-    ${lnIn}${lnAsk}${st}${!ln && !onLoan(p) ? (pi => `<div class="ptitle">Offer Him Around</div>${pi ? `<p class="small">Your staff are offering him at ${cash(pi.ask)}. The answers come ${pi.due > S.date && !open ? `when the window opens, ${fmtDate(pi.due)}` : `by ${fmtDate(pi.due)}`}.</p>` : pitchWait(p) ? `<p class="small dim">He was offered around lately. You can try again from ${fmtDate(pitchWait(p))}.</p>` : `<p class="small dim">Your staff call the clubs that could take him. The nearer your price to his value, the more of them bid.${open ? '' : ' The window is shut: the bids come the day it opens.'}</p><div class="tools"><span class="small dim">Price</span><button class="btn sm" data-pia="-1">−</button><b class="yel" style="min-width:90px;text-align:center">${cash(V.pia || roundFee(p.val * 1e6))}</b><button class="btn sm" data-pia="1">+</button><button class="btn sm y" id="pitchgo">Offer him around</button></div>`}`)(pitchOf(p)) : ''}${canOut ? `<div class="ptitle">Loan</div><p class="small dim">A young player who will not get games here can go out on loan to a smaller club for the rest of the season, and come back for the next.</p><div class="tools"><button class="btn sm" id="loanout">Find him a club on loan</button></div>` : ''}
+    ${(po => po ? `<div class="ptitle">Sold for the Summer</div><p>He joins <span class="lk" data-lc="${po.from}">${esc(club(po.from).name)}</span> for <b class="yel">${cash(po.fee)}</b> on ${fmtDate(po.preD, true)}, when the window opens.</p>` : '')((S.offers || []).find(o => o.id === p.id && o.st === 'pre'))}${lnIn}${lnAsk}${st}${!ln && !onLoan(p) && !(S.offers || []).some(o => o.id === p.id && o.st === 'pre') ? (pi => `<div class="ptitle">Offer Him Around</div>${pi ? `<p class="small">Your staff are offering him at ${cash(pi.ask)}. The answers come ${pi.due > S.date && !open ? `when the window opens, ${fmtDate(pi.due)}` : `by ${fmtDate(pi.due)}`}.</p>` : pitchWait(p) ? `<p class="small dim">He was offered around lately. You can try again from ${fmtDate(pitchWait(p))}.</p>` : `<p class="small dim">Your staff call the clubs that could take him. The nearer your price to his value, the more of them bid.${open ? '' : ' The window is shut: the bids come the day it opens.'}</p><div class="tools"><span class="small dim">Price</span><button class="btn sm" data-pia="-1">−</button><b class="yel" style="min-width:90px;text-align:center">${cash(V.pia || roundFee(p.val * 1e6))}</b><button class="btn sm" data-pia="1">+</button><button class="btn sm y" id="pitchgo">Offer him around</button></div>`}`)(pitchOf(p)) : ''}${canOut ? `<div class="ptitle">Loan</div><p class="small dim">A young player who will not get games here can go out on loan to a smaller club for the rest of the season, and come back for the next.</p><div class="tools"><button class="btn sm" id="loanout">Find him a club on loan</button></div>` : ''}
     ${(v => v ? `<div class="ptitle">Offers</div>${v}` : '')(rows ? (V.s === 'sale' ? `<table class="offt"><tbody>${rows}</tbody></table>` : `<p class="small dim">The bids for him are answered at the negotiating table (the button above).</p>`) : '')}`;
 }
 /* ---- selling at the table: every club's bid for one of your men as its own conversation. Their offer, your price,
