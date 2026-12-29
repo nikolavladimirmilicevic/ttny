@@ -3867,12 +3867,15 @@ function onContinue(){
     const { ties, bye } = cupDraw(), mine = ties.find(x => x.h === me() || x.a === me());
     S.cup.cur = { ties, bye, stage: S.cup.stage };
     if (mine){ startLive(mine.h, mine.a, { cup: cupName(S.cup.stage), others: ties.filter(x => x !== mine && (LG.has(x.h) || LG.has(x.a))) }); return; }
-    finishCup(null); passDays(1); view(); return;
+    finishCup(null); dayOn(); view(); return;
   }
   const mine = ev.mine;
   if (mine){ startLive(mine.h, mine.a, { others: (ev.games || []).map(g => g.m).filter(m => m !== mine) }); return; }
-  finishLeague(null); passDays(1); view();
+  finishLeague(null); dayOn(); view();
 }
+// after a day's games without you: on to the next day, unless something else is still due today (your Supercoppa semi on a
+// league day you sit out, say), which would otherwise be skipped
+function dayOn(){ if (!events().some(e => e.date <= S.date)) passDays(1); }
 // the days Continue stops on: the first of a month and the eve of a match; otherwise straight to the match day
 function nextStop(target){
   const iw = (() => { try { return intlWindows(S.season).map(w => w[0]); } catch (e) { return []; } })();   // an international window opens: the call-ups are news that day
@@ -7299,6 +7302,8 @@ function wdlProb(h, a, neutral, dt){
   let w = 0, d = 0; for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++){ const pr = po(l1, i) * po(l2, j); if (i > j) w += pr; else if (i === j) d += pr; }
   return [w, d, Math.max(0, 1 - w - d)];
 }
+// where a fixture is played, for the Fixtures list: the super cup at its ground (Wembley for the Community Shield), a neutral ground elsewhere
+const venueW = (x, cid) => x.comp === LC + ' Final' ? 'Wembley' : x.comp === SHIELD && HOME !== 'GER' ? ((HL().shieldAt || '').replace(/ Stadium$/, '') || 'Neutral') : x.neutral ? 'Neutral' : x.m.h === cid ? 'Home' : 'Away';
 function oddsHTML(cid, h, a, neutral, cls = '', date){
   const [hw, d, aw] = wdlProb(h, a, neutral, date), ps = [hw, d, aw], lab = ['1', 'X', '2'];   // always home, draw, away, whoever is looking
   const o = p => Math.max(1.05, Math.round(Math.min(99, 1 / Math.max(p, 1e-4)) * 20) / 20).toFixed(2);   // two decimals, the second 0 or 5
@@ -7312,7 +7317,7 @@ function clubFixtures(cid, o){
   const cl = c => c === 'League' ? esc(D.league) : c;   // the league by its name (a link, as every competition)
   const res = rr => { if (!rr) return ''; const r = rr.w === cid ? 'W' : rr.w == null ? 'D' : 'L'; return `<span class="fres f${r}"><span class="k">${r}</span><b>${rr.s[0]}-${rr.s[1]}</b>${rr.p ? `<small>${rr.p[0]}-${rr.p[1]} pens</small>` : ''}</span>`; };   // the result in a box the size of the odds row, so played and coming games read alike
   o.body = `<div class="tw"><table class="fxt"><thead><tr><th>Date</th><th class="mh">Competition</th><th>Opponents</th><th class="mh">Venue</th><th class="r">Result</th></tr></thead><tbody>${rows.map(x => !x.m ? `<tr><td>${fmtDate(x.date)} <span class="dim nw">${rowKo(x)}</span><span class="mo small dim">${cl(x.comp)}${x.rd ? `, round ${x.rd}` : ''}</span></td><td class="mh">${cl(x.comp)}${x.rd ? `<span class="dim">, round ${x.rd}</span>` : ''}</td><td colspan="3" class="dim">${x.bye ? 'A bye: through to the next round without playing' : 'Drawn a few weeks before'}</td></tr>`
-    : `<tr class="${x.rr && !x.nr ? 'click' : ''}" ${x.eur ? `data-eur="${x.eur}"` : x.rr && !x.nr ? `data-rep="${x.m.h}|${x.m.a}|${x.comp === 'League' ? 'League' : 'Cup'}"` : ''}><td>${fmtDate(x.date)} <span class="dim nw">${rowKo(x)}</span><span class="mo small dim">${cl(x.comp)}${x.rd ? `, round ${x.rd}` : ''}</span></td><td class="mh">${cl(x.comp)}${x.rd ? `<span class="dim">, round ${x.rd}</span>` : ''}</td><td><b>${esc(club(x.m.h === cid ? x.m.a : x.m.h).name)}</b><span class="mo small dim">${x.comp === SHIELD || x.comp === LC + ' Final' ? 'Wembley' : x.neutral ? 'Neutral' : x.m.h === cid ? 'Home' : 'Away'}</span></td><td class="mh">${x.comp === SHIELD || x.comp === LC + ' Final' ? 'Wembley' : x.neutral ? 'Neutral' : x.m.h === cid ? 'Home' : 'Away'}</td><td class="r">${x.rr ? res(x.rr) : x.m.h && x.m.a && oddsN.has(x) ? oddsHTML(cid, x.m.h, x.m.a, x.neutral || x.comp === SHIELD || x.comp === LC + ' Final', 'row', x.date) : ''}</td></tr>`).join('')}</tbody></table></div>`;
+    : `<tr class="${x.rr && !x.nr ? 'click' : ''}" ${x.eur ? `data-eur="${x.eur}"` : x.rr && !x.nr ? `data-rep="${x.m.h}|${x.m.a}|${x.comp === 'League' ? 'League' : 'Cup'}"` : ''}><td>${fmtDate(x.date)} <span class="dim nw">${rowKo(x)}</span><span class="mo small dim">${cl(x.comp)}${x.rd ? `, round ${x.rd}` : ''}</span></td><td class="mh">${cl(x.comp)}${x.rd ? `<span class="dim">, round ${x.rd}</span>` : ''}</td><td><b>${esc(club(x.m.h === cid ? x.m.a : x.m.h).name)}</b><span class="mo small dim">${venueW(x, cid)}</span></td><td class="mh">${venueW(x, cid)}</td><td class="r">${x.rr ? res(x.rr) : x.m.h && x.m.a && oddsN.has(x) ? oddsHTML(cid, x.m.h, x.m.a, x.neutral || x.comp === SHIELD || x.comp === LC + ' Final', 'row', x.date) : ''}</td></tr>`).join('')}</tbody></table></div>`;
   frame(o);
   document.querySelectorAll('[data-eur]').forEach(r => r.addEventListener('click', () => { const [k, di, i] = r.dataset.eur.split('|'), rr = k === 'fic' ? ficStep(+di).res : k === 'usc' ? S.usc.res : k === 'cwc' ? S.cwc.days[+di].res[+i] : S.eu.c[k].days[+di].res[+i]; go({ s: 'club', cid, tab: 'last', rr }); }));
   document.querySelectorAll('[data-rep]').forEach(r => r.addEventListener('click', () => { const [h, a, comp] = r.dataset.rep.split('|'); const rr = allResults().find(x => x.h === +h && x.a === +a && x.comp === comp); if (rr) go({ s: 'club', cid, tab: 'last', rr }); }));
@@ -8117,7 +8122,7 @@ function autoStep(){
   if (ev.date > S.date){ passDays(daysBetween(S.date, nextStop(ev.date))); monthly(); holidayBuy(); return true; }
   if (ev.k === 'nt'){ finishNT(null, ev.f); return true; }
   if (ev.k === 'euq'){ finishEUQ(null); return true; }
-  if (ev.k === 'fr'){ finishFr(null, ev.f); passDays(1); return true; }
+  if (ev.k === 'fr'){ finishFr(null, ev.f); dayOn(); return true; }
   const t = S.tac[me()];
   if (S.hol.pick === 'ass'){ const a = (S.staff || []).find(x => x.role === 'ass'), ju = a ? a.ju : 8;
     Object.assign(t, bestXI(me(), t.form, true, judge())); }
@@ -8128,8 +8133,8 @@ function autoStep(){
   if (ev.k === 'fic'){ finishFIC(null); return true; }
   if (ev.k === 'cwc'){ finishCWC(null); return true; }
   if (ev.k === 'lc'){ S.lc.cur = lcDraw(); finishLC(null); return true; }
-  if (ev.k === 'cup'){ const { ties, bye } = cupDraw(); S.cup.cur = { ties, bye, stage: S.cup.stage }; finishCup(null); passDays(1); return true; }
-  finishLeague(null); passDays(1); return true;
+  if (ev.k === 'cup'){ const { ties, bye } = cupDraw(); S.cup.cur = { ties, bye, stage: S.cup.stage }; finishCup(null); dayOn(); return true; }
+  finishLeague(null); dayOn(); return true;
 }
 function holidayBuy(){
   if (!S.hol || !S.hol.buy || !windowOpen()) return;
