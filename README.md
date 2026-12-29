@@ -1892,3 +1892,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A player the assistant says is struggling can be taken aside straight from the staff meeting (have a word).
 - The men the scouts call worth a look can go on your short list from the staff meeting.
 - The People list has the managers out of work too. A head of youth's His Work tab lists the academy players who have made the first team.
+- Approaches for your staff come one at a time, at least four months apart.
