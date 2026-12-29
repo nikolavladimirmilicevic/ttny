@@ -1897,3 +1897,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The staff meeting reports on your men out on loan: games, average rating, who is doing well and who is not getting games.
 - An agent's screen lists your dealings with him: his clients who joined or left you.
 - The staff meeting has a Discipline card: who is banned and for how long, and who is one booking from a ban.
+- Talk to people whenever you like. A player can be called in again at any time, even twice in a day, and a team meeting held whenever you want: words just count for less when they hear them every few days. Your staff have a Have a Word card (praise, ask what he needs, ask how he sees the squad, tell him you expect more), and a loyal man is hard for other clubs to tempt. Other managers have a Talk to Him card: ask who he would let go and at what price, ask about a loan, or wish him well. An agent can be asked again whenever you like.
