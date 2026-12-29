@@ -4735,7 +4735,7 @@ function stLeave(x, cid, late){ S.staff = S.staff.filter(y => y !== x); const co
 function stTick(){ try { stPoachTick(); } catch (e) { console.warn(e); }
   if (S.date.slice(8) === '01' && S.meetM !== S.date.slice(0, 7) && S.club && !ntOfC(me()) && S.mode !== 'owner'){ S.meetM = S.date.slice(0, 7); news('staff', 'Staff meeting', 'Your staff have met for the month: form, the young ones, injuries, contracts running out, men worth a look and men to let go.', { go: [{ l: 'Staff Meeting', v: { s: 'meet' } }] }); } for (const o of (S.stOff || []).filter(o => !o.done && S.date >= o.due)){ o.done = 1; const x = o.x, max = STAFF_ROLES[x.role][1];
     if ((S.staff || []).filter(y => y.role === x.role).length >= max){ news('club', `${x.n}: the job is filled`, `You have filled the post since offering it to ${esc(x.n)}.`); continue; }
-    if (x.int === false || (!x.int && rng(`hire-${x.id}-${o.due}`)() < .45)){ news('club', `${x.n} says no`, `<b>${esc(x.n)}</b> has turned down the job of ${STAFF_ROLES[x.role][0].toLowerCase()}${x.fromC && club(x.fromC) ? ` and stays at ${esc(club(x.fromC).name)}` : ''}.`); S.exNo = [...(S.exNo || []), x.id]; if (x.fromC) (S.stApNo = S.stApNo || {})[x.fromC + '|' + x.n] = S.season; continue; }
+    if (x.int === false || (!x.int && rng(`hire-${x.id}-${o.due}`)() < .45)){ news('club', `${x.n} says no`, `<b>${esc(x.n)}</b> has turned down the job of ${STAFF_ROLES[x.role][0].toLowerCase()}${x.fromC && club(x.fromC) ? ` and stays at ${esc(club(x.fromC).name)}` : ''}.`); S.exNo = [...(S.exNo || []), x.id]; if (x.fromC) (S.stApNo = S.stApNo || {})[x.fromC + '|' + x.n] = S.season; if (x.mgA) (S.stApNo = S.stApNo || {})['mg|' + x.n] = S.season; continue; }
     x.jd = S.date; S.staff.push(x); if (x.fromC){ S.fin.bal -= x.comp || 0; (S.stTaken = S.stTaken || {})[x.fromC + '|' + x.n] = 1; } news('club', `${x.n} joins`, `<b>${esc(x.n)}</b> has accepted and joins as ${STAFF_ROLES[x.role][0].toLowerCase()} on ${wage(x.w)}${x.fromC && club(x.fromC) ? `, from ${esc(club(x.fromC).name)}, who take ${cash(x.comp || 0)} in compensation` : ''}.`); }
   S.stOff = (S.stOff || []).filter(o => !o.done || daysBetween(o.due, S.date) < 30); }
 function scrFriendlies(){
@@ -12890,7 +12890,7 @@ function poachMg(cid){ const c = club(cid); if (!LG.has(cid) || (c.q || 0) < 76 
 const mgRetired = n => !!n && S.season - D.season >= 3 && rng(`mret-${n}`)() < (S.season - D.season - 2) * .07;   /* a real name of today, a little likelier each season to have stopped */
 const champ0 = (id, aw) => { const L = Object.values(aw || {}).find(f => f.table.some(x => x[0] === id)); return L ? L.champ : (S.past && S.past.length ? S.past[S.past.length - 1].champ : null); };
 function mgPick(cid){
-  const c = club(cid), busy = new Set(everyClub().map(x => coachOf(x.id))), ctry = ctryName(c), r = rng(`mg-${cid}-${S.date}`);
+  const c = club(cid), busy = new Set([...everyClub().map(x => coachOf(x.id)), ...(S.staff || []).map(x => x.n)]), ctry = ctryName(c), r = rng(`mg-${cid}-${S.date}`);
   const L = (D.managers_free || []).filter(m => m.role === 'Manager').map(m => ({ n: m.n, ppm: m.ppm ?? 1.3, nat: m.nat || '' }))
     .concat(S.mgSacked || []).filter(m => !(m.d && daysBetween(m.d, S.date) < 120) && !mgRetired(m.n)).filter(m => !busy.has(m.n) && m.n !== S.manager && m.n !== ((S.vac || {})[cid] || {}).prev && !((S.mgLeft || {})[cid] || []).some(x => x.n === m.n && S.season - x.s < 3));   // nor one this club let go in the last three seasons
   const want = clamp(1.05 + ((c.q || 70) - 65) * .055, .9, 2.3);
@@ -13020,7 +13020,11 @@ function scrCoach(){
     </div>`;
   if (tab === 'car') body = `${jobs}${before ? `<div class="ptitle">Before</div><table><tbody>${before}</tbody></table>` : ''}${!jobs && !before ? '<p class="dim">Nothing known of his career.</p>' : ''}`;
   if (tab === 'hon') body = `<div class="ptitle">Honours in this game</div>${aw.length ? aw.map(x => `<div>${x}</div>`).join('') : '<p class="dim">None yet.</p>'}${won.length ? `<div class="ptitle">Won as a manager before</div><ul class="hon">${won.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}`;
-  frame((cid ? ofClub : (x, o) => o)(cid, { title: esc(n), short: esc(n), sub: cid ? esc(c.name) : ntJ ? `Coach of ${esc(ntJ)}` : 'Out of work', top: [['profile', 'Profile'], ['car', 'Career'], ['hon', 'Honours']], topOn: tab, onTab: t => { V = { ...V, tab: t }; view(); }, body }));
+  const onSt = (S.staff || []).find(x => x.n === n), offA = (S.stOff || []).find(o => o.x && o.x.n === n && !o.done);
+  const actC = onSt ? `<button class="btn sm" data-lst="${onSt.id}">Your ${esc(stJob(onSt).toLowerCase())}</button>` : !cid && !ntJ && S.club && !ntOfC(me()) ? (offA ? '<span class="small dim">Offered the assistant\'s job: he is thinking it over</span>' : (S.stApNo || {})['mg|' + n] === S.season ? '<span class="small dim">He turned down your assistant\'s job</span>' : '<button class="btn sm y" id="mgass">Offer him the assistant\'s job</button>') : '';
+  setTimeout(() => { const b = $('#mgass'); if (b) b.addEventListener('click', () => { const r = rng(`mgass-${n}`), best = Math.max(70, 60 + ((free || {}).ppm || 1.3) * 15, ...((S.mgJ || {})[n] || []).map(j => (club(j.c) || {}).q || 70)), x = makeStaff('ass', clamp(8 + (best - 70) * .4 + ((free || {}).ppm || 1.3) * 2, 6, 17), r);
+    x.n = n; if (cage) x.age = cage; if (cx.nat || (free || {}).nat) x.nat = cx.nat || free.nat; x.id = Math.floor(r() * 1e9); x.mgA = 1; x.int = r() < ((club(me()).q || 70) >= best - 4 ? .7 : .35); x.fromC = 0; stHire(x); }); }, 0);
+  frame((cid ? ofClub : (x, o) => o)(cid, { title: esc(n), short: esc(n), sub: cid ? esc(c.name) : ntJ ? `Coach of ${esc(ntJ)}` : 'Out of work', act: actC, top: [['profile', 'Profile'], ['car', 'Career'], ['hon', 'Honours']], topOn: tab, onTab: t => { V = { ...V, tab: t }; view(); }, body }));
 }
 /* ---- someone at another club who is not a player or the manager: a member of his backroom staff or of the board ---- */
 /* ---- the staff meeting: each of your people says what he sees, as well as his judging lets him. Who is playing well
@@ -13133,6 +13137,7 @@ function stHist(x, mine, gone){
   if (gone) L.push(`${x.jd ? `At ${esc(c.name)} from ${fmtDate(x.jd, true)}` : `At ${esc(c.name)} before you`}, ${gone.to && club(gone.to) ? `left for <span class="lk" data-lc="${gone.to}">${esc(club(gone.to).name)}</span>` : 'released'} on ${fmtDate(gone.ld, true)}.`);
   if (mine && (S.stPo || {})[x.id] === S.season && S.stApp && S.stApp.id === x.id && S.stApp.done) L.push(`${esc(club(S.stApp.c).name)} tried to take him this season. He stayed.`);
   if (x.ex && !x.car) L.push(`A former player${x.exClub ? `, last with ${esc(x.exClub)}` : ''}.`);
+  if (x.mgA) L.push(`A manager before he came: <span class="lk" data-lk="${esc(x.n)}">his career as a manager</span>.`);
   const car = (x.car || []).length ? `<div class="ptitle">As a player</div><table><tbody>${x.car.map((y, i) => `<tr><td class="small">${y[1] && y[2] && y[1] !== y[2] && i < x.car.length - 1 ? `${y[1]}–${y[2]}` : y[1] || ''}${i === x.car.length - 1 && y[1] ? '–' + (x.from || '') : ''}</td><td><b>${esc(y[0])}</b>${y[3] ? ' <span class="small dim">(loan)</span>' : ''}</td></tr>`).join('')}</tbody></table>${x.pst && x.pst.apps ? `<p class="small dim">In this game: ${plz(x.pst.apps, 'games')}, ${plz(x.pst.gl, 'goals')}.</p>` : ''}` : '';
   for (const [y, k, ch, f, t] of x.sh || []) L.push(`Summer ${y}: ${ch > 0 ? 'better' : 'not as sharp'} at ${({ co: 'coaching', cg: 'goalkeeper coaching', ju: 'judging players', mm: 'man management', ph: 'physiotherapy' })[k] || k} (${S99(f)} to ${S99(t)}).`);
   return `<div class="ptitle">History</div>${L.length ? L.map(t => `<p>${t}</p>`).join('') : '<p class="dim">Nothing in this game yet.</p>'}${car}`; }

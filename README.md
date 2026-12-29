@@ -1880,3 +1880,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The staff meeting opens with the analyst on the next match: the opponents, home or away, their last five results, their top scorer and the full report.
 - Another club's backroom man shows how he rates in this game before you approach him.
 - Clubs can bid for your players out of the window too, from February to May, for the summer (marked Summer on his Transfer tab). Such a bid lasts its week even with the window shut. Accept and he leaves the day the window opens, the Transfer tab says so meanwhile.
+- A manager out of work can be offered your assistant manager's job from his screen. A big name is less likely to take it at a smaller club. Clubs looking for a manager leave your staff alone, and his screen and yours point to each other.
+- A scout's screen has a button to give him a job.
