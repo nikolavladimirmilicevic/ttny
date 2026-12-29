@@ -1889,3 +1889,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The referee of your next game is known in advance: the staff meeting names him (with a word if he is strict), and his screen says he has your next game.
 - Staff, board members, agents and referees show the latest news that names them at the foot of their screen.
 - The youngsters the staff meeting says are ready can be promoted to the first team from there.
+- A player the assistant says is struggling can be taken aside straight from the staff meeting (have a word).
