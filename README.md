@@ -1894,3 +1894,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The People list has the managers out of work too. A head of youth's His Work tab lists the academy players who have made the first team.
 - Approaches for your staff come one at a time, at least four months apart.
 - Another manager's screen shows your record against his side since he took over.
+- The staff meeting reports on your men out on loan: games, average rating, who is doing well and who is not getting games.
