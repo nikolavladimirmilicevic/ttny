@@ -1896,3 +1896,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Another manager's screen shows your record against his side since he took over.
 - The staff meeting reports on your men out on loan: games, average rating, who is doing well and who is not getting games.
 - An agent's screen lists your dealings with him: his clients who joined or left you.
+- The staff meeting has a Discipline card: who is banned and for how long, and who is one booking from a ban.
