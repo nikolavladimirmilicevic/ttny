@@ -1887,3 +1887,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - In player lists a man agreed for the summer carries a tag: Sold (yours, leaving) or Joins (coming to you), with the date.
 - The staff meeting lists the deals agreed but still to happen: who joins and who leaves, and when.
 - The referee of your next game is known in advance: the staff meeting names him (with a word if he is strict), and his screen says he has your next game.
+- Staff, board members, agents and referees show the latest news that names them at the foot of their screen.

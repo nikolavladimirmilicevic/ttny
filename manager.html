@@ -13093,6 +13093,7 @@ function scrPerson(){
   const canAp = V.cid !== me() && x.st && STAFF_ROLES[x.r] && !EU.has(V.cid), off = (S.stOff || []).find(o => o.x && o.x.fromC === V.cid && o.x.n === x.n && !o.done), no = (S.stApNo || {})[V.cid + '|' + x.n] === S.season;
   const act = !canAp ? '' : off ? '<span class="small dim">Approached: he is thinking it over</span>' : no ? '<span class="small dim">He said no this season</span>' : `<button class="btn sm y" id="stap">Approach him (${cash(stApComp(c, x))} to ${esc(c.name)})</button>`;
   setTimeout(() => { const b = $('#stap'); if (b) b.addEventListener('click', () => { const y = stApMake(c, x); stHire(y); }); }, 0);
+  if (tab === 'profile') body += newsAbout(x.n);
   frame(ofClub(V.cid, { title: esc(x.n), short: esc(x.n), sub: `${job}, ${esc(c.name)}`, act, top: [['profile', 'Profile'], ['coll', 'Colleagues']], topOn: tab, onTab: t => { V = { ...V, tab: t }; view(); }, body }));
 }
 /* ---- a member of staff, yours or one on the market, on his own screen as a player has his: his profile (job, abilities,
@@ -13143,6 +13144,9 @@ function stOpinion(x){
   const card = (t, L, e) => `<div class="ovc"><div class="ovh"><span>${t}</span></div>${L.length ? L.map(y => `<div>${pl(y[0])}</div>`).join('') : `<p class="dim">${e}</p>`}</div>`;
   const how = (x.ju || 8) >= 15 ? 'A fine judge of a player: take his word.' : (x.ju || 8) >= 10 ? 'A fair judge: mostly right, now and then wide of the mark.' : 'Not the best judge: his list can be well off.';
   return `<p class="small dim">How ${esc(x.n)} sees your squad. ${how}</p><div class="ovgrid">${card('The best in the squad', now.slice(0, 5), 'No players.')}${card('The best young prospects', fut.slice(0, 5), 'No players of 21 or under.')}${card('He would not miss', keen, 'He rates every one of them.')}</div>`; }
+// the latest news that names someone, for the foot of his screen
+function newsAbout(nm){ const NW = (S.news || []).filter(n => (n.t || '').includes(nm) || (n.b || '').includes(nm)).slice(0, 8);
+  return NW.length ? `<div class="ptitle">In the news</div><div class="tw"><table><tbody>${NW.map(n => `<tr><td class="small dim">${n.d ? shortDate(n.d) : ''}</td><td>${esc(n.t)}</td></tr>`).join('')}</tbody></table></div>` : ''; }
 function stHist(x, mine, gone){
   const L = [], c = club(me());
   if (mine) L.push(x.jd ? `Joined ${esc(c.name)} as ${esc(stJob(x).toLowerCase())} on ${fmtDate(x.jd, true)}${x.fromC && club(x.fromC) ? `, from <span class="lk" data-lc="${x.fromC}">${esc(club(x.fromC).name)}</span> (${cash(x.comp || 0)} in compensation)` : ''}.` : `Already ${esc(stJob(x).toLowerCase())} at ${esc(c.name)} when you arrived.`);
@@ -13152,7 +13156,8 @@ function stHist(x, mine, gone){
   if (x.mgA) L.push(`A manager before he came: <span class="lk" data-lk="${esc(x.n)}">his career as a manager</span>.`);
   const car = (x.car || []).length ? `<div class="ptitle">As a player</div><table><tbody>${x.car.map((y, i) => `<tr><td class="small">${y[1] && y[2] && y[1] !== y[2] && i < x.car.length - 1 ? `${y[1]}–${y[2]}` : y[1] || ''}${i === x.car.length - 1 && y[1] ? '–' + (x.from || '') : ''}</td><td><b>${esc(y[0])}</b>${y[3] ? ' <span class="small dim">(loan)</span>' : ''}</td></tr>`).join('')}</tbody></table>${x.pst && x.pst.apps ? `<p class="small dim">In this game: ${plz(x.pst.apps, 'games')}, ${plz(x.pst.gl, 'goals')}.</p>` : ''}` : '';
   for (const [y, k, ch, f, t] of x.sh || []) L.push(`Summer ${y}: ${ch > 0 ? 'better' : 'not as sharp'} at ${({ co: 'coaching', cg: 'goalkeeper coaching', ju: 'judging players', mm: 'man management', ph: 'physiotherapy' })[k] || k} (${S99(f)} to ${S99(t)}).`);
-  return `<div class="ptitle">History</div>${L.length ? L.map(t => `<p>${t}</p>`).join('') : '<p class="dim">Nothing in this game yet.</p>'}${car}`; }
+  const nw = newsAbout(x.n);
+  return `<div class="ptitle">History</div>${L.length ? L.map(t => `<p>${t}</p>`).join('') : '<p class="dim">Nothing in this game yet.</p>'}${car}${nw}`; }
 function scrStaffP(){
   ensureStaff(); const gone = (S.stGone || []).slice().reverse().find(y => y.id === V.id && !(S.staff || []).some(z => z.id === y.id));
   const x = (S.staff || []).find(y => y.id === V.id) || staffPool().find(y => y.id === V.id) || gone; if (!x){ V = { s: 'find', tab: 'staff' }; view(); return; }
@@ -13197,6 +13202,7 @@ function scrAgentP(){
     const weak = pos => { const M = sq.filter(x => x.prim === pos).map(ovrNow).sort((a, b) => b - a); return M.length ? M[Math.min(1, M.length - 1)] : 0; };
     const ids = L.filter(p => p.club !== me() && !outMine(p) && p.age <= 31 && ovrNow(p) > Math.max(weak(p.prim), lv - 4) && (FAP.has(p.id) || askingPrice(p) <= cap * 1.1)).sort((a, b) => ovrNow(b) - ovrNow(a)).slice(0, 3).map(p => p.id);
     (S.agAsk = S.agAsk || {})[k] = { m: S.date.slice(0, 7), ids }; save(); view(); }); }, 0);
+  if (tab === 'profile') body += newsAbout(ag.n);
   frame({ title: esc(ag.n), short: esc(ag.n), sub: "Players' agent", top: [['profile', 'Profile'], ['clients', `Clients (${L.length})`]], topOn: tab, onTab: t => { V = { ...V, tab: t }; view(); }, body });
 }
 /* ---- a referee: where he is from, how strict, and his games in this game (yours among them) ---- */
@@ -13210,7 +13216,7 @@ function scrRef(){
   const body = `<div class="ovgrid"><div class="ovc"><div class="ovh"><span>Details</span></div><dl class="kv"><dt>Job</dt><dd>Referee</dd>${x && x.k ? `<dt>Country</dt><dd>${esc(({ ENG: 'England', ...STAFF_NAT })[x.k] || x.k)}</dd>` : ''}${st ? `<dt>Style</dt><dd>${st}</dd>` : ''}<dt>Games</dt><dd>${G.length}</dd>${G.length ? `<dt>Yellow cards a game</dt><dd>${(t.yc / G.length).toFixed(1)}</dd><dt>Red cards</dt><dd>${t.rc}</dd><dt>Penalty goals</dt><dd>${t.pen}</dd>` : ''}</dl></div>
     <div class="ovc"><div class="ovh"><span>With you</span></div>${(() => { try { const nx = S.club && fixtureRows(me()).filter(f => f.m && !f.rr && f.date >= S.date).sort((a, b) => a.date < b.date ? -1 : 1)[0]; return nx && matchConditions(nx.m.h, nx.m.a, nx.date).ref.n === n ? `<p class="small"><b>He has your next game</b>: ${esc(club(nx.m.h).name)} v ${esc(club(nx.m.a).name)}, ${shortDate(nx.date)}.</p>` : ''; } catch (e) { return ''; } })()}${mine.length ? `<p>${plz(mine.length, 'games')}: ${rec.w} won, ${rec.d} drawn, ${rec.l} lost.</p><div class="tw"><table><tbody>${mine.slice(-6).reverse().map(line).join('')}</tbody></table></div>` : '<p class="dim">He has not refereed one of your games yet.</p>'}</div>
     ${G.length ? `<div class="ovc"><div class="ovh"><span>His latest games</span><span class="small dim">cards</span></div><div class="tw"><table><tbody>${G.slice(-8).reverse().map(line).join('')}</tbody></table></div></div>` : ''}</div>`;
-  frame({ title: esc(n), short: esc(n), sub: 'Referee', body });
+  frame({ title: esc(n), short: esc(n), sub: 'Referee', body: body + newsAbout(n) });
 }
 // a job application is answered after the board has met, a few days later (at once if you are out of work and wait for it)
 function jobAppTick(all){ try { jobApproach(); } catch (e) { console.warn(e); }
