@@ -6038,7 +6038,12 @@ function dayEvents(d, o){
     for (let k = -3; k <= 3; k++){ const dd = day(S.date, k), md = dd.slice(5);
       for (const p of sq) if (p.bd && p.bd.slice(5) === md && !onLoan(p)) add(dd, `🎂 ${esc(surname(p.n))} ${+dd.slice(0, 4) - +p.bd.slice(0, 4)}`, p.id);
       try { if (ntAllFx().some(f => f.d === dd) && !fixtureRowsCache().some(r => r.date === dd && r.m)) add(dd, '<span class="dim">International games</span>'); } catch (e) {}
-      if (S.rounds && S.rounds.length){ if (dd === S.rounds[0].date) add(dd, '<b>Season starts</b>'); if (dd === S.rounds[S.rounds.length - 1].date) add(dd, '<b>Last league round</b>'); } }
+      if (S.rounds && S.rounds.length){ if (dd === S.rounds[0].date) add(dd, '<b>Season starts</b>'); if (dd === S.rounds[S.rounds.length - 1].date) add(dd, '<b>Last league round</b>'); }
+      if (dd.slice(8) === '01' && S.club && !ntOfC(me())) add(dd, 'Staff meeting');
+      if (md === '03-01') add(dd, 'The youth intake arrives'); if (md === '11-01') add(dd, 'Youth intake preview');
+      if (md === '06-30'){ const n = sq.filter(p => S.con[p.id] && S.con[p.id].y <= +dd.slice(0, 4) && !onLoan(p)).length; add(dd, n ? `${n} contract${n > 1 ? 's' : ''} end` : 'Contracts end'); }
+      try { (S.scouts || []).forEach((sc, k) => { if (sc && sc.from && !sc.reg && (sc.c || sc.pl) && day(sc.from, sc.pl ? Math.ceil(scoutDays() / 2) : scoutDays()) === dd) add(dd, `Scout report: ${esc(sc.pl ? surname((P.get(sc.pl) || {}).n || '') : (club(sc.c) || {}).name || '')}`, sc.pl || null); }); } catch (e) {}
+      try { const bs = (S.bids || []).filter(b => b.st === 'pre' && b.preD === dd).length + (S.offers || []).filter(o => o.st === 'pre' && o.preD === dd).length; if (bs) add(dd, `${bs} agreed move${bs > 1 ? 's' : ''} go through`); } catch (e) {} }
     for (const p of sq){ const q = ps(p.id); if (q.injD > 0 && injEst(p) <= 4 && !onLoan(p)) add(day(S.date, injEst(p)), `✚ ${esc(surname(p.n))} back`, p.id); }
     for (const x of S.prom || []) if (x.by && daysBetween(S.date, x.by) >= 0 && daysBetween(S.date, x.by) <= 3){ const p = P.get(x.id); if (p) add(x.by, `Promise due: ${esc(surname(p.n))}`, p.id); }
     if (S.press && !S.press.done){ const Pz = S.press, o = esc(pressOpp(Pz.ctx || {})), w = Pz.kind === 'intro' ? 'your first as manager' : Pz.kind === 'post' ? (o ? `after ${o}` : 'after the game') : o ? `before ${o}` : '';
@@ -6047,6 +6052,15 @@ function dayEvents(d, o){
   return DEV_C.ev[d] || []; }
 let FXR_C = null;
 const fixtureRowsCache = () => { if (!FXR_C || FXR_C.k !== S.date) FXR_C = { k: S.date, v: fixtureRows(me()) }; return FXR_C.v; };
+function dayFill(d, wd, rows){
+  const R = S.rounds || [], first = R.length ? R[0].date : null, last = R.length ? R[R.length - 1].date : null;
+  if (S.ntJob && !S.club) return 'Watching players';
+  if (first && d < first) return daysBetween(d, first) <= 35 ? 'Pre-season training' : 'Close season';
+  if (last && d > last && !rows.some(r => r.m && r.date > d)) return 'Close season';
+  const prev = rows.some(r => r.m && r.date === day(d, -1)), next = rows.some(r => r.m && r.date === day(d, 1));
+  if (prev) return 'Recovery after the game'; if (next) return 'Match preparation';
+  const k = ((S.train && S.train.cal) || CAL_DEF)[(wd + 6) % 7], t = { train: 'Training', tac: 'Tactics session', sp: 'Set-piece work', rec: 'Recovery session', rest: 'Day off' }[k] || 'Training';
+  return t; }
 function dayStrip(){
   if (!S || !S.date) return '';
   let rows = []; try { rows = fixtureRows(me()); } catch (e) {}
@@ -6069,6 +6083,8 @@ function dayStrip(){
     for (const [a, b] of W){ if (d === a) it.push('<div class="de yel ev1">Transfer window opens</div>'); if (d === b) it.push('<div class="de yel ev1">Deadline day</div>'); }
     // the rest of the club's calendar: the season's start and end, international games, birthdays, men due back, promises due, the press
     for (const e of dayEvents(d, o)) it.push(`<div class="de dev ev1"${e[1] ? ` data-lp="${e[1]}"` : ''}>${e[0]}</div>`);
+    // no match that day: the day's session from your training week, or the close season, so no day is ever empty
+    if (!rows.some(r => r.date === d && r.m) && it.length < 3) it.push(`<div class="de dim">${dayFill(d, wd, rows)}</div>`);
     
     // a click: a match played opens its report, the next match its preview, any other the Fixtures
     const fr = rows.find(r => r.date === d && r.m), fx = !!fr, nextD = (rows.find(r => r.m && !r.rr && r.date >= S.date) || {}).date;
