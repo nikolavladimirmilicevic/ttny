@@ -1885,3 +1885,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The staff meeting also names better staff on the market (or someone for an empty job), and a man on the market shows how he compares with those you have in his job.
 - A player's Transfer tab and the negotiating table show your best judge's grades for him (now and for the future), with a link to all your staff's views.
 - In player lists a man agreed for the summer carries a tag: Sold (yours, leaving) or Joins (coming to you), with the date.
+- The staff meeting lists the deals agreed but still to happen: who joins and who leaves, and when.
