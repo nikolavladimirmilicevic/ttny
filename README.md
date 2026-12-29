@@ -1893,3 +1893,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The men the scouts call worth a look can go on your short list from the staff meeting.
 - The People list has the managers out of work too. A head of youth's His Work tab lists the academy players who have made the first team.
 - Approaches for your staff come one at a time, at least four months apart.
+- Another manager's screen shows your record against his side since he took over.
