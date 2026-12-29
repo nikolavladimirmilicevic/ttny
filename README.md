@@ -1890,3 +1890,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Staff, board members, agents and referees show the latest news that names them at the foot of their screen.
 - The youngsters the staff meeting says are ready can be promoted to the first team from there.
 - A player the assistant says is struggling can be taken aside straight from the staff meeting (have a word).
+- The men the scouts call worth a look can go on your short list from the staff meeting.
