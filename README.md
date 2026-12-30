@@ -1964,3 +1964,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - European prize money now has UEFA's two other parts: a share for each place in the league-phase table (about £8M for first in the Champions League) and the value share, from a club's record and TV market (a big club £30M to £45M, a small one about £8M).
 - Who leaves for which league outside the game is closer to life: the MLS and Liga MX take Europeans past thirty (and their own a little sooner), Brazilians and Argentines go home late in their careers, and Turkey and Greece, new destinations, take men from the middle of theirs. Christian Pulisic no longer leaves Milan for the MLS at 27.
 - Fixed: holding the same team meeting twice could stop the game with an error. A talk repeated within a month now counts for half, as intended.
+- Fixed: a young man a club signed from its own lower divisions (a made-up one) sometimes never arrived and was left without a club.
