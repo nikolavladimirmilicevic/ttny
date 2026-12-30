@@ -3165,6 +3165,16 @@ function shortSub(side, id, M){ const sb = (side.subbed || []).find(y => y[1] ==
    scale, an average of 6.5 and the same spread, so a great game at the back rates as high as one up front */
 const RT_POS = { GK: [6.53, .67], CB: [6.26, .64], FB: [6.34, .62], DM: [6.43, .52], CM: [6.44, .56], WM: [6.49, .56], AM: [6.61, .68], W: [6.57, .65], ST: [6.6, .74] };
 // a running rating during the game, on the same scale per role as the final one (RT_POS)
+/* how full a ground is: by league, from the real average crowds over the grounds (2024/25: the Premier League and the
+   Bundesliga sell out, LaLiga and Serie A about four fifths, Ligue 1 three quarters, the Super liga about a fifth, where
+   Zvezda draw some twenty thousand and the small clubs a thousand or two). A bigger club fills more of its ground, a big
+   visitor fills a small one, a derby sells out; at your ground, how the season is going moves it */
+const MK_FILL = { ENG: .97, GER: .93, ESP: .78, ITA: .78, FRA: .75, SRB: .22 };
+function attOcc(M, fill = .86){ const c = club(M.h) || {}, k = c.ctry || 'ENG', w = Math.sqrt(lgWealth(M.h)), base = MK_FILL[k] ?? clamp(.3 + .7 * w, .3, 1);
+  const lq = (() => { try { const L = topOf(k); return L.reduce((t, id) => t + (club(id).q || 70), 0) / L.length; } catch (e) { return 70; } })();
+  const pull = clamp(((club(M.a).q || 70) - (c.q || 70)) / 10, 0, 1);
+  let o = (base + clamp(((c.q || 70) - lq) / 60, -.1, .25)) * (fill / .86); o += (1 - o) * pull * .5; if (M.derby) o = Math.max(o, Math.min(1, base + .6));
+  return clamp(o, .08, 1); }
 function rtLive(s, id){ const v = 6.3 + ((s.rate || {})[id] || 0), x = (s.on || []).find(y => y.id === id), p = P.get(id), rl = RT_POS[ROLE[x ? x.pos : p && p.prim]]; return clamp(rl ? 6.5 + (v - rl[0] + .1) * .66 / rl[1] : v, 1, 10); }
 function rateAdd(side, x, v){ if (!x) return; side.rate[x.id] = (side.rate[x.id] || 0) + v; }
 function evAdd(side, x, k, M){ if (!x) return; const e = side.ev[x.id] = side.ev[x.id] || {}; e[k] = (e[k] || 0) + 1; if (k === 'rc' && M) e.rcm = M.min; }
@@ -3465,13 +3475,13 @@ function apply(M, kind){
   if ((M.h === me() || M.a === me()) && kind !== 'friendly') try { fanMatch(M, kind); socMatch(M); identMatch(M); if (M.spat){ const fine = M.stands ? 40000 : 15000; S.fin.bal -= fine; S.conf = Math.max(0, S.conf - (M.stands ? 2 : 1)); news('match', M.stands ? 'Sent to the stands' : 'Words with the other bench', `${M.stands ? 'You were sent to the stands' : 'You had words with the other bench'} against ${esc(club(M.h === me() ? M.a : M.h).name)}. The FA have fined you ${cash(fine)}.`); } for (const p of squadOf(me())){ const q = ps(p.id); if (q.injD > 0 || q.sus > 0) q.miss = (q.miss || 0) + 1; } } catch (e) { console.warn(e); }
   // the gate: your home matches fill the stadium by how the season is going; TV money for every match
   if (M.h === me() || M.a === me()){
-    const home = M.h === me(), c = club(me()), fill = clamp(.82 + (S.conf - 50) / 400 + ((S.fans ?? 60) - 60) / 300 + Math.random() * .08, .6, 1), price = (38 + (qBrand(c) - 70) * 2.2) * tixMul();   /* tickets abroad cost less than in England (Bayern's are cheap), more so than the TV money says */
-    const gate = home ? Math.round((c.cap || 30000) * (S.capMul || 1) * (S.build && S.build.k !== 'none' ? .92 : 1) * (1 + ((S.fac || {}).ground || 0) * .07) * fill * price) : 0, tv = kind === 'eu' ? 0 : (1.9e6 + (kind === 'cup' ? .5e6 : 0)) * lgWealth();   // a Premier League game pays far more than a Serbian one
+    const home = M.h === me(), c = club(me()), fill = clamp(.82 + (S.conf - 50) / 400 + ((S.fans ?? 60) - 60) / 300 + Math.random() * .08, .6, 1), occ = attOcc(M, home ? fill : .86), price = (38 + (qBrand(c) - 70) * 2.2) * tixMul();   /* tickets abroad cost less than in England (Bayern's are cheap), more so than the TV money says */
+    const gate = home ? Math.round((c.cap || 30000) * (S.capMul || 1) * (S.build && S.build.k !== 'none' ? .92 : 1) * (1 + ((S.fac || {}).ground || 0) * .07) * occ * price) : 0, tv = kind === 'eu' ? 0 : (1.9e6 + (kind === 'cup' ? .5e6 : 0)) * lgWealth();   // a Premier League game pays far more than a Serbian one
     { const rv = RVI(); S.fin.gate += gate * rv; S.fin.tv += tv * rv; S.fin.bal += (gate + tv) * rv; }   /* tickets and TV grow with the game's money, a little slower than transfer values (RVI) */
     // the crowd: grounds fill in the rich leagues; in the poorer ones a big stadium is half empty on an ordinary day (a
     // derby still sells out)
     const lfm0 = clamp(.3 + .7 * Math.sqrt(lgWealth(M.h)), .3, 1), pull = clamp(((club(M.a).q || 70) - (club(M.h).q || 70)) / 10, 0, 1), lfm = lfm0 + (1 - lfm0) * pull * .7;   // a big club's visit fills a small ground
-    M.att = Math.round((club(M.h).cap || 30000) * Math.min(1, (M.derby ? Math.max(fill, .985) : (home ? fill : clamp(fill, .75, 1)) * lfm) * (M.derby ? 1 : .95 + Math.random() * .07)));   /* no two crowds quite the same */
+    M.att = Math.round((club(M.h).cap || 30000) * Math.min(1, occ * (M.derby ? 1 : .96 + Math.random() * .06)));   /* no two crowds quite the same */
     // every meeting of yours, by opponent, for the preview's head to head
     { const opp = home ? M.a : M.h, L = ((S.h2h = S.h2h || {})[opp] = S.h2h[opp] || []); if (!L.some(x => x.d === S.date)) { L.push({ d: S.date, h: M.h, a: M.a, s: [M.H.goals, M.A.goals], p: M.pens || null, k: M.cup ? (kind === 'cup' && !String(M.cup).includes(CUP) ? `${CUP}, ${M.cup}` : kind === 'lc' && typeof LC === 'string' && !String(M.cup).includes(LC) ? `${LC}, ${M.cup}` : M.cup) : (kind === 'league' ? D.league : kind) }); if (L.length > 8) L.shift(); } }
     // the club's records in your time: the biggest win and the heaviest defeat
