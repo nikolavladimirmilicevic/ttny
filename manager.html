@@ -14668,10 +14668,11 @@ function scorerLine(hs, side){
 }
 function viewMatchTac(){
   const L = LIVE, M = L.M, [kh, kh2] = kitOf(M.h), [ka, ka2] = kitOf(M.a), clock = M.over ? 'FT' : !L.started ? '0' : L.atHT ? (M.half === 5 ? 'PEN' : M.half > 2 ? 'ET' : 'HT') : M.half === 5 ? 'PEN' : label(M);
-  mframe(`<div class="mclock">${clock}</div><button class="sb go" id="tacback">${L.wasRun ? 'Back to the Match (it runs on)' : 'Back to the Match'}</button><button class="sb" id="taccancel" title="Undo everything done since you came in here, and go back">Cancel</button>${L.why ? `<p class="small yel" style="margin:8px 6px"><b>${L.why}</b></p>` : ''}<p class="small dim" style="margin:8px 6px">The match waits while you are here.</p>`,
+  mframe(`<div class="mclock">${clock}</div><button class="sb go" id="tacback">${L.wasRun ? 'Back to the Match (it runs on)' : 'Back to the Match'}</button><button class="sb" id="taccancel" title="Undo everything done since you came in here, and go back">Cancel</button>${L.why ? `<p class="small yel" style="margin:8px 6px"><b>${L.why}</b></p>` : ''}${injTip(M)}<p class="small dim" style="margin:8px 6px">The match waits while you are here.</p>`,
     `<div class="mteams"><div class="t" style="background:${kh};color:${kh2}">${crest(M.h, 'mcr')}<span>${esc(club(M.h).name)}</span><b>${M.H.goals}</b></div><div class="t" style="background:${ka};color:${ka2}">${crest(M.a, 'mcr')}<span>${esc(club(M.a).name)}</span><b>${M.A.goals}</b></div></div>${aggLine(M)}
     <div class="banner"><span></span><h1>${esc(club(me()).name)} Tactics<span class="sub">${clock === '0' ? 'Before kick-off' : clock === 'HT' ? 'Half time' : clock === 'FT' ? 'Full time' : `${clock}'`}</span></h1><span></span></div>
     <section class="pane mtacfull" id="mpanel">${mPanel()}</section>`);
+  { const it = document.getElementById('injtip'); if (it) it.addEventListener('click', () => { const sb = LIVE.injTip; if (sb){ htDo(sb); LIVE.why = null; viewMatch(); } }); }
   $('#tacback').addEventListener('click', closeMatchTac); $('#taccancel').addEventListener('click', cancelMatchTac);
   wireMatchPanel();
 }
@@ -14743,15 +14744,19 @@ function teamTalk(k){
 /* the assistant's word at half-time: what he sees in the first half, the better his Judging Ability the more he sees
    (two notes from a poor judge, four from a good one); a pointer, never an order */
 // the best man on the bench for a place, as a substitution the assistant can put forward (none when he would be no better)
-function subPick(M, us, x, attack){ if (5 - (us.subs || 0) <= 0 || (us.win || []).length >= winMax(M)) return null;
+function subPick(M, us, x, attack, any){ if (5 - (us.subs || 0) <= 0 || (us.win || []).length >= winMax(M)) return null;
   const B = (us.bench || []).map(id => P.get(id)).filter(p => p && !us.on.some(y => y.id === p.id) && !(us.subbed || []).some(y => y[0] === p.id || y[1] === p.id) && !(ps(p.id).injD)).map(p => [p, fitIn(p, x.pos) + (attack && ['ST', 'W', 'AM'].includes(ROLE[p.prim]) ? 2 : 0)]).sort((a0, b0) => b0[1] - a0[1]);
-  const b = B[0]; if (!b || b[1] < fitIn(x.p, x.pos) - 3) return null; return { k: 'sub', out: x.id, on: b[0].id, lab: `${surname(b[0].n)} on for ${surname(x.p.n)}` }; }
+  const b = B[0]; if (!b || (!any && b[1] < fitIn(x.p, x.pos) - 3)) return null; return { k: 'sub', out: x.id, on: b[0].id, lab: `${surname(b[0].n)} on for ${surname(x.p.n)}` }; }
 // in the second half: the change your assistant would make now (a tired man, or one having a bad game), with a button
 function liveSubTip(M){ if (!LIVE || M.over || M.half !== 2 || M.min < 55 || whoDoes('msub') !== 'me') return ''; const us = M.h === me() ? M.H : M.A, d = us.goals - (us === M.H ? M.A : M.H).goals;
   const on = us.on.filter(x => !x.off && x.pos !== 'GK'), tired = on.filter(x => x.e < 60).sort((a, b) => a.e - b.e)[0], poor = on.filter(x => rtLive(us, x.id) < 5.8).sort((a, b) => rtLive(us, a.id) - rtLive(us, b.id))[0];
   const x = tired || poor; if (!x) return ''; const sb = subPick(M, us, x, d < 0); if (!sb) return ''; LIVE.subTip = sb;
   const a = (S.staff || []).find(y => y.role === 'ass');
   return `<div class="subtip"><span><b>${esc(a ? surname(a.n) : 'Your assistant')}:</b> ${esc(sb.lab)} <span class="dim">(${x === tired ? `${Math.round(x.e)}% condition` : `rated ${rtLive(us, x.id).toFixed(1)}`})</span></span><button class="htb" id="subtip">Make the change</button></div>`; }
+// a man of ours injured: the assistant's choice for his place (the best fit on the bench), one tap to make it
+function injTip(M){ const L = LIVE; if (!L || M.over) return ''; const us = M.h === me() ? M.H : M.A, x = us.on.find(y => y.hurt != null && !y.off); if (!x){ L.injTip = null; return ''; }
+  const sb = subPick(M, us, x, false, true); L.injTip = sb; const a = assOf();
+  return sb ? `<div class="subtip" style="margin:0 6px 6px"><span><b>${esc(a ? surname(a.n) : 'Your assistant')}:</b> ${esc(sb.lab)}</span><button class="htb" id="injtip">Make the change</button></div>` : `<p class="small dim" style="margin:0 6px 6px">No changes left: he goes off and you play on with ten.</p>`; }
 function asstNotes(M){
   /* the assistant at half time: what he sees, and for each point the exact change he would make (a setting, a man's
      instruction, a substitution), which you can make with one click or leave */
