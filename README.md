@@ -1920,3 +1920,6 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - At the end of the season the league pays prize money for your final place: about £55M for winning the Premier League down to a few million for last place, about half that in LaLiga and Serie A, less in the Bundesliga and Ligue 1, about £1M for the Super liga title.
 - Transfers, By League: each league's record signing and record sale to another league in your game. English clubs pay a slightly smaller premium over a player's value than before.
 - Your director of football explains, once, in an open window, how the market works and where to see it.
+- Scouts, the director of football and the weekly briefing no longer put forward your own players out on loan.
+- Morale is harder to keep at the top: it drifts back to normal sooner, a win over a weaker side lifts the players less than one over a better side, a defeat by a weaker side hurts more, and team talks leave less behind once the match is over.
+- Condition: players get back to about nine tenths quickly after a match and the rest slowly. Training takes its toll, a couple of points in normal training and a few more in heavy training, and older players recover more slowly.

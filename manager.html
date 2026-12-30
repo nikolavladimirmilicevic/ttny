@@ -3422,7 +3422,8 @@ function apply(M, kind){
       else if (ev.yc){ const before = q.yc; q.yc += ev.yc; if (before < 5 && q.yc >= 5) q.sus = Math.max(q.sus, 1); else if (before < 10 && q.yc >= 10) q.sus = Math.max(q.sus, 2); } }
     for (const j of s.inj) ps(j.id).injD = Math.max(ps(j.id).injD, Math.round(j.d));
     const won = s === H ? hg - ag : ag - hg;
-    if (!EU.has(s.cid)) for (const p of squadOf(s.cid)){ const q = ps(p.id); let dm = played.has(p.id) ? (won > 0 ? 4 : won === 0 ? 0 : -4) : (won > 0 ? 1 : -1) - (q.apps < S.round / 4 ? 1 : 0);
+    const dq = ((club((s === H ? Aw : H).cid) || {}).q || 70) - ((club(s.cid) || {}).q || 70);   // a win over a better side lifts them more than the one they were expected to win, a defeat by a weaker one hurts more
+    if (!EU.has(s.cid)) for (const p of squadOf(s.cid)){ const q = ps(p.id); let dm = played.has(p.id) ? (won > 0 ? clamp(3 + dq / 3, 1.5, 6) : won === 0 ? clamp(dq / 4, -2, 2) : -clamp(4 - dq / 3, 2, 6)) : (won > 0 ? 1 : -1) - (q.apps < S.round / 4 ? 1 : 0);
       if (dm < 0 && s.cid === me()) dm *= 1.2 - manMgmt() * .02;   // a good man-manager softens the blows
       q.mor = clamp(q.mor + dm, 15, 100); }
   }
@@ -3570,9 +3571,15 @@ function passDays(n){
   for (const p of simPlayers()){ const q = S.pl[p.id]; if (!q) continue; if (q.cond < 100) q.cond = Math.min(100, q.cond + n * 6.5); if (q.injD){ q.injD = Math.max(0, q.injD - n); if (!q.injD) q.light = 1; } }
   const f = S.train;
   for (const p of D.players){ const q = ps(p.id);
-    if (q.mor != null) q.mor += (66 - q.mor) * Math.min(1, (p.club === me() ? .012 : .03) * n);   // a run of results wears off: morale drifts back towards its usual level (slower at your club, where your talks count)
+    if (q.mor != null){ q.mor += (66 - q.mor) * Math.min(1, (p.club === me() ? .022 : .03) * n);   // a run of results wears off: morale drifts back towards its usual level (a little slower at your club, where your talks count)
+      if (q.mor > 85) q.mor -= (q.mor - 85) * Math.min(1, .06 * n); }   // and the very top does not last: a squad is not on top of the world for months
     const R = p.club === me() ? (p.prim === 'GK' ? trainReg().gk : trainReg().out) : null, ld = R ? Object.values(R).reduce((t, v) => t + v, 0) / Object.values(R).length : 0;
-    q.cond = Math.min(100, q.cond + n * (sciV() > 8 && p.club === me() ? 1 + (sciV() - 8) * .01 : 1) * (p.club === me() ? fitMul() : 1) * (R ? 7.4 - ld * .7 + (R.phys - 1.5) * .25 + calRec() + [2, 0, -1][itrOf(p.id).i ?? 1] : 6.5));   // three days take a man from a hard game back to about full
+    { const it = R ? itrOf(p.id).i ?? 1 : 1, g = n * (sciV() > 8 && p.club === me() ? 1 + (sciV() - 8) * .01 : 1) * (p.club === me() ? fitMul() : 1) * (R ? 7.4 - ld * .7 + (R.phys - 1.5) * .25 + calRec() + [2, 0, -1][it] : 6.5) * (p.age >= 31 ? .85 : p.age <= 21 ? 1.1 : 1);
+      /* the legs come back quickly to about nine tenths, the last of it slowly, and training takes its toll: a squad in normal
+         training sits a couple of points under full, one in heavy training a few more, a man rested from it gets to full */
+      const cap = clamp(100 - Math.max(0, (R ? ld : 1.75) - 1) * 3 + [2, 0, -2][it], 90, 100); let c = Math.min(q.cond, 100), rem = g;
+      if (c < 90){ const t = Math.min(rem, 90 - c); c += t; rem -= t; } c += rem * .4;
+      q.cond = q.cond > cap ? Math.max(cap, q.cond - n) : Math.min(cap, c); }   // three days take a man from a hard game back to about full
     if (q.injD){ q.injD = Math.max(0, q.injD - n * (p.club === me() ? physioRate() : 1)); if (!q.injD){ q.light = 1; if (p.club === me()) news('injury', `${p.n} is fit again`, `${esc(p.n)} has recovered and is back in training. He may not be at his sharpest for his first game back.`); } }
   }
   const to = day(S.date, n);
@@ -6746,7 +6753,7 @@ function playerFlags(p){
   if (S.con[p.id] && S.con[p.id].y <= S.season + 1) out.push(`<span data-tp="${p.id}:con" class="tag" title="Contract expires at the end of the season">Ctr</span>`);
   { const so = (S.offers || []).find(o => o.id === p.id && o.st === 'pre'); if (so && p.club === me()) out.push(`<span data-tp="${p.id}:tr" class="tag" title="Sold: he joins ${esc(club(so.from).name)} on ${fmtDate(so.preD)}">Sold</span>`); }
   { const sb = (S.bids || []).find(b => b.id === p.id && b.st === 'pre'); if (sb && p.club !== me()) out.push(`<span data-tp="${p.id}:tr" class="tag" style="background:#1E6B43;color:#fff" title="Signed: he joins you on ${fmtDate(sb.preD)}">Joins</span>`); }
-  if (p.club !== me() && (S.rpt || {})[p.id]){ const v = repView(p); if (v) out.push(`<span data-tp="${p.id}:rep" class="tag" title="Scout report: ${v.ga} now, ${v.gp} potential, for your side">${v.ga}/${v.gp}</span>`); }   // a man your scouts have reported on: his grades at a glance
+  if (p.club !== me() && !outMine(p) && (S.rpt || {})[p.id]){ const v = repView(p); if (v) out.push(`<span data-tp="${p.id}:rep" class="tag" title="Scout report: ${v.ga} now, ${v.gp} potential, for your side">${v.ga}/${v.gp}</span>`); }   // a man your scouts have reported on: his grades at a glance
   return out.join('');
 }
 const nameCls = p => { const q = ps(p.id); return q.injD ? 'c-inj' : q.sus ? 'c-sus' : ''; };
@@ -8745,7 +8752,7 @@ function scrDeadline(){
   const tick = T.length ? `<table class="ddt"><tbody>${T.map(t => { const ours = t.to === name || t.from === name; return `<tr class="${ours ? 'me' : ''}"><td><span class="pill">${t.h != null ? ddHour(t.h) : 'Early'}</span></td><td><b class="lk" data-lp="${t.id}">${esc(t.n)}</b></td><td class="small">${esc(t.from)} <span class="dim">to</span> <b>${esc(t.to)}</b></td><td class="r yel">${esc(t.fee)}</td></tr>`; }).join('')}</tbody></table>` : '<p class="dim">No deals yet today.</p>';
   const bids = (S.bids || []).filter(b => ['wait', 'counter', 'yes'].includes(b.st)).map(b => { const p = P.get(b.id); return p ? `<tr class="click" data-ddp="${p.id}"><td><b>${esc(p.n)}</b><br><span class="small dim">${esc(club(p.club).name)}</span></td><td class="small">${b.st === 'wait' ? `Your ${b.loan ? 'loan offer' : `bid of ${cash(b.fee)}`}: they answer within the hour` : b.st === 'counter' ? `They want <b class="yel">${cash(b.ask)}</b>` : '<b style="color:var(--win)">Accepted</b>: agree his terms'}</td></tr>` : ''; }).join('');
   const offs = (S.offers || []).filter(o => o.st === 'open' && P.get(o.id) && P.get(o.id).club === me()).map(o => { const p = P.get(o.id); return `<tr><td><b class="lk" data-lp="${p.id}">${esc(p.n)}</b><br><span class="small dim">${esc(club(o.from).name)}${o.dd ? ', a late bid' : ''}${(b => b.sell === 'force' ? '<br><span style="color:var(--loss)">The board will accept it if you do not</span>' : b.sell === 'want' ? '<br><span class="yel">The board want it accepted</span>' : '')(boardView(o, p))}</span></td><td class="r yel">${cash(o.fee)}</td><td class="r"><button class="btn sm" data-ddp="${p.id}">Answer</button> <button class="btn sm" data-ohand="${S.offers.indexOf(o)}">Let ${esc((sellerOf() || { n: 'your assistant' }).n.split(' ').pop())} handle it</button></td></tr>`; }).join('');
-  const sl = (S.short || []).map(x => P.get(x.id)).filter(p => p && p.club !== me()).slice(0, 8);
+  const sl = (S.short || []).map(x => P.get(x.id)).filter(p => p && p.club !== me() && !outMine(p)).slice(0, 8);
   const body = `<div class="ddclock"><div><span class="small dim">${D0.over ? 'The window has shut' : 'Deadline day'}</span><b>${ddHour(h)}</b></div><div class="meter" style="flex:1"><i style="width:${Math.round((h - 9) / 14 * 100)}%;background:${left <= 4 ? 'var(--loss)' : 'var(--warn)'}"></i></div><div class="r"><span class="small dim">Deadline</span><b>23:00</b></div></div>
     <p class="c">${D0.over ? `The window is closed. ${T.length} deals today.` : `${left} hour${left === 1 ? '' : 's'} to go. Funds: <b>${cash(S.fin.budget)}</b>.`}</p>
     ${D0.over ? '' : `<div class="tools" style="justify-content:center"><button class="btn y" id="ddnext">Two hours on (${ddHour(Math.min(23, h + 2))})</button><button class="btn" id="ddend">To the deadline</button><button class="btn" data-hv='${JSON.stringify({ s: 'find' })}'>Find players</button></div>${bids ? '' : '<p class="small dim c">Bid for a player on his Transfer screen: today they answer within the hour.</p>'}`}
@@ -9768,7 +9775,7 @@ function staffMonth(){
   // the scouts
   { const L = [], F = S.rf || [];
     if (!F.length && nag('rf', 2)) L.push('We have no recruitment brief. Give us one, or turn a gap in the Squad Planner into one.');
-    const recent = Object.entries(S.rpt || {}).filter(([, x]) => daysBetween(x.d, S.date) <= 31).map(([id]) => P.get(+id)).filter(p => p && p.club !== me()), best = recent.map(p => [p, repView(p)]).filter(x => x[1] && x[1].rec[2] >= 2);
+    const recent = Object.entries(S.rpt || {}).filter(([, x]) => daysBetween(x.d, S.date) <= 31).map(([id]) => P.get(+id)).filter(p => p && p.club !== me() && !outMine(p)), best = recent.map(p => [p, repView(p)]).filter(x => x[1] && x[1].rec[2] >= 2);
     if (recent.length) L.push(`${recent.length} report${recent.length > 1 ? 's' : ''} this month${best.length ? `. Worth a look: ${best.slice(0, 3).map(x => `${pl(x[0])} (${x[1].rec[0].toLowerCase()})`).join(', ')}` : ''}.`);
     const nw = windowNext(); if (!windowOpen() && nw && daysBetween(S.date, nw[0]) <= 31) L.push(`The transfer window opens on ${fmtDate(nw[0])}.`);
     if (windowOpen()){ const w = WINDOWS().find(([a, b]) => S.date >= a && S.date <= b); if (w && daysBetween(S.date, w[1]) <= 31) L.push(`The window shuts on ${fmtDate(w[1])}.`); }
@@ -10186,7 +10193,7 @@ function giveTalk(stage, k, quiet){
   for (const x of us.on.filter(y => !y.off)){
     const { r, w } = k === 'none' ? { r: 0, w: reactWord(0) } : talkReact(x, base, tone, stage, k, d);
     if (stage === 'pre') x.tp = r; else { x.tp = (x.tp || 0) * .5; x.th = r; }
-    const q = ps(x.id); q.mor = clamp((q.mor || 70) + Math.round(r * 120), 15, 100); opAdd(x.id, r * 12); list.push([x.id, w[0], w[1]]); }
+    const q = ps(x.id); q.mor = clamp((q.mor || 70) + Math.round(r * 60), 15, 100); opAdd(x.id, r * 12); list.push([x.id, w[0], w[1]]); }   // the talk works mostly on the day (above), a little stays
   M.tr[stage] = { k, tone, list };
   const T = (stage === 'pre' ? PRE_TALKS : HT_TALKS).find(t => t[0] === k), up = list.filter(x => ['Fired up', 'Motivated'].includes(x[1])).length, down = list.filter(x => ['Nervous', 'Annoyed', 'Complacent', 'Unhappy'].includes(x[1])).length;
   if (stage === 'ht') M.talk = k;
@@ -11109,7 +11116,7 @@ function repView(p){ const x = (S.rpt || {})[p.id]; if (!x) return null; const l
   return { ...x, ga, gp, role, rec }; }
 function scoutPlayer(p){ S.scQ = S.scQ || []; if (S.scQ.some(x => x.id === p.id)) return 'He is being watched already.'; if (S.scQ.length >= 8) return 'Your scouts have eight men to watch already.';
   const k = S.scQ.filter(x => x.k === 0).length <= S.scQ.filter(x => x.k === 1).length ? 0 : 1; S.scQ.push({ id: p.id, k, d: S.date, due: day(S.date, (S.fac || {}).scout ? 4 : 6) }); return `${scStaff()[k].n} will watch ${p.n}.`; }
-function scQTick(){ const done = []; for (const x of S.scQ || []) if (S.date >= x.due){ const p = P.get(x.id); if (p && p.club !== me()){ makeReport(p, x.k); done.push(p); } }
+function scQTick(){ const done = []; for (const x of S.scQ || []) if (S.date >= x.due){ const p = P.get(x.id); if (p && p.club !== me() && !outMine(p)){ makeReport(p, x.k); done.push(p); } }
   if (!(S.scQ || []).length) return; S.scQ = S.scQ.filter(x => S.date < x.due); if (!done.length) return;
   news('scout', done.length === 1 ? `Scout report: ${done[0].n}` : `${done.length} scout reports`, done.map(p => { const v = repView(p); return `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span> (${cmPos(p.pos, p)}, ${p.age}, ${FAP.has(p.id) ? 'free agent' : esc(club(p.club).name)}): <b>${v.rec[0]}</b>. Ability ${v.ga}, potential ${v.gp}.`; }).join('<br>')); }
 // recruitment focus: up to three briefs; every second week the scouts look at men who fit, and report on the best
@@ -11158,7 +11165,7 @@ function repHTML(p){
 function scrScoutC(){
   const sc = scStaff(), F = S.rf || [], Q = S.scQ || [], f0 = V.rfd || { pos: 'CB', amax: 0, fee: 0, reg: '' };
   const job = k => { const x = (S.scouts || [])[k]; return !x ? 'Free for a club or a region' : x.reg ? `Covering ${areaOf(x.reg)[1]}` : x.c ? `Watching ${club(x.c).name}` : x.next ? 'Watching your next opponents' : 'Free for a club or a region'; };
-  const reps0 = Object.keys(S.rpt || {}).map(id => P.get(+id)).filter(p => p && p.club !== me()), rcl = [...new Set(reps0.map(p => p.club))].filter(c => c && club(c)).sort((a, b) => club(a).name.localeCompare(club(b).name));
+  const reps0 = Object.keys(S.rpt || {}).map(id => P.get(+id)).filter(p => p && p.club !== me() && !outMine(p)), rcl = [...new Set(reps0.map(p => p.club))].filter(c => c && club(c)).sort((a, b) => club(a).name.localeCompare(club(b).name));
   if (V.rpc && !rcl.includes(V.rpc)) V.rpc = 0; const reps = reps0.filter(p => !V.rpc || p.club === V.rpc).map(p => ({ p, v: repView(p) }));
   const rcSel = rcl.length > 1 ? `<div class="tools"><span class="small dim">Club</span><select class="dd" id="rpcl"><option value="0">All clubs (${reps0.length})</option>${rcl.map(c => `<option value="${c}" ${V.rpc === c ? 'selected' : ''}>${esc(club(c).name)} (${reps0.filter(p => p.club === c).length})</option>`).join('')}</select></div>` : '';
   const R = resTable(reps, [{ k: 'name', label: 'Name', v: x => surname(x.p.n), h: x => `${flag(x.p.nat)}<b>${esc(cmName(x.p.n))}</b>` }, { k: 'club', label: 'Club', v: x => FAP.has(x.p.id) ? '' : club(x.p.club).name, h: x => FAP.has(x.p.id) ? '<span class="dim">Free agent</span>' : esc(club(x.p.club).name), cls: 'sky' },
@@ -12594,11 +12601,11 @@ function dofTick(){
     const L = [...squadOf(me()).filter(p => p.age <= 21 && !onLoan(p) && !(S.loans || {})[p.id] && !ft.has(p.id) && (ps(p.id).apps || 0) < 3 && (ps(p.id).u21a || 0) < 3).slice(0, 2), ...extra];
     for (const p of L){ const to = S.aff && C.has(S.aff) && squadOf(S.aff).length < 32 ? club(S.aff) : loanDest(p);   /* a club about his level, where he will play */ if (!to) continue;
       (S.loans = S.loans || {})[p.id] = { from: me(), to: to.id }; moveP(p, to.id, 0, 'Loan'); news(SR, `${p.n} goes on loan`, `${esc(d.n)} has sent <b>${esc(p.n)}</b> to ${esc(to.name)} on loan for the rest of the season, to get games.`, { do: [['Bring him back', 'loanBack', p.id]] }); } }
-  if (whoDoes('recruit') === 'dof' && gkN(me()) < 2){ const have = new Set((S.short || []).map(x => x.id)), L = (D.pool || D.players).filter(p => p.prim === 'GK' && p.club !== me() && (C.has(p.club) || FAP.has(p.id)) && p.age <= 32 && !have.has(p.id) && gkSafe(p) && askingPrice(p) <= S.fin.budget).sort((a, b) => ovrNow(b) - ovrNow(a)).slice(0, 2);
+  if (whoDoes('recruit') === 'dof' && gkN(me()) < 2){ const have = new Set((S.short || []).map(x => x.id)), L = (D.pool || D.players).filter(p => p.prim === 'GK' && p.club !== me() && !outMine(p) && (C.has(p.club) || FAP.has(p.id)) && p.age <= 32 && !have.has(p.id) && gkSafe(p) && askingPrice(p) <= S.fin.budget).sort((a, b) => ovrNow(b) - ovrNow(a)).slice(0, 2);
     if (L.length){ S.short = S.short || []; for (const p of L) S.short.push({ id: p.id, d: S.date, dof: 1 }); news(SR, 'A goalkeeper needed', `${esc(d.n)} says the squad needs a second goalkeeper and has put ${L.map(p => `<b>${esc(p.n)}</b>`).join(' and ')} on your short list.`); } }
   if (whoDoes('recruit') === 'dof'){ const sp = dofSpread(), r = rng(`dof-${m}`), seen = p => ovrNow(p) + (r() * 2 - 1) * sp;
     const XI = squadOf(me()).filter(p => ft.has(p.id)), G = ['DEF', 'MID', 'FWD'].map(g => [g, XI.filter(p => GROUP[p.prim] === g)]).filter(x => x[1].length).map(([g, L]) => [g, L.reduce((t, p) => t + seen(p), 0) / L.length]).sort((a, b) => a[1] - b[1])[0];
-    if (G){ const have = new Set((S.short || []).map(x => x.id)), L = (D.players.concat(D.pool || [])).filter(p => p.club !== me() && C.has(p.club) && (S.rpt || {})[p.id] && GROUP[p.prim] === G[0] && p.age <= 29 && !have.has(p.id) && askingPrice(p) <= S.fin.budget).map(p => [p, seen(p)]).filter(x => x[1] > G[1] + 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
+    if (G){ const have = new Set((S.short || []).map(x => x.id)), L = (D.players.concat(D.pool || [])).filter(p => p.club !== me() && !outMine(p) && C.has(p.club) && (S.rpt || {})[p.id] && GROUP[p.prim] === G[0] && p.age <= 29 && !have.has(p.id) && askingPrice(p) <= S.fin.budget).map(p => [p, seen(p)]).filter(x => x[1] > G[1] + 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
       if (L.length && (S.short || []).filter(x => x.dof).length < 6){ S.short = S.short || []; for (const p of L) S.short.push({ id: p.id, d: S.date, dof: 1 }); news(SR, 'Recruitment', `${esc(d.n)} thinks your ${({ DEF: 'defence', MID: 'midfield', FWD: 'attack' })[G[0]]} needs strengthening and has put ${L.map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span> (${esc(club(p.club).name)}, ${cash(askingPrice(p))})`).join(', ')} on your short list.`, { do: [['Take them off', 'shortOff', L.map(p => p.id)]], go: [{ l: 'The Short List', v: { s: 'find', tab: 'short' } }] }); } } }
 }
 /* ---- sponsors: the shirt (the club's real sponsor, on a deal the game invents), the sleeve and the stadium's name.
