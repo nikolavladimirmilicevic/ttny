@@ -1969,3 +1969,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Fewer penalties (about one game in four, as in a real season) and goals per league retuned to match. When a club from Turkey or the MLS comes for one of your men, the offer is a big part in their side, not Gulf money.
 - The other way round too: buying a young man (22 or under) from a big club, they may insist on a buy-back at two and a half times the fee. If he comes good, in the first days of a summer window they can take him back, and the money is yours. His Transfer tab shows it.
 - Bids and loan requests for your players follow the same rules as the clubs' own deals: Athletic only ask for Basques, and an English club only for a man who would get a work permit.
+- Youth intake day names the academy as it is known: La Masia, La Fábrica, Lezama, Zubieta, the Primavera in Italy, the youth school in Serbia.
