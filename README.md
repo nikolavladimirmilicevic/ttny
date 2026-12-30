@@ -1966,3 +1966,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Fixed: holding the same team meeting twice could stop the game with an error. A talk repeated within a month now counts for half, as intended.
 - Fixed: a young man a club signed from its own lower divisions (a made-up one) sometimes never arrived and was left without a club.
 - The boys of the youth intake are in the squad lists from the day of the intake (a step that was skipped by mistake is back).
+- Fewer penalties (about one game in four, as in a real season) and goals per league retuned to match. When a club from Turkey or the MLS comes for one of your men, the offer is a big part in their side, not Gulf money.
