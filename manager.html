@@ -9130,9 +9130,12 @@ const MK_IN = { ENG: 5, FRA: 22, ITA: 14, ESP: 14, GER: 14, SRB: 15 }, MK_IN2 = 
 // 3. Liga, National, League One, the Srpska liga), men of the country nearly all
 const MK_LOW = { ENG: 12, FRA: 10, ITA: 12, ESP: 32, GER: 18, SRB: 28 }, MK_LOW2 = { ENG: 16, FRA: 10, ITA: 12, ESP: 16, GER: 12, SRB: 8 };
 const MK_LOWN = { ENG: 'League One', FRA: 'National', ITA: 'Serie C', ESP: 'Primera Federación', GER: '3. Liga', SRB: 'Srpska liga' };
-const MK_DEST = [['Saudi Pro League', p => p.age >= 26 && p.val >= 3, 5], ['Major League Soccer', p => p.age >= 24, 3], ['Qatar Stars League', p => p.age >= 29, 1.5], ['UAE Pro League', p => p.age >= 27, 1.2],
-  ['the Brazilian Série A', p => p.nat === 'Brazil', 6], ['the Argentine Primera División', p => ['Argentina', 'Uruguay'].includes(p.nat), 6], ['the Russian Premier League', p => ['Serbia', 'Montenegro', 'Bosnia and Herzegovina', 'Croatia', 'North Macedonia'].includes(p.nat) || p.age >= 27, 1.5],
-  ['the J1 League', p => p.nat === 'Japan', 6], ['the K League', p => p.nat === 'Korea, South' || p.nat === 'South Korea', 6], ['the Chinese Super League', p => p.age >= 27, .8], ['Liga MX', p => ['Mexico', 'United States', 'Colombia'].includes(p.nat) || p.age >= 29, 1]];
+const MK_DEST = [['Saudi Pro League', p => p.age >= 26 && p.val >= 3, 5, 100], ['Major League Soccer', p => p.age >= 24, 3, 25], ['Qatar Stars League', p => p.age >= 29, 1.5, 20], ['UAE Pro League', p => p.age >= 27, 1.2, 20],
+  ['the Brazilian Série A', p => p.nat === 'Brazil', 6, 30], ['the Argentine Primera División', p => ['Argentina', 'Uruguay'].includes(p.nat), 6, 12], ['the Russian Premier League', p => ['Serbia', 'Montenegro', 'Bosnia and Herzegovina', 'Croatia', 'North Macedonia'].includes(p.nat) || p.age >= 27, 1.5, 25],
+  ['the J1 League', p => p.nat === 'Japan', 6, 6], ['the K League', p => p.nat === 'Korea, South' || p.nat === 'South Korea', 6, 4], ['the Chinese Super League', p => p.age >= 27, .8, 10], ['Liga MX', p => ['Mexico', 'United States', 'Colombia'].includes(p.nat) || p.age >= 29, 1, 15]];
+// the most a club there pays (in millions): only the Saudi league pays a fortune, the MLS record is about 25, Brazil about 30
+const destFee = (d, f) => Math.min(f, roundFee((d[3] || 100) * 1e6));
+const destsFor = p => MK_DEST.filter(d => d[1](p) && (p.val || 0) <= (d[3] || 100) * 1.25);
 const mkLg = c => { const k = c.ctry || 'ENG'; return MK_NAT[k] ? [k, leagueOf(c.id) ? 1 : 2] : null; };
 function leaveGame(p, dest, fee){
   const from = p.club, fc = club(from);
@@ -9152,8 +9155,8 @@ function abroadWeek(){
     let n = 0, x = E * wk * (jan ? .5 : 1); while (r() < x && n < 4){ n++; x -= 1; } if (!n) continue;
     const cand = CL.flatMap(c => squadOf(c.id).filter(p => p.club === c.id && p.age >= (k === 'SRB' ? 20 : 25) && p.age <= 34 && !onLoan(p) && !(S.loans || {})[p.id] && !newSign(p) && !preAgreed(p.id) && !coreMan(p) && gkSafe(p) && seniorN(c.id) >= 22 && (p.val || 0) >= .4));
     for (let i = 0; i < n && cand.length; i++){ const W = cand.map(p => Math.pow(p.val || .4, k === 'FRA' ? 1 : .6) * (p.age >= 28 ? 1.6 : 1)), tot = W.reduce((a, b) => a + b, 0); let y = r() * tot, j = 0; for (; j < W.length - 1; j++){ y -= W[j]; if (y <= 0) break; }
-      const p = cand.splice(j, 1)[0], D0 = MK_DEST.filter(([, f]) => f(p)), dw = D0.reduce((a, b) => a + b[2], 0); if (!dw) continue; let z = r() * dw, dest = D0[0]; for (const d of D0){ z -= d[2]; if (z <= 0){ dest = d; break; } }
-      const fee = roundFee(p.val * 1e6 * (dest[0] === 'Saudi Pro League' ? 1 + r() * .5 : .55 + r() * .5)); leaveGame(p, dest[0], fee); } } }
+      const p = cand.splice(j, 1)[0], D0 = destsFor(p), dw = D0.reduce((a, b) => a + b[2], 0); if (!dw) continue; let z = r() * dw, dest = D0[0]; for (const d of D0){ z -= d[2]; if (z <= 0){ dest = d; break; } }
+      const fee = destFee(dest, roundFee(p.val * 1e6 * (dest[0] === 'Saudi Pro League' ? 1 + r() * .5 : .55 + r() * .5))); leaveGame(p, dest[0], fee); } } }
 // a young man from the rest of the world: his nationality from the league's own mix (outside Europe's leagues in the game), his level a little under the club's
 function worldImport(c, k, r, low, o = {}){
   const B = natB().lg[k]; if (!B) return null; const inGame = new Set([...Object.values(MK_NAT), ...((D.eu || {}).clubs || []).map(x => NAT3[x.ctry]).filter(Boolean)]);
@@ -12913,9 +12916,9 @@ const EVT = {
 // in an open window, now and then a club from outside the game's leagues comes for one of your older, better men
 function evtAbroad(){ if (S.done || S.evt || !windowOpen() || !S.club) return; const r = rng(`eva-${S.date}`); if (r() > .012) return;
   const sq = squadOf(me()).filter(p => !onLoan(p) && !ps(p.id).injD && p.age >= 28 && (p.val || 0) >= 3 && !(S.evAbr || {})[p.id + '-' + S.season]); if (!sq.length) return;
-  const p = sq.sort((a, b) => b.val - a.val)[Math.floor(r() * Math.min(3, sq.length))], D0 = MK_DEST.filter(([, f]) => f(p)); if (!D0.length) return;
-  const tw = D0.reduce((t, x) => t + x[2], 0); let x = r() * tw, dn = D0[0][0]; for (const [n, , w] of D0){ x -= w; if (x <= 0){ dn = n; break; } }
-  const fee = roundFee(p.val * 1e6 * (1 + r() * .6)); (S.evAbr = S.evAbr || {})[p.id + '-' + S.season] = 1;
+  const p = sq.sort((a, b) => b.val - a.val)[Math.floor(r() * Math.min(3, sq.length))], D0 = destsFor(p); if (!D0.length) return;
+  const tw = D0.reduce((t, x) => t + x[2], 0); let x = r() * tw, dd = D0[0]; for (const d of D0){ x -= d[2]; if (x <= 0){ dd = d; break; } } const dn = dd[0];
+  const fee = destFee(dd, roundFee(p.val * 1e6 * (1 + r() * .6))); (S.evAbr = S.evAbr || {})[p.id + '-' + S.season] = 1;
   S.evt = { k: 'abroad', id: p.id, x: null, d: S.date, fee, dn: dn.replace(/^the /, '') };
   news('club', `An offer from abroad for ${p.n}`, EVT.abroad.t(p) + ' It needs your answer.', { id: p.id, go: [{ l: 'Deal with it', v: { s: 'event', id: 'evt' } }] }); }
 function evtMonth(){
