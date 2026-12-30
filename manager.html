@@ -4390,6 +4390,7 @@ function faAiTick(){
     if (!L.length) continue;
     const pref = L.filter(c => { const n = ctryName(c); return (p.lg || '').startsWith(n) || p.nat === n; }), from = pref.length && Math.random() < .7 ? pref : L;
     const to = from[Math.floor(Math.random() * from.length)];
+    { const lk = to.ctry || 'ENG', B = natB().lg[lk]; if (MK_NAT[lk] && B && p.nat !== MK_NAT[lk] && p.nat2 !== MK_NAT[lk] && Math.random() < clamp((B.dom - domNow(lk)) * 15, 0, .8)) continue; }   // a league drifting from its own men passes on a foreign one
     for (const b of S.bids || []) if (b.id === p.id && b.st !== 'done') b.st = 'off';
     S.con[p.id] = { y: S.season + (p.age < 30 ? 2 : 1), w: faWage(p) };
     const q = moveP(p, to.id, 0) || P.get(p.id);
@@ -4401,7 +4402,7 @@ function scrFreeAgents(){
   const g = V.fag || 'all', L = (D.fa || []).filter(p => g === 'all' || GROUP[p.prim] === g).sort((a, b) => b.val - a.val || a.age - b.age);
   const shown = L.slice(0, V.fan || 60);   // the most valuable sixty first; more on request
   const rows = shown.map(p => `<tr data-pl="${p.id}" style="cursor:pointer"><td><b>${esc(p.n)}</b></td><td>${cmPos(p.pos, p)}</td><td class="r">${p.age}</td><td>${flag(p.nat)}<span class="small">${esc(p.nat)}</span></td><td class="small dim mh">${esc(p.last ? tmName(p.last) : '-')}</td><td class="r yel">${valueOf(p)}</td></tr>`).join('');
-  frame({ title: 'Transfers', sub: `${S.season}/${String((S.season + 1) % 100).padStart(2, '0')}`, top: [['t', 'This Season'], ['fa', 'Free Agents']], topOn: 'fa', onTab: k => { V = { s: 'transfers', tab: k }; view(); },
+  frame({ title: 'Transfers', sub: `${S.season}/${String((S.season + 1) % 100).padStart(2, '0')}`, top: [['t', 'This Season'], ['lg', 'By League'], ['fa', 'Free Agents']], topOn: 'fa', onTab: k => { V = { s: 'transfers', tab: k }; view(); },
     tools: `<span class="seg" id="fag">${[['all', 'All'], ['GK', 'Goalkeepers'], ['DEF', 'Defenders'], ['MID', 'Midfielders'], ['FWD', 'Forwards']].map(([k, n]) => `<button data-v="${k}" class="${g === k ? 'on' : ''}">${n}</button>`).join('')}</span>`,
     body: `<div class="sqsum"><span><b>${(D.fa || []).length}</b> players without a club</span><span>no fee: they sign at any time, window or not</span></div>
       ${L.length ? `<div class="tw"><table><thead><tr><th>Name</th><th>Pos</th><th class="r">Age</th><th>Nationality</th><th class="mh">Last club</th><th class="r">Value</th></tr></thead><tbody>${rows}</tbody></table></div>${L.length > shown.length ? `<p class="c"><button class="btn sm" id="famore">Show ${Math.min(60, L.length - shown.length)} more (${L.length - shown.length} left)</button></p>` : ''}` : `<p class="empty">${S.season !== D.season ? 'The free agents of last summer have all found clubs or retired.' : 'No free agents of this kind left.'}</p>`}` });
@@ -5335,7 +5336,16 @@ function standings(){ const R = Object.entries(S.table).map(([id, t]) => ({ id: 
 // produce Scots: its others are Montenegrins, Bosnians, Macedonians)
 const YOUTH_NB = { Serbia: ['Montenegro', 'Bosnia and Herzegovina', 'North Macedonia'], England: ['Ireland', 'Scotland', 'Wales', 'France', 'Netherlands'], France: ['Spain', 'Italy', 'Netherlands', 'England', 'Germany'],
   Italy: ['France', 'Spain', 'Germany', 'Serbia'], Spain: ['France', 'Italy', 'England', 'Netherlands'], Germany: ['Netherlands', 'France', 'England', 'Serbia', 'Bosnia and Herzegovina'] };
-const youthNat = (own, rr) => rr() < (own === 'Serbia' ? .88 : .72) ? own : ((L => L[Math.floor(rr() * L.length)])(YOUTH_NB[own] || ['England', 'France', 'Italy', 'Spain', 'Germany'].filter(n => n !== own)));
+/* an academy's boys: mostly of the country, as many as the real academies have (Spain's nine in ten, Italy's three in
+   five, from the squads' academy graduates on Transfermarkt), the others of the nations its league is made of */
+const YOUTH_OWN = { Spain: .93, Serbia: .84, Italy: .62, England: .8, France: .8, Germany: .8 };
+let NATNM = null;
+function natNames(n){ if (!NATNM){ NATNM = new Map(); for (const p of D.all || []){ const w = String(p.n || '').split(' '); if (w.length < 2) continue; let e = NATNM.get(p.nat); if (!e) NATNM.set(p.nat, e = [[], []]); e[0].push(w[0]); e[1].push(w.slice(1).join(' ')); } }
+  const e = NATNM.get(n); return e && e[0].length >= 8 ? e : null; }
+const youthNat = (own, rr) => { if (rr() < (YOUTH_OWN[own] ?? .75)) return own;
+  const k = Object.keys(MK_NAT).find(x => MK_NAT[x] === own), L = k && natB().lg[k], C0 = L ? Object.entries(L.s).filter(([n]) => n && n !== own && (YOUTH_NAMES[n] || natNames(n))).sort((a, b) => b[1] - a[1]).slice(0, 25) : [];
+  if (!C0.length) return (L2 => L2[Math.floor(rr() * L2.length)])(YOUTH_NB[own] || ['England', 'France', 'Italy', 'Spain', 'Germany'].filter(n => n !== own));
+  let x = rr() * C0.reduce((t, e) => t + e[1], 0); for (const [n, w] of C0){ x -= w; if (x <= 0) return n; } return C0[0][0]; };
 const YOUTH_NAMES = {
   Montenegro: [['Luka', 'Marko', 'Nikola', 'Stefan', 'Andrija', 'Vasilije', 'Balša', 'Milan', 'Ognjen', 'Petar', 'Danilo', 'Uroš', 'Vuk', 'Filip', 'Igor', 'Miloš', 'Lazar', 'Đorđe', 'Aleksa', 'Jovan', 'Matija', 'Bogdan', 'Savo', 'Vido'], ['Vujović', 'Radulović', 'Popović', 'Bošković', 'Đurović', 'Vukčević', 'Kaluđerović', 'Raičević', 'Bulatović', 'Šćepanović', 'Marković', 'Janković', 'Vujošević', 'Perović', 'Lekić', 'Mugoša', 'Radonjić', 'Krstović', 'Vučinić', 'Đukanović', 'Šaranović', 'Ivanović', 'Vukotić', 'Mijatović', 'Bojović', 'Nikčević', 'Pejović', 'Kovačević']],
   'Bosnia and Herzegovina': [['Amar', 'Kenan', 'Edin', 'Haris', 'Adnan', 'Tarik', 'Dino', 'Emir', 'Benjamin', 'Ivan', 'Nemanja', 'Armin', 'Amel', 'Eldar', 'Mirza', 'Ensar', 'Dženan', 'Samir', 'Anel', 'Luka', 'Stefan', 'Ivo', 'Kerim', 'Alen'], ['Hodžić', 'Hadžić', 'Mehmedović', 'Begić', 'Delić', 'Kovačević', 'Halilović', 'Ibrahimović', 'Mujić', 'Jurić', 'Šehić', 'Babić', 'Hasanović', 'Omerović', 'Salihović', 'Alić', 'Hamzić', 'Karić', 'Čolić', 'Mustafić', 'Imamović', 'Bešić', 'Topić', 'Ahmetović', 'Softić', 'Kurtović', 'Šabić', 'Marić']],
@@ -5393,7 +5403,7 @@ function retireAndIntake(){
       const a = {}; for (const [key, v] of Object.entries(t.a)) a[key] = clamp(Math.round(v - drop * (GK_KEYS.includes(key) === (prim === 'GK') ? 1 : .6) + (rr() - .5) * 6), 40, 99);
       const r = {}; for (const [q, v] of Object.entries(t.r || {})) r[q] = clamp(Math.round(v - drop), 30, 99);
       const own = ({ FRA: 'France', ITA: 'Italy', ESP: 'Spain', GER: 'Germany', SRB: 'Serbia' })[c.ctry || 'ENG'] || 'England', other = ['England', 'France', 'Italy', 'Spain', 'Germany', 'Netherlands', 'Ireland', 'Scotland', 'Wales'].filter(n => n !== own);
-      const natPool = youthNat(own, rr), NM = YOUTH_NAMES[natPool] || YOUTH_NAMES[own];
+      const natPool = youthNat(own, rr), NM = YOUTH_NAMES[natPool] || natNames(natPool) || YOUTH_NAMES[own];
       const nm = uniqNm(NM, Math.floor(rr() * NM[0].length), Math.floor(rr() * NM[1].length));
       const used = new Set(squadOf(c.id).map(x => x.no)); let no = 30; while (used.has(no)) no++;
       const p = { id: nid--, n: nm, nat: natPool === 'Ireland' ? 'Republic of Ireland' : natPool, age, club: c.id, prim, pos: [prim], ht: (t.ht || 180) - 4 + Math.round(rr() * 6), wt: (t.wt || 75) - 8 + Math.round(rr() * 5),
@@ -8923,7 +8933,7 @@ const pcOK = p => !!(p && p.club && p.club !== me() && !FAP.has(p.id) && S.con[p
 // (unless he is past 30 and his options are fewer)
 const pcNo = p => { if (derbyOf(p.club, me())) return 'He would not cross to the other side of the derby.'; const gap = (club(p.club).q || 60) - club(me()).q + Math.log2(Math.max(.02, lgWealth(p.club)) / Math.max(.02, lgWealth())) * 3; return gap > (p.age >= 31 ? 9 : 4) ? 'He is waiting for a bigger club than yours.' : willJoin(p, {}); };
 const preAgreed = id => (S.bids || []).some(b => b.id === id && b.st === 'pre') || !!((S.deal || {})[id] && S.deal[id].tk && S.deal[id].tk.ok);   // a man who has agreed to join you is no one else's
-const gkSafe = p => !preAgreed(p.id) && !(p.club && p.club !== me() && ((S.loans || {})[p.id] || {}).to === p.club) && (!p.club || p.club === me() || ((roleCnt().get(p.club) || {})[ROLEK(p)] || 0) > ROLEMIN[ROLEK(p)]) && !coreMan(p);
+const gkSafe = p => !preAgreed(p.id) && !(p.club && p.club !== me() && ((S.loans || {})[p.id] || {}).to === p.club) && (!p.club || p.club === me() || (EU.has(p.club) ? squadOf(p.club).filter(x => ROLEK(x) === ROLEK(p)).length : ((roleCnt().get(p.club) || {})[ROLEK(p)] || 0)) > ROLEMIN[ROLEK(p)]) && !coreMan(p);
 // a big club (82 and up) does not sell the core of its side to another club in a normal deal: one of its best nine, not yet 30
 const coreMan = p => { if (!p.club || p.club === me() || p.age >= 30) return false; const c = club(p.club); return !!c && (c.q || 0) >= 82 && squadRank(p) < 9; };
 /* a club left with fewer than two keepers (sold, released, retired, injured for good) signs one straight away: a free
@@ -8935,7 +8945,7 @@ function aiGkFix(){
     const q = c.q || 70, have = n.get(c.id) || 0, cap = Math.max(3e6, (q - 60) * 3e6) * MKI() * Math.sqrt(lgWealth(c.id)), top = have ? q - 4 : q + 2;
     const fa = (D.fa || []).filter(p => p.prim === 'GK' && p.age <= 36 && ovrNow(p) <= top);
     const pool = (D.pool || []).filter(p => p.prim === 'GK' && !preAgreed(p.id) && p.club && p.club !== c.id && p.club !== me() && !outMine(p) && C.has(p.club) && !EU.has(p.club) && (n.get(p.club) || 0) > 2 && (club(p.club).q || 60) <= q && stepOK(p, c.id) && p.age >= 18 && p.age <= 34 && p.val * 1e6 <= cap && ovrNow(p) <= top && !onLoan(p) && !newSign(p) && !(S.loans || {})[p.id]);
-    const best = L => L.sort((a, b) => ovrNow(b) - ovrNow(a))[0], f = best(fa), b = best(pool), p = f && (!b || ovrNow(f) >= ovrNow(b) - 3) ? f : b;
+    const lk = c.ctry || 'ENG', best = L => L.map(x => [x, ovrNow(x) + natPull(lk, x)]).sort((a, b) => b[1] - a[1])[0]?.[0], f = best(fa), b = best(pool), p = f && (!b || ovrNow(f) >= ovrNow(b) - 3) ? f : b;
     if (!p) continue;
     const from = p.club; S.con[p.id] = { y: S.season + (p.age < 30 ? 2 : 1), w: from ? wageDemand(p, c.id) : faWage(p) };
     if (from) n.set(from, n.get(from) - 1); n.set(c.id, have + 1);
@@ -8966,21 +8976,123 @@ function aiRoleFix(){
     const k = ['CB', 'CM', 'CF', 'W'].find(r => (o[r] || 0) < ROLEMIN[r]); if (!k || squadOf(c.id).length >= 33) continue;
     const q = c.q || 70, cap = Math.max(4e6, (q - 60) * 3.5e6) * MKI() * Math.sqrt(lgWealth(c.id)), top = q - 1, fits = p => ROLEK(p) === k && !have.has(p.id) && p.age >= 18 && p.age <= 31 && ovrNow(p) <= top && ovrNow(p) >= q - 14;
     const fa = (D.fa || []).filter(fits), pool = (D.pool || []).filter(p => p.club && p.club !== c.id && p.club !== me() && !outMine(p) && C.has(p.club) && !EU.has(p.club) && (club(p.club).q || 60) <= q && stepOK(p, c.id) && p.val * 1e6 <= cap && !onLoan(p) && !newSign(p) && !(S.loans || {})[p.id] && !movedYr(p) && fits(p) && gkSafe(p));
-    const best = L => L.sort((a, b) => ovrNow(b) - ovrNow(a))[0], f = best(fa), b = best(pool), p = f && (!b || ovrNow(f) >= ovrNow(b) - 3) ? f : b;
-    if (!p) continue; have.add(p.id);
+    const lk = c.ctry || 'ENG', best = L => L.map(x => [x, ovrNow(x) + natPull(lk, x)]).sort((a, b) => b[1] - a[1])[0]?.[0], f = best(fa), b = best(pool), p = f && (!b || ovrNow(f) >= ovrNow(b) - 3) ? f : b;
+    if (!p) continue; have.add(p.id); if (domSub(c, lk, p, p.prim, ovrNow(p))) continue;
     const from = p.club; S.con[p.id] = { y: S.season + 2 + Math.floor(Math.random() * 2), w: from ? wageDemand(p, c.id) : faWage(p) };
     moveP(p, c.id, from ? roundFee(p.val * 1e6 * (1 + Math.random() * .3)) : 0);
   }
 }
+/* ---- the market's shape, kept near the real one. Each league's mix of nationalities as the data has it at the start
+   (Transfermarkt's squads): a club looks first at the men its league is made of (Spain at Spaniards and South Americans,
+   France at Frenchmen and West Africans, Germany at Germans, Austrians, Swiss and Japanese), at its own country's clubs,
+   and also at the rest of Europe (the European clubs of the data: Portugal, the Netherlands, Belgium, Turkey...). The
+   weights were set so that, as in the squads' "signed from" lines for the year to September 2026, about a third of a big
+   league's arrivals come from home and its share of its own nationals moves only slowly ---- */
+/* how much each league spends, against the game's first version: set so that a season's spending and sales come near the
+   real ones (Sky Sports and Opta, summer 2026: the Premier League £3.49bn spent and £2.17bn taken in, Serie A £847m,
+   LaLiga £616m, the Bundesliga £508m, Ligue 1 £494m spent and over £1bn taken in; a January adds about a fifth; Serbia's
+   Super liga 22 million euros spent and 69 million taken in, Transfermarkt's window page). MK_PREM: what a club of the
+   league pays over a man's value (the Premier League pays the most) */
+const MK_SP = { ENG: 3, ITA: .8, ESP: .35, GER: .35, FRA: .6, SRB: .4 }, MK_SP2 = { ENG: 1.2, ITA: .7, ESP: .6, GER: .6, FRA: .6, SRB: 1 }, MK_PREM = { ENG: 1.2, ITA: 1, ESP: .97, GER: .97, FRA: .97, SRB: .95 };
+const MK_NAT = { ENG: 'England', FRA: 'France', ITA: 'Italy', ESP: 'Spain', GER: 'Germany', SRB: 'Serbia' };
+const MK_DOM = { ENG: 2, FRA: 2.5, ITA: 1.8, ESP: 4, GER: 2.5, SRB: 4 };   // the extra pull of a man of the country (in rating points)
+// the share of a league's own nationals now, against the start: a league that has drifted away from its own leans back to them
+let DOMN = null;
+function domNow(k){ if (!DOMN || DOMN.d !== S.date.slice(0, 7) + CLUBV % 50){ DOMN = { d: S.date.slice(0, 7) + CLUBV % 50, v: {} }; } if (DOMN.v[k] != null) return DOMN.v[k];
+  let n = 0, d = 0; for (const id of topOf(k)) for (const p of squadOf(id)){ n++; if (p.nat === MK_NAT[k] || p.nat2 === MK_NAT[k]) d++; } return (DOMN.v[k] = n ? d / n : 0); }
+let NATB = null;
+function natB(){ if (NATB) return NATB; const lg = {}, g = {}; let gn = 0;
+  for (const [k, L] of Object.entries(D.lgs || {})){ const top = new Set(L.top0 || []), c = {}; let n = 0, dm = 0; for (const p of D.all || []) if (top.has(p._c0 ?? p.club)){ c[p.nat] = (c[p.nat] || 0) + 1; n++; if (p.nat === MK_NAT[k] || p.nat2 === MK_NAT[k]) dm++; } for (const x in c) c[x] /= Math.max(1, n); lg[k] = { s: c, n, dom: n ? dm / n : 0 }; }
+  for (const p of D.all || []){ g[p.nat] = (g[p.nat] || 0) + 1; gn++; } for (const p of (D.eu || {}).players || []){ g[p.nat] = (g[p.nat] || 0) + 1; gn++; } for (const x in g) g[x] /= Math.max(1, gn);
+  return (NATB = { lg, g }); }
+// how much a club of league k leans to this man for who he is and where he plays (in rating points, added to his fit)
+function natPull(k, p){ const B = natB(), L = B.lg[k]; if (!L) return 0; const sh = n => (n && L.s[n]) || 0, gl = n => (n && B.g[n]) || 0;
+  const s = Math.max(sh(p.nat), sh(p.nat2)), g = Math.max(gl(p.nat), gl(p.nat2)) || .001;
+  let b = clamp(2 * Math.log((s + .004) / (g + .004)), -3, 3);
+  if (p.nat === MK_NAT[k] || p.nat2 === MK_NAT[k]) b += (MK_DOM[k] || 1) + clamp(60 * (L.dom - domNow(k)), -2, 6);
+  const fc = p.club && C.get(p.club); if (fc && (fc.ctry || 'ENG') === k) b += 2;   // a man from a club of the same country: known, no move abroad
+  return b; }
+/* ---- the world beyond the game's leagues, both ways. Out: the clubs of Saudi Arabia, the United States, Qatar, Brazil,
+   Russia, Japan and the rest buy men from every league (a big part of the real sales: Serbia's clubs took 69 million euros
+   in the summer of 2026 and spent 22), the older ones most of all; such a man leaves the game. In: the clubs bring in
+   young men from the rest of the world, of the nationalities their league really signs (Argentines and Uruguayans in
+   Spain and Italy, West Africans in France, Japanese and Koreans in Germany, Ghanaians and Nigerians in Serbia). How many:
+   per league a season, from the squads' "signed from" lines (a fifth to a third of the arrivals came from outside the
+   leagues and clubs of the game) ---- */
+const MK_OUT = { ENG: 14, FRA: 16, ITA: 10, ESP: 9, GER: 9, SRB: 12 }, MK_OUT2 = { ENG: 7, FRA: 4, ITA: 4, ESP: 4, GER: 4, SRB: 2 };   // sales abroad a season, top flight and second tier
+const MK_IN = { ENG: 10, FRA: 22, ITA: 14, ESP: 14, GER: 14, SRB: 20 }, MK_IN2 = { ENG: 6, FRA: 6, ITA: 5, ESP: 6, GER: 5, SRB: 4 };   // young men from the rest of the world a season
+// and from the country's own lower divisions (a good part of the "signed from" lines: Primera Federación, Serie C, the
+// 3. Liga, National, League One, the Srpska liga), men of the country nearly all
+const MK_LOW = { ENG: 8, FRA: 10, ITA: 12, ESP: 26, GER: 18, SRB: 28 }, MK_LOW2 = { ENG: 16, FRA: 10, ITA: 12, ESP: 16, GER: 12, SRB: 8 };
+const MK_LOWN = { ENG: 'League One', FRA: 'National', ITA: 'Serie C', ESP: 'Primera Federación', GER: '3. Liga', SRB: 'Srpska liga' };
+const MK_DEST = [['Saudi Pro League', p => p.age >= 26 && p.val >= 3, 5], ['Major League Soccer', p => p.age >= 24, 3], ['Qatar Stars League', p => p.age >= 29, 1.5], ['UAE Pro League', p => p.age >= 27, 1.2],
+  ['the Brazilian Série A', p => p.nat === 'Brazil', 6], ['the Argentine Primera División', p => ['Argentina', 'Uruguay'].includes(p.nat), 6], ['the Russian Premier League', p => ['Serbia', 'Montenegro', 'Bosnia and Herzegovina', 'Croatia', 'North Macedonia'].includes(p.nat) || p.age >= 27, 1.5],
+  ['the J1 League', p => p.nat === 'Japan', 6], ['the K League', p => p.nat === 'Korea, South' || p.nat === 'South Korea', 6], ['the Chinese Super League', p => p.age >= 27, .8], ['Liga MX', p => ['Mexico', 'United States', 'Colombia'].includes(p.nat) || p.age >= 29, 1]];
+const mkLg = c => { const k = c.ctry || 'ENG'; return MK_NAT[k] ? [k, leagueOf(c.id) ? 1 : 2] : null; };
+function leaveGame(p, dest, fee){
+  const from = p.club, fc = club(from);
+  (S.transfers = S.transfers || []).push({ d: S.date, n: p.n, from: fc ? fc.name : '', to: dest, fee: fee > 0 ? cash(fee) : 'Free', id: p.id, ...(fee > 0 ? { f: fee } : {}), out: 1 });
+  for (const t of Object.values(S.tac || {})){ if (t.xi) t.xi = t.xi.map(x => x === p.id ? null : x); if (t.bench) t.bench = t.bench.filter(x => x !== p.id); }
+  if (S.loans) delete S.loans[p.id]; delete S.con[p.id]; if (S.moves) delete S.moves[p.id];
+  D.pool = D.pool.filter(y => y !== p); if (LG.has(from)) D.players = D.players.filter(y => y !== p); P.delete(p.id); FAP.delete(p.id);
+  if ((S.gen || []).some(g => g.id === p.id)) S.gen = S.gen.filter(g => g.id !== p.id); else (S.ret = S.ret || []).push(p.id);
+  if (S.pl[p.id] && S.pl[p.id].capps) S.pl[p.id].nm = p.n; CLUBV++;
+  if (fc && (LG.has(from) || p.val >= 25)) news('comp', `${p.n} leaves for ${dest.replace(/^the /, '')}`, `<b>${esc(p.n)}</b> (${p.age}) has left ${esc(fc.name)} for ${esc(dest)}${fee > 0 ? `, for ${cash(fee)}` : ''}.`);
+}
+function abroadWeek(){
+  if (!windowOpen() || (S.abW && daysBetween(S.abW, S.date) < 7)) return; S.abW = S.date;
+  const jan = +S.date.slice(5, 7) <= 3, wk = jan ? 1 / 9 : 1 / 13, by = {};
+  for (const c of D.allClubs || D.clubs){ if (!c || c.id === me() || EU.has(c.id)) continue; const L = mkLg(c); if (L) (by[L.join(':')] = by[L.join(':')] || []).push(c); }
+  for (const [key, CL] of Object.entries(by)){ const [k, t] = key.split(':'), E = (t === '1' ? MK_OUT : MK_OUT2)[k] || 0, r = rng(`abr-${S.seed}-${S.date}-${key}`);
+    let n = 0, x = E * wk * (jan ? .5 : 1); while (r() < x && n < 4){ n++; x -= 1; } if (!n) continue;
+    const cand = CL.flatMap(c => squadOf(c.id).filter(p => p.club === c.id && p.age >= (k === 'SRB' ? 21 : 25) && p.age <= 34 && !onLoan(p) && !(S.loans || {})[p.id] && !newSign(p) && !preAgreed(p.id) && !coreMan(p) && gkSafe(p) && seniorN(c.id) >= 22 && (p.val || 0) >= .4));
+    for (let i = 0; i < n && cand.length; i++){ const W = cand.map(p => Math.pow(p.val || .4, .6) * (p.age >= 28 ? 1.6 : 1)), tot = W.reduce((a, b) => a + b, 0); let y = r() * tot, j = 0; for (; j < W.length - 1; j++){ y -= W[j]; if (y <= 0) break; }
+      const p = cand.splice(j, 1)[0], D0 = MK_DEST.filter(([, f]) => f(p)), dw = D0.reduce((a, b) => a + b[2], 0); if (!dw) continue; let z = r() * dw, dest = D0[0]; for (const d of D0){ z -= d[2]; if (z <= 0){ dest = d; break; } }
+      const fee = roundFee(p.val * 1e6 * (dest[0] === 'Saudi Pro League' ? 1 + r() * .5 : .55 + r() * .5)); leaveGame(p, dest[0], fee); } } }
+// a young man from the rest of the world: his nationality from the league's own mix (outside Europe's leagues in the game), his level a little under the club's
+function worldImport(c, k, r, low, o = {}){
+  const B = natB().lg[k]; if (!B) return null; const inGame = new Set([...Object.values(MK_NAT), ...((D.eu || {}).clubs || []).map(x => NAT3[x.ctry]).filter(Boolean)]);
+  let nat = MK_NAT[k];
+  if (low){ if (!o.dom && r() < .12) nat = youthNat(MK_NAT[k], r); }
+  else { const N = Object.entries(B.s).filter(([n]) => n && !inGame.has(n) && natNames(n)).sort((a, b) => b[1] - a[1]).slice(0, 20); if (!N.length) return null;
+    let x = r() * N.reduce((t, e) => t + e[1], 0); nat = N[0][0]; for (const [n, w] of N){ x -= w; if (x <= 0){ nat = n; break; } } }
+  const POSS = ['CB', 'LB', 'RB', 'DMF', 'CMF', 'AMF', 'LMF', 'RMF', 'LWF', 'RWF', 'CF', 'CF'], prim = o.prim || POSS[Math.floor(r() * POSS.length)], tm = D.all.filter(p => p.prim === prim && p.a && p.r), t = tm[Math.floor(r() * tm.length)]; if (!t) return null;
+  const age = low ? 19 + Math.floor(r() * 8) : 18 + Math.floor(r() * 6), ovr = o.ovr || Math.round((c.q || 70) - (low ? 11 : 9) + r() * 7 - (age <= 19 ? 3 : 0)), drop = t.ovr - ovr, a = {}, rr = {};
+  for (const [kk, v] of Object.entries(t.a)) a[kk] = clamp(Math.round(v - drop * (GK_KEYS.includes(kk) ? 1 : .6) + (r() - .5) * 6), 40, 99); for (const [q, v] of Object.entries(t.r || {})) rr[q] = clamp(Math.round(v - drop), 30, 99); rr[prim] = ovr;
+  const NM = YOUTH_NAMES[nat] || natNames(nat) || YOUTH_NAMES[MK_NAT[k]], nm = uniqNm(NM, Math.floor(r() * NM[0].length), Math.floor(r() * NM[1].length)), used = new Set(squadOf(c.id).map(y => y.no)); let no = 20; while (used.has(no)) no++;
+  S.wiN = (S.wiN || 0) + 1; const p = { id: -(3e9 + S.wiN), n: nm, nat, age, club: 0, prim, pos: [prim], ht: (t.ht || 180) - 3 + Math.round(r() * 6), wt: t.wt || 75, a, r: rr, ovr, val: youthVal(ovr, age), no, style: t.style, inj: 1 + Math.floor(r() * 3), wi: nat };
+  p._c0 = 0; p._n0 = no; p._a0 = age - (S.season - D.season); (S.gen = S.gen || []).push(p); if (NAMES_T) NAMES_T.T.add(p.n); if (D.pool) D.pool.push(p); P.set(p.id, p); ps(p.id); return p; }
+function worldWeek(){
+  if (!windowOpen() || (S.wiW && daysBetween(S.wiW, S.date) < 7)) return; S.wiW = S.date;
+  const jan = +S.date.slice(5, 7) <= 3, wk = jan ? 1 / 9 : 1 / 13, by = {};
+  for (const c of D.allClubs || D.clubs){ if (!c || c.id === me() || EU.has(c.id)) continue; const L = mkLg(c); if (L) (by[L.join(':')] = by[L.join(':')] || []).push(c); }
+  for (const [key, CL] of Object.entries(by)){ const [k, t] = key.split(':'), E = (t === '1' ? MK_IN : MK_IN2)[k] || 0, r = rng(`wim-${S.seed}-${S.date}-${key}`);
+    let n = 0, x = E * wk * (jan ? .5 : 1); while (r() < x && n < 5){ n++; x -= 1; }
+    let nl = 0, xl = ((t === '1' ? MK_LOW : MK_LOW2)[k] || 0) * wk * (jan ? .5 : 1); while (r() < xl && nl < 5){ nl++; xl -= 1; }
+    for (let i = 0; i < n + nl; i++){ const low = i >= n, c = CL.filter(c0 => squadOf(c0.id).length < 33)[Math.floor(r() * CL.length)]; if (!c) continue;
+      const p = worldImport(c, k, r, low); if (!p) continue; const from = low ? MK_LOWN[k] : NATCTRY[p.nat] || p.nat, fee = roundFee(p.val * 1e6 * (.6 + r() * .5));
+      S.con[p.id] = { y: S.season + 3 + Math.floor(r() * 2), w: wageDemand(p, c.id) }; p.club = c.id; S.moves = S.moves || {}; S.moves[p.id] = c.id; CLUBV++; (S.joinD = S.joinD || {})[p.id] = S.date;
+      (S.transfers = S.transfers || []).push({ d: S.date, n: p.n, from, to: c.name, fee: fee > 0 ? cash(fee) : 'Free', id: p.id, ...(fee > 0 ? { f: fee } : {}), wi: low ? 2 : 1 }); } } }
+const NATCTRY = { 'Korea, South': 'South Korea', 'Cote d\'Ivoire': 'Côte d\'Ivoire' };
+// a club of a league that has drifted from its own men signs one of them from the lower divisions instead of the foreigner
+// it had in mind, where it can (the giants seldom): about as good, for about his worth. True if it did
+function domSub(c, lk, p, pos, lvl){
+  if (!MK_NAT[lk] || p.nat === MK_NAT[lk] || p.nat2 === MK_NAT[lk] || !natB().lg[lk]) return false; const def = natB().lg[lk].dom - domNow(lk), r = rng(`dsub-${S.seed}-${S.date}-${c.id}-${p.id}`);
+  if (def <= 0 || r() >= clamp(def * 20, 0, .95) * ((c.q || 70) >= 82 ? .4 : 1)) return false;
+  const h = worldImport(c, lk, r, true, { dom: 1, prim: pos === 'GK' ? 'CB' : pos, ovr: Math.round(clamp(lvl - 1 - r() * 3, 50, 88)) }); if (!h) return false;
+  const fee = roundFee(Math.max(h.val, youthVal(h.ovr, h.age)) * 1e6 * (.8 + r() * .5)); S.con[h.id] = { y: S.season + 3, w: wageDemand(h, c.id) }; h.club = c.id; S.moves = S.moves || {}; S.moves[h.id] = c.id; CLUBV++; (S.joinD = S.joinD || {})[h.id] = S.date;
+  (S.transfers = S.transfers || []).push({ d: S.date, n: h.n, from: MK_LOWN[lk], to: c.name, fee: cash(fee), id: h.id, f: fee, wi: 2 }); return true; }
 function aiWeekBuy(){
   if (S.aiBuyW && daysBetween(S.aiBuyW, S.date) < 7) return; S.aiBuyW = S.date;
-  let B0 = null; const base = () => B0 || (B0 = D.pool.filter(p => p.club && p.age >= 19 && p.age <= 28 && C.has(p.club) && p.club !== me() && !outMine(p) && !((S.loans || {})[p.id] || {}).to && !movedYr(p)));   /* the men any club might buy this week, once (not a man out on loan: he is not his loan club's to sell) */
+  let B0 = null; const euN = S.euSold = (S.euSold && S.euSold.s === S.season) ? S.euSold : { s: S.season, n: {} };
+  const base = () => B0 || (B0 = D.pool.filter(p => p.club && p.age >= 19 && p.age <= 28 && C.has(p.club) && p.club !== me() && !outMine(p) && !((S.loans || {})[p.id] || {}).to && !movedYr(p))
+    .concat(((D.eu || {}).players || []).filter(p => p.club && p.age >= 19 && p.age <= 28 && C.has(p.club) && (euN.n[p.club] || 0) < 3 && (p.val || 0) >= .3)));   /* the European clubs' men too, three a club a season at most */   /* the men any club might buy this week, once (not a man out on loan: he is not his loan club's to sell) */
   for (const c of [...D.clubs, ...awayKs().flatMap(k => topOf(k).map(id => club(id)))]){ if (!c || c.id === me()) continue;
     const t0 = S.tac[c.id], t = t0 && (t0.xi || []).filter(id => id && P.get(id) && P.get(id).club === c.id).length >= 10 ? t0 : readyTactic(c.id), sl = slotsOf(t), xi = (t.xi || []).map((id, i) => [P.get(id), sl[i] && sl[i][0]]).filter(([p, pos]) => p && pos && pos !== 'GK' && p.club === c.id);   /* its last side will do: picking a new one for every club each week was the slowest part of the market */
     if (xi.length < 9) continue;
-    const wealth = lgWealth(c.id), q = c.q || 70, jan = +S.date.slice(5, 7) <= 3; if (Math.random() > (.25 + .1 * Math.min(2, wealth)) * (jan ? .5 : 1)) continue;   // the winter window is the quieter one: half the clubs look, and for less (a January spend is about a fifth of the summer's)
+    const wealth = lgWealth(c.id), q = c.q || 70, jan = +S.date.slice(5, 7) <= 3, sp = (leagueOf(c.id) ? MK_SP : MK_SP2)[c.ctry || 'ENG'] ?? 1; if (Math.random() > (.25 + .1 * Math.min(2, wealth)) * (jan ? .5 : 1) * Math.min(2.2, sp)) continue;   // the winter window is the quieter one: half the clubs look, and for less (a January spend is about a fifth of the summer's)
     const [w, pos] = xi.sort((a, b) => fitIn(a[0], a[1]) - fitIn(b[0], b[1]))[0], bar = fitIn(w, pos) + 1.5;
-    const cap = Math.max(10e6, (q - 62) * (q >= 76 ? 7e6 : 4e6)) * MKI() * Math.sqrt(wealth) * (jan ? .6 : 1);
+    const cap = Math.max(10e6, (q - 62) * (q >= 76 ? 7e6 : 4e6)) * MKI() * Math.sqrt(wealth) * (jan ? .6 : 1) * sp;
     for (let k = 0; k < 10 && seniorN(c.id) >= 28; k++){ const n0 = squadOf(c.id).length; aiShed(c.id); if (squadOf(c.id).length >= n0) break; }
     if (seniorN(c.id) >= 28) continue;
     const pool = base().filter(p => p.club !== c.id && p.val * 1e6 <= cap && (p.r || {})[pos] && (club(p.club).q || 60) < q + (q >= 80 ? 2 : 0) && p.club && C.has(p.club) && p.club !== me() && !movedYr(p) && !(S.loans || {})[p.id]
@@ -8992,8 +9104,12 @@ function aiWeekBuy(){
       pool.push(...base().filter(p => p.age <= 25 && p.club !== c.id && p.val * 1e6 <= cap && (p.r || {})[op] && (club(p.club).q || 60) < q + (q >= 80 ? 2 : 0) && p.club && C.has(p.club) && p.club !== me() && !movedYr(p) && !(S.loans || {})[p.id]
         && fitIn(p, op) >= bar2 && gkSafe(p) && !onLoan(p) && !newSign(p) && squadOf(p.club).length > 18 && stepOK(p, c.id)));
       if (!pool.length) continue; }
-    const p = pool.sort((a, b) => (fitIn(b, pos2) - b.val * .02) - (fitIn(a, pos2) - a.val * .02))[0];   /* the best man the club can afford, not the cheapest that will do */
-    const fee = roundFee(p.val * 1e6 * (1.05 + Math.random() * .35)); S.con[p.id] = { y: S.season + 3 + Math.floor(Math.random() * 3), w: wageDemand(p, c.id) }; moveP(p, c.id, fee);
+    const lk = leagueOf(c.id) || c.ctry || 'ENG', sc = x => fitIn(x, pos2) - x.val * .02 + natPull(lk, x), p = pool.map(x => [x, sc(x)]).sort((a, b) => b[1] - a[1])[0][0];   /* the best man the club can afford, not the cheapest that will do, with its league's leanings */
+    // a league that has drifted from its own men finds one at home instead, where it can: a man of the country from the
+    // lower divisions about as good as the one it would have bought (the smaller clubs most, the giants seldom)
+    if (domSub(c, lk, p, pos2, fitIn(p, pos2))) continue;
+    if (EU.has(p.club)) euN.n[p.club] = (euN.n[p.club] || 0) + 1;
+    const fee = roundFee(p.val * 1e6 * (1.05 + Math.random() * .35) * (MK_PREM[c.ctry || 'ENG'] ?? 1)); S.con[p.id] = { y: S.season + 3 + Math.floor(Math.random() * 3), w: wageDemand(p, c.id) }; moveP(p, c.id, fee);
   }
 }
 // the other clubs' loans: a big club's youngster who is not getting games goes for the season to a smaller club where
@@ -9106,6 +9222,7 @@ function transferTick(){
   if (!open) return;
   const days = Math.max(1, Math.min(14, daysBetween(S.lastTr || S.date, S.date))); S.lastTr = S.date;
   try { aiWeekBuy(); } catch (e) { console.warn(e); }
+  try { abroadWeek(); worldWeek(); } catch (e) { console.warn(e); }
   try { aiLoanWeek(); } catch (e) { console.warn(e); }
   try { aiRoleFix(); } catch (e) { console.warn(e); }
   for (let k = 0; k < days; k++){
@@ -9869,7 +9986,7 @@ function makeYouth(c, rr, id, boost){
   const a = {}; for (const [key, v] of Object.entries(t.a)) a[key] = clamp(Math.round(v - drop * (GK_KEYS.includes(key) === (prim === 'GK') ? 1 : .6) + (rr() - .5) * 6), 40, 99);
   const r = {}; for (const [q, v] of Object.entries(t.r || {})) r[q] = clamp(Math.round(v - drop), 30, 99);
   const own = ({ FRA: 'France', ITA: 'Italy', ESP: 'Spain', GER: 'Germany', SRB: 'Serbia' })[c.ctry || 'ENG'] || 'England', other = ['England', 'France', 'Italy', 'Spain', 'Germany', 'Netherlands', 'Ireland', 'Scotland', 'Wales'].filter(n => n !== own);
-  const natPool = youthNat(own, rr), NM = YOUTH_NAMES[natPool] || YOUTH_NAMES[own];
+  const natPool = youthNat(own, rr), NM = YOUTH_NAMES[natPool] || natNames(natPool) || YOUTH_NAMES[own];
   const nm = uniqNm(NM, Math.floor(rr() * NM[0].length), Math.floor(rr() * NM[1].length));
   const used = new Set(squadOf(c.id).map(x => x.no)); let no = 30; while (used.has(no)) no++;
   return { id, n: nm, nat: natPool === 'Ireland' ? 'Republic of Ireland' : natPool, age, club: c.id, prim, pos: [prim], ht: (t.ht || 180) - 4 + Math.round(rr() * 6), wt: (t.wt || 75) - 8 + Math.round(rr() * 5),
@@ -13491,8 +13608,31 @@ function scrRecords(){
       <div class="ptitle">Most goals in a game this season</div><table><tbody>${most.map(res).join('') || '<tr><td class="dim">No games yet</td></tr>'}</tbody></table></div></div>` });
   document.querySelectorAll('[data-pl]').forEach(b => b.addEventListener('click', () => go({ s: 'player', id: +b.dataset.pl })));
 }
+/* the market by league, as Transfermarkt shows it: this season's spending, sales and balance for each league, its
+   arrivals and where they came from, the foreigners in its squads now and its biggest nationalities; then, for the league
+   picked, each club's own figures */
+function trLeagues(){
+  const yr = `${S.season}-06-01`, T = (S.transfers || []).filter(x => x.d >= yr && !/loan/i.test(x.fee || ''));
+  const feeN = x => x.f || (m => m ? +m[1] * (m[2].toUpperCase() === 'M' ? 1e6 : 1e3) : 0)(String(x.fee || '').match(/([\d.]+)\s*(M|K)/i));
+  const K = Object.keys(D.lgs).filter(k => MK_NAT[k]), pick = K.includes(V.trlg) ? V.trlg : (club(me()).ctry || 'ENG');
+  const rowsL = K.map(k => { const ids = topOf(k), names = new Set(ids.map(id => club(id).name)), sq = ids.flatMap(id => squadOf(id).filter(p => p.club === id)), N = MK_NAT[k];
+    const ins = T.filter(x => names.has(x.to)), outs = T.filter(x => names.has(x.from)), sp = ins.reduce((t, x) => t + feeN(x), 0), inc = outs.reduce((t, x) => t + feeN(x), 0);
+    const fo = sq.length ? 100 * sq.filter(p => p.nat !== N && p.nat2 !== N).length / sq.length : 0, nc = {}; for (const p of sq) nc[p.nat] = (nc[p.nat] || 0) + 1;
+    const top = Object.entries(nc).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, c]) => `${flag(n)}${esc(n)} ${Math.round(100 * c / sq.length)}%`).join(', ');
+    return { k, sp, inc, n: ins.length, fo, top, abroad: outs.filter(x => x.out).length, wi: ins.filter(x => x.wi).length }; });
+  const ids = topOf(pick), cl = ids.map(id => { const nm = club(id).name, ins = T.filter(x => x.to === nm), outs = T.filter(x => x.from === nm), sp = ins.reduce((t, x) => t + feeN(x), 0), inc = outs.reduce((t, x) => t + feeN(x), 0), sq = squadOf(id).filter(p => p.club === id);
+    return { id, sp, inc, ni: ins.length, no: outs.length, fo: sq.filter(p => p.nat !== MK_NAT[pick] && p.nat2 !== MK_NAT[pick]).length, n: sq.length }; }).sort((a, b) => b.sp - a.sp);
+  const bal = v => `<span style="color:${v >= 0 ? 'var(--win)' : 'var(--loss)'}">${v >= 0 ? '+' : '−'}${cash(Math.abs(v))}</span>`;
+  return `<p class="small dim">This season's permanent moves (loans left out), from 1 June. The balance is sales less spending.</p>
+    <div class="tw"><table><thead><tr><th>League</th><th class="r">Spent</th><th class="r">Received</th><th class="r">Balance</th><th class="r">Foreigners</th></tr></thead><tbody>
+    ${rowsL.map(r => `<tr class="click ${r.k === pick ? 'me' : ''}" data-trlg="${r.k}"><td><b>${esc(D.lgs[r.k].league)}</b><br><span class="small dim">${r.n} in${r.wi ? `, ${r.wi} from outside the game's leagues` : ''}${r.abroad ? `, ${r.abroad} sold abroad` : ''}</span><br><span class="small">${r.top}</span></td><td class="r">${cash(r.sp)}</td><td class="r">${cash(r.inc)}</td><td class="r">${bal(r.inc - r.sp)}</td><td class="r">${r.fo.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>
+    <div class="ptitle">${esc(D.lgs[pick].league)}: the clubs</div>
+    <div class="tw"><table><thead><tr><th>Club</th><th class="r">Spent</th><th class="r">Received</th><th class="r">Balance</th><th class="r">In / out</th><th class="r">Foreigners</th></tr></thead><tbody>
+    ${cl.map(r => `<tr class="${r.id === me() ? 'me' : ''}"><td>${crest(r.id)}<span class="lk" data-lc="${r.id}">${esc(club(r.id).name)}</span></td><td class="r">${cash(r.sp)}</td><td class="r">${cash(r.inc)}</td><td class="r">${bal(r.inc - r.sp)}</td><td class="r">${r.ni} / ${r.no}</td><td class="r">${r.fo} of ${r.n}</td></tr>`).join('')}</tbody></table></div>`; }
 function scrTransfers(){
   if (V.tab === 'fa') return scrFreeAgents();
+  if (V.tab === 'lg'){ frame({ title: 'Transfers', sub: `${S.season}/${String((S.season + 1) % 100).padStart(2, '0')}`, top: [['t', 'This Season'], ['lg', 'By League'], ['fa', 'Free Agents']], topOn: 'lg', onTab: k => { V = { s: 'transfers', tab: k }; view(); }, body: trLeagues() });
+    document.querySelectorAll('[data-trlg]').forEach(r => r.addEventListener('click', () => { V = { ...V, trlg: r.dataset.trlg }; view(); })); return; }
   const f = V.tf2 || 'all', nm = club(me()).name, all = (S.transfers || []).filter(x => x.d >= `${S.season}-06-01`).sort((a, b) => a.d < b.d ? 1 : -1);   // this season's moves (the list keeps older big ones for the records)
   const feeN = x => { const m = String(x.fee || '').match(/([\d.]+)\s*(M|K)/i); return m ? +m[1] * (m[2].toUpperCase() === 'M' ? 1e6 : 1e3) : 0; };
   const L = all.filter(x => f === 'all' || (f === 'mine' ? x.to === nm || x.from === nm : f === 'big' ? feeN(x) >= 20e6 : f === 'loan' ? /loan/i.test(x.fee || '') : true));
@@ -13504,7 +13644,7 @@ function scrTransfers(){
   for (const x of L.slice(0, CAP)){ const m = month(x.d); if (m !== lastM){ rows += `<tr class="trmon"><td colspan="4">${m}</td></tr>`; lastM = m; }
     const p = P.get(x.id), mineRow = x.to === nm || x.from === nm;
     rows += `<tr class="${mineRow ? 'me' : ''}"><td><span class="pill">${shortDate(x.d)}</span></td><td>${p ? `<b class="lk" data-lp="${p.id}">${esc(x.n)}</b> <span class="small dim">${cmPos(p.pos, p)}</span>` : `<b>${esc(x.n)}</b>`}</td><td class="small trc"><span class="trc-g"><span class="trc-f">${cByName(x.from) ? crest(cByName(x.from), 'dcr') : ''}${esc(x.from)}</span><span class="dim">→</span><span>${cByName(x.to) ? crest(cByName(x.to), 'dcr') : ''}<b>${esc(x.to)}</b></span></span></td><td class="r yel">${esc(x.fee || '')}</td></tr>`; }
-  frame({ title: 'Transfers', sub: `${S.season}/${String((S.season + 1) % 100).padStart(2, '0')}`, top: [['t', 'This Season'], ['fa', 'Free Agents']], topOn: 't', onTab: k => { V = { s: 'transfers', tab: k }; view(); },
+  frame({ title: 'Transfers', sub: `${S.season}/${String((S.season + 1) % 100).padStart(2, '0')}`, top: [['t', 'This Season'], ['lg', 'By League'], ['fa', 'Free Agents']], topOn: 't', onTab: k => { V = { s: 'transfers', tab: k }; view(); },
     tools: `<span class="seg" id="trf">${[['all', 'All'], ['mine', esc(nm)], ['big', '£20M and up'], ['loan', 'Loans']].map(([k, n]) => `<button data-v="${k}" class="${f === k ? 'on' : ''}">${n}</button>`).join('')}</span><span style="flex:1"></span>${win}`,
     body: `<div class="sqsum"><span><b>${all.length}</b> moves this season</span><span>${esc(nm)}: <b>${ins.length}</b> in, <b>${outs.length}</b> out</span><span>spent <b>${cash(spent)}</b>, received <b>${cash(got)}</b></span></div>
       ${L.length ? `<div class="tw"><table class="trlist"><tbody>${rows}</tbody></table></div>${L.length > CAP ? `<p class="c"><button class="btn sm" id="trall">Show all ${L.length} moves</button></p>` : ''}` : `<p class="empty">No transfers ${f === 'all' ? 'yet this season' : 'of this kind yet'}.</p>`}` });
