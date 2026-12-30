@@ -1948,3 +1948,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The Budgets panel says what a club of your size in your league usually spends in a summer, and the international break news says who flies back from further away.
 - The pre-match report starts with your own side when a starter is not fresh, with a button to have your assistant rest him for a fitter man from the bench.
 - The competition overview has the league in numbers: goals a game, home wins, draws, cards, penalties and the crowds at your games.
+- Transfers, By League also shows each league's goals a game this season.
