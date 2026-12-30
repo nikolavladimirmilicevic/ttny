@@ -4213,6 +4213,12 @@ const EU_KO = { ucl: [['2027-02-16', '2027-02-23'], ['2027-03-09', '2027-03-16']
 const EU_PRIZE = { ucl: { start: 16e6, w: 1.8e6, d: .6e6, ko: [.9e6, 9.5e6, 10.6e6, 12.8e6, 15.7e6], cup: 5.5e6 },
   uel: { start: 3.7e6, w: .39e6, d: .13e6, ko: [.25e6, 1.5e6, 2.1e6, 2.8e6, 3.8e6], cup: 2.1e6 },
   uecl: { start: 2.7e6, w: .34e6, d: .11e6, ko: [.17e6, .68e6, 1.1e6, 2.1e6, 3.4e6], cup: 1.7e6 } };
+/* and at the end of the league phase, as UEFA pays it since 2024: a share for each place in the table (the Champions
+   League's winner of the table about £8M, the last a quarter of a million), and the "value" share, from a club's
+   European record over ten years and its TV market: a big club £30M to £45M in the Champions League, a small one about £8M */
+const EU_RANK = { ucl: .235e6, uel: .075e6, uecl: .028e6 }, EU_VAL = { ucl: [7e6, 38e6], uel: [1.5e6, 6e6], uecl: [.5e6, 2e6] };
+function euEndPay(k, pos, n){ const c = club(me()), rank = EU_RANK[k] * (n + 1 - pos), [lo, hi] = EU_VAL[k], val = lo + hi * Math.pow(clamp(((c.q || 70) - 68) / 20, 0, 1), 1.4) * (.6 + .4 * Math.min(1, lgWealth()));
+  const t = Math.round((rank + val) * RVI() / 1e5) * 1e5; S.fin.tv += t; S.fin.bal += t; return { rank: Math.round(rank * RVI() / 1e5) * 1e5, val: Math.round(val * RVI() / 1e5) * 1e5 }; }
 let EU = new Set(), EUP = new Set();
 const euOn = () => !!(S && S.eu && S.eu.c);
 const ctryOf = id => club(id).ctry || (LG.has(id) ? HOME : '?');
@@ -4890,8 +4896,8 @@ function finishEU(k, myM, others){
     R[t] = { d: S.date, res: all.map(x => ({ h: x.h, a: x.a, s: x.s, p: x.p, w: x.w })) }; for (const key of Object.keys(R)) if (daysBetween(R[key].d, S.date) > 10) delete R[key]; } } catch (e) { console.warn(e); }
   // the league phase done: the knockout rounds; a round done: the next
   if (!c.ko && c.days.every(d => d.res)){ c.ko = { seed: euTable(c).map(x => x.id), ties: [], st: 0 }; euStage(c, 0);
-    const pos = c.ko.seed.indexOf(me()) + 1;
-    if (pos) news('comp', `${EU_NAME[k]}: the league phase is over`, `${esc(club(me()).name)} finished ${ordinal(pos)} of ${c.ko.seed.length}. ${pos <= 8 ? (() => { const t = c.ko.ties.filter(x => x.st === 0)[7 - (pos - 1)], d = EU_KO[k][1].map(x => day(x, 364 * c.yrs)), two = k === 'ucl', i = pos - 1, d1 = two && i % 2 ? day(d[0], 1) : d[0], d2 = two && i % 2 ? day(d[1], 1) : d[1];
+    const pos = c.ko.seed.indexOf(me()) + 1, pay = pos ? euEndPay(k, pos, c.ko.seed.length) : null;
+    if (pos) news('comp', `${EU_NAME[k]}: the league phase is over`, `${esc(club(me()).name)} finished ${ordinal(pos)} of ${c.ko.seed.length}, worth ${cash(pay.rank)} for the place in the table, and UEFA's value share comes to ${cash(pay.val)}. ${pos <= 8 ? (() => { const t = c.ko.ties.filter(x => x.st === 0)[7 - (pos - 1)], d = EU_KO[k][1].map(x => day(x, 364 * c.yrs)), two = k === 'ucl', i = pos - 1, d1 = two && i % 2 ? day(d[0], 1) : d[0], d2 = two && i % 2 ? day(d[1], 1) : d[1];
         return `Straight into the round of 16, against the winner of ${esc(club(t.b).name)} v ${esc(club(t.a).name)} in the play-offs: away on ${fmtDate(d1, true)}, at home on ${fmtDate(d2, true)}.`; })() : pos <= 24 ? 'Into the knockout play-offs.' : 'That is the end of the European run.'}`); }
   else if (c.ko && c.days.every(d => d.res) && c.win == null){
     const st = c.ko.st;

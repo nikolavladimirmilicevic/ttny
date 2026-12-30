@@ -1961,3 +1961,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A man of yours sent off while you are level or ahead: the assistant suggests dropping one step in mentality, with a button.
 - Clubs hire managers with a record that fits them: points won in Serbia, the MLS or a second division count for less than in the big leagues, and a big club wants a man proven in one (no more Partizan coach straight to Aston Villa).
 - Appointments in other leagues no longer fill your club news: you hear of those in your league, and of the big clubs elsewhere under Competitions.
+- European prize money now has UEFA's two other parts: a share for each place in the league-phase table (about £8M for first in the Champions League) and the value share, from a club's record and TV market (a big club £30M to £45M, a small one about £8M).
