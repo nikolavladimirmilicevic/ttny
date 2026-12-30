@@ -1928,3 +1928,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - A player who has been at his club for three years or more, or came through it, now likes his own club, and a long servant keeps a soft spot only for his first club besides.
 - The squad list sorted by position follows a player's new main position when it changes.
 - Players called up by their countries now leave the day after an international window opens, so a club game on its first day (a Monday in Serie A, say) is played with them.
+- Athletic Club sign only players from the Basque Country and Navarre: men who came through a Basque or Navarrese club, or joined one by the age of 19, and their own youngsters. Their academy brings only Spaniards. If you manage Athletic, the same rule binds you.

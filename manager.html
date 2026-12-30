@@ -4381,7 +4381,7 @@ function faAiTick(){
   if (!D.fa || !D.fa.length) return;
   // a club with one keeper (the data knows only one, or the second has gone) takes the best free one of about its level, once a week at most
   if (!S.gkFix || daysBetween(S.gkFix, S.date) >= 7){ S.gkFix = S.date; try {
-    for (const c of D.allClubs || D.clubs){ if (!c || c.id === me() || !c.q || ntOfC(c.id) || EU.has(c.id)) continue; const sq = squadOf(c.id); if (sq.length < 11 || sq.filter(p => p.prim === 'GK' && !onLoan(p)).length >= 2) continue;
+    for (const c of D.allClubs || D.clubs){ if (!c || c.id === me() || !c.q || ntOfC(c.id) || EU.has(c.id) || basqOnly(c.id)) continue; const sq = squadOf(c.id); if (sq.length < 11 || sq.filter(p => p.prim === 'GK' && !onLoan(p)).length >= 2) continue;
       const g = D.fa.filter(x => x.prim === 'GK' && !preAgreed(x.id) && ovrNow(x) <= c.q + 2 && ovrNow(x) >= c.q - 14 && x.age <= 36).sort((a, b) => ovrNow(b) - ovrNow(a))[0]; if (!g) continue;
       for (const b of S.bids || []) if (b.id === g.id && b.st !== 'done') b.st = 'off';
       S.con[g.id] = { y: S.season + 1, w: faWage(g) }; moveP(g, c.id, 0);
@@ -4399,7 +4399,7 @@ function faAiTick(){
     if (!p) continue;
     const o = ovrNow(p);
     // a man past 32 is a stopgap: a club below his level takes him, and the big ones (82 and up) do not sign a 34-year-old
-    const old = p.age >= 33, L = (D.allClubs || D.clubs).filter(c => c && c.id !== me() && c.q && (old ? c.q >= o - 8 && c.q <= o + 1 : o >= c.q - 7 && o <= c.q + 3) && !(p.age >= 34 && c.q >= 82) && squadOf(c.id).length < 30);
+    const old = p.age >= 33, L = (D.allClubs || D.clubs).filter(c => c && c.id !== me() && c.q && (old ? c.q >= o - 8 && c.q <= o + 1 : o >= c.q - 7 && o <= c.q + 3) && !(p.age >= 34 && c.q >= 82) && squadOf(c.id).length < 30 && !(basqOnly(c.id) && !basqOK(p)));
     if (!L.length) continue;
     const pref = L.filter(c => { const n = ctryName(c); return (p.lg || '').startsWith(n) || p.nat === n; }), from = pref.length && Math.random() < .7 ? pref : L;
     const to = from[Math.floor(Math.random() * from.length)];
@@ -5416,7 +5416,7 @@ function retireAndIntake(){
       const a = {}; for (const [key, v] of Object.entries(t.a)) a[key] = clamp(Math.round(v - drop * (GK_KEYS.includes(key) === (prim === 'GK') ? 1 : .6) + (rr() - .5) * 6), 40, 99);
       const r = {}; for (const [q, v] of Object.entries(t.r || {})) r[q] = clamp(Math.round(v - drop), 30, 99);
       const own = ({ FRA: 'France', ITA: 'Italy', ESP: 'Spain', GER: 'Germany', SRB: 'Serbia' })[c.ctry || 'ENG'] || 'England', other = ['England', 'France', 'Italy', 'Spain', 'Germany', 'Netherlands', 'Ireland', 'Scotland', 'Wales'].filter(n => n !== own);
-      const natPool = youthNat(own, rr), NM = YOUTH_NAMES[natPool] || natNames(natPool) || YOUTH_NAMES[own];
+      const natPool = basqOnly(c.id) ? own : youthNat(own, rr), NM = YOUTH_NAMES[natPool] || natNames(natPool) || YOUTH_NAMES[own];
       const nm = uniqNm(NM, Math.floor(rr() * NM[0].length), Math.floor(rr() * NM[1].length));
       const used = new Set(squadOf(c.id).map(x => x.no)); let no = 30; while (used.has(no)) no++;
       const p = { id: nid--, n: nm, nat: natPool === 'Ireland' ? 'Republic of Ireland' : natPool, age, club: c.id, prim, pos: [prim], ht: (t.ht || 180) - 4 + Math.round(rr() * 6), wt: (t.wt || 75) - 8 + Math.round(rr() * 5),
@@ -9102,7 +9102,7 @@ function worldImport(c, k, r, low, o = {}){
 function worldWeek(){
   if (!windowOpen() || (S.wiW && daysBetween(S.wiW, S.date) < 7)) return; S.wiW = S.date;
   const jan = +S.date.slice(5, 7) <= 3, wk = jan ? 1 / 9 : 1 / 13, by = {};
-  for (const c of D.allClubs || D.clubs){ if (!c || c.id === me() || EU.has(c.id)) continue; const L = mkLg(c); if (L) (by[L.join(':')] = by[L.join(':')] || []).push(c); }
+  for (const c of D.allClubs || D.clubs){ if (!c || c.id === me() || EU.has(c.id) || basqOnly(c.id)) continue; const L = mkLg(c); if (L) (by[L.join(':')] = by[L.join(':')] || []).push(c); }
   for (const [key, CL] of Object.entries(by)){ const [k, t] = key.split(':'), E = (t === '1' ? MK_IN : MK_IN2)[k] || 0, r = rng(`wim-${S.seed}-${S.date}-${key}`);
     let n = 0, x = E * wk * (jan ? .5 : 1); while (r() < x && n < 5){ n++; x -= 1; }
     let nl = 0, xl = ((t === '1' ? MK_LOW : MK_LOW2)[k] || 0) * wk * (jan ? .5 : 1); while (r() < xl && nl < 5){ nl++; xl -= 1; }
@@ -9114,7 +9114,7 @@ const MK_FREE = { SRB: .45, FRA: .15, GER: .2, ESP: .2 }, MK_CHEAP = { SRB: .35 
 const NATCTRY = { 'Korea, South': 'South Korea', 'Cote d\'Ivoire': 'Côte d\'Ivoire' };
 // a club of a league that has drifted from its own men signs one of them from the lower divisions instead of the foreigner
 // it had in mind, where it can (the giants seldom): about as good, for about his worth. True if it did
-function domSub(c, lk, p, pos, lvl){
+function domSub(c, lk, p, pos, lvl){ if (basqOnly(c.id)) return false;
   if (!MK_NAT[lk] || p.nat === MK_NAT[lk] || p.nat2 === MK_NAT[lk] || !natB().lg[lk]) return false; const def = natB().lg[lk].dom - domNow(lk), r = rng(`dsub-${S.seed}-${S.date}-${c.id}-${p.id}`);
   if (def <= 0 || r() >= clamp(def * 20, 0, .95) * ((c.q || 70) >= 82 ? .5 : 1)) return false;
   // a starter's level: a man of the country from another club of the game, at about the price of the one it had in mind (the lower divisions have none such)
@@ -9166,8 +9166,8 @@ function aiLoanWeek(){
   for (const c of big){ const lf = MK_LOAN[c.ctry || 'ENG'] ?? 1; if ((n.m[c.id] || 0) >= Math.round(5 * lf) || Math.random() > .3 * lf) continue;   // Italy loans its young men out the most
     const L = squadOf(c.id).filter(p => p.age >= 18 && p.age <= 22 && !onLoan(p) && !newSign(p) && !(S.loans || {})[p.id] && gkSafe(p) && squadRank(p) >= 18 && ovrNow(p) >= ((c.q || 0) >= 74 ? 62 : 50) && !preAgreed(p.id)).sort((a, b) => ovrNow(b) - ovrNow(a));
     const s11 = squadOf(c.id).map(ovrNow).sort((a, b) => b - a)[10] || 0, p = L.find(x => ovrNow(x) <= s11 - 3); if (!p) continue; const o = ovrNow(p);   /* not a man on the edge of the side */
-    const T = destOf().filter(x => x.d.id !== c.id && (x.d.q || 60) <= (c.q || 70) - 4 && x.x11 <= o + 1 && x.x11 >= o - 8 && !derbyOf(c.id, x.d.id) && ((x.d.ctry || 'ENG') === (c.ctry || 'ENG') || lgWealth(x.d.id) >= .35) && Object.values(S.loans || {}).filter(l => l.to === x.d.id && !l.pre).length < 2 && !Object.values(S.loans || {}).some(l => l.to === x.d.id && l.from === c.id));   /* abroad only to a league with money, and two loans in at most */
-    if (!T.length) continue; const home = T.filter(x => (x.d.ctry || 'ENG') === (c.ctry || 'ENG')), pool = home.length && Math.random() < .75 ? home : T, pick = pool[Math.floor(Math.random() * pool.length)];
+    let T = destOf().filter(x => x.d.id !== c.id && (x.d.q || 60) <= (c.q || 70) - 4 && x.x11 <= o + 1 && x.x11 >= o - 8 && !derbyOf(c.id, x.d.id) && ((x.d.ctry || 'ENG') === (c.ctry || 'ENG') || lgWealth(x.d.id) >= .35) && Object.values(S.loans || {}).filter(l => l.to === x.d.id && !l.pre).length < 2 && !Object.values(S.loans || {}).some(l => l.to === x.d.id && l.from === c.id));   /* abroad only to a league with money, and two loans in at most */
+    T = T.filter(x => !(basqOnly(x.d.id) && !basqOK(p))); if (!T.length) continue; const home = T.filter(x => (x.d.ctry || 'ENG') === (c.ctry || 'ENG')), pool = home.length && Math.random() < .75 ? home : T, pick = pool[Math.floor(Math.random() * pool.length)];
     if (!pick) continue; (S.loans = S.loans || {})[p.id] = { from: c.id, to: pick.d.id }; moveP(p, pick.d.id, 0, 'Loan'); n.m[c.id] = (n.m[c.id] || 0) + 1; pick.n++; }
 }
 // what a club would pay for a man: its standing and its league's money
@@ -9186,7 +9186,7 @@ function aiShed(cid){
 }
 // would he go there? a club far below his own, or in a much poorer football country, gets only the men his club can spare
 // (a fringe player, one past 30) and never its first-choice men: Sevilla's keeper does not join IMT
-function stepOK(p, to){ const from = p.club; if (!from || !C.has(from)) return true; if (inEng(to) && !UK_IE.has(p.nat) && !UK_IE.has(p.nat2) && !inEng(from) && !wpOf(p, to).pass) return false; /* an English club needs a work permit for him too */ if ((S.preAI || {})[p.id] && S.preAI[p.id].to !== to) return false; /* he has agreed to go elsewhere in the summer */ const fq = club(from).q || 60, tq = club(to).q || 60, wf = lgWealth(from), wt = lgWealth(to); if (p.age >= 34 && tq >= 80) return false; /* the big clubs do not buy men of 34 and more */
+function stepOK(p, to){ if (basqOnly(to) && !basqOK(p)) return false; const from = p.club; if (!from || !C.has(from)) return true; if (inEng(to) && !UK_IE.has(p.nat) && !UK_IE.has(p.nat2) && !inEng(from) && !wpOf(p, to).pass) return false; /* an English club needs a work permit for him too */ if ((S.preAI || {})[p.id] && S.preAI[p.id].to !== to) return false; /* he has agreed to go elsewhere in the summer */ const fq = club(from).q || 60, tq = club(to).q || 60, wf = lgWealth(from), wt = lgWealth(to); if (p.age >= 34 && tq >= 80) return false; /* the big clubs do not buy men of 34 and more */
   if (p.val * 1e6 > feeCap(club(to))) return false;   // and never a man the buyer could not pay for
   const sp = S.aiSp && S.aiSp.s === S.season ? S.aiSp.m[to] || 0 : 0; if (sp + p.val * 1e6 > feeCap(club(to)) * 2.5) return false;   // a season's spending: about two and a half record fees
   if (squadRank(p) < 16 && derbyOf(from, to)) return false;   // no regular crosses a derby (Real Madrid and Barcelona do not trade)
@@ -10044,7 +10044,7 @@ function makeYouth(c, rr, id, boost){
   const a = {}; for (const [key, v] of Object.entries(t.a)) a[key] = clamp(Math.round(v - drop * (GK_KEYS.includes(key) === (prim === 'GK') ? 1 : .6) + (rr() - .5) * 6), 40, 99);
   const r = {}; for (const [q, v] of Object.entries(t.r || {})) r[q] = clamp(Math.round(v - drop), 30, 99);
   const own = ({ FRA: 'France', ITA: 'Italy', ESP: 'Spain', GER: 'Germany', SRB: 'Serbia' })[c.ctry || 'ENG'] || 'England', other = ['England', 'France', 'Italy', 'Spain', 'Germany', 'Netherlands', 'Ireland', 'Scotland', 'Wales'].filter(n => n !== own);
-  const natPool = youthNat(own, rr), NM = YOUTH_NAMES[natPool] || natNames(natPool) || YOUTH_NAMES[own];
+  const natPool = basqOnly(c.id) ? own : youthNat(own, rr), NM = YOUTH_NAMES[natPool] || natNames(natPool) || YOUTH_NAMES[own];
   const nm = uniqNm(NM, Math.floor(rr() * NM[0].length), Math.floor(rr() * NM[1].length));
   const used = new Set(squadOf(c.id).map(x => x.no)); let no = 30; while (used.has(no)) no++;
   return { id, n: nm, nat: natPool === 'Ireland' ? 'Republic of Ireland' : natPool, age, club: c.id, prim, pos: [prim], ht: (t.ht || 180) - 4 + Math.round(rr() * 6), wt: (t.wt || 75) - 8 + Math.round(rr() * 5),
@@ -11022,7 +11022,24 @@ function cnDone(p, ctx, b, o){
   if (frLater) friendHere(p);   // after the signing itself: the friends come second
   return true; }
 // before the talks: a man who thinks your club beneath him may not sit down at all
+/* Athletic Club sign only players from the Basque Country and Navarre (and its French side), or men formed at one of its
+   clubs. The data has no birthplaces, so a man counts when he has played for a Basque or Navarrese club at any point:
+   the academies of Athletic, Real Sociedad, Alavés, Eibar, Osasuna and the smaller ones */
+const BASQ_N = new Set(['Athletic', 'Athletic Club', 'Bilbao Athletic', 'Basconia', 'CD Basconia', 'Real Sociedad', 'Real Sociedad B', 'Sanse', 'Real Sociedad C', 'Alavés', 'Deportivo Alavés', 'Alavés B', 'Eibar', 'SD Eibar', 'Eibar B', 'Osasuna', 'CA Osasuna', 'Osasuna Promesas', 'Osasuna B', 'Real Unión', 'Amorebieta', 'SD Amorebieta', 'Barakaldo', 'Barakaldo CF', 'Arenas', 'Arenas Club', 'Leioa', 'SD Leioa', 'Sestao', 'Sestao River', 'Gernika', 'Portugalete', 'Tudelano', 'CD Tudelano', 'Aviron Bayonnais', 'Bayonne', 'Beasain', 'Lagun Onak', 'Vitoria', 'Logroñés']);
+const basqOnly = cid => { const c = cid != null && club(cid); return !!c && c.name === 'Athletic' && (c.ctry || 'ENG') === 'ESP'; };
+let BQ_ = { d: null, m: new Map() };
+function basqOK(p){ if (!p) return false; if (BQ_.d !== S.date) BQ_ = { d: S.date, m: new Map() }; const hit = BQ_.m.get(p.id); if (hit != null) return hit;
+  const nm = n => BASQ_N.has(n) || BASQ_N.has(String(n || '').replace(/^the /, ''));
+  const by = S.season - (p.age || 25), at = p.club && club(p.club).name;
+  if (basqOnly(p.club) || (p.yth && at && nm(at) && !(S.transfers || []).some(t => t.id === p.id && t.to === at && !/loan/i.test(t.fee || '')))){ BQ_.m.set(p.id, true); return true; }   // one of Athletic's men already, or a youngster of a Basque academy
+  let ok = false;
+  if (['Spain', 'France'].includes(p.nat) || ['Spain', 'France'].includes(p.nat2)){
+    if (CAR) ok = spells(p).some((x, i) => nm(x[0]) && !x[3] && (i === 0 || (x[1] || 9999) - by <= 19));   // formed there: his first club, or one he joined by 19
+    if (!ok) ok = (S.transfers || []).some(t => t.id === p.id && nm(t.from) && !t.wi && +t.d.slice(0, 4) - by <= 20);
+    if (!ok && at && nm(at) && !(CAR && spells(p).length) && !(S.transfers || []).some(t => t.id === p.id && t.to === at && !/loan/i.test(t.fee || ''))) ok = true; }   // at a Basque club with no other career on record: one of its own
+  BQ_.m.set(p.id, ok); return ok; }
 function willJoin(p, b){
+  if (basqOnly(me()) && !basqOK(p)) return `${club(me()).name} sign only players from the Basque Country and Navarre, and ${p.n} is not one.`;
   if (b.fa){ const up = ovrNow(p) - club(me()).q; return up > 5 && rng(`fa-${p.id}-${me()}`)() < Math.min(.85, .25 + up * .08) ? `${p.n} would rather wait for an offer from a bigger club than ${club(me()).name}.` : null; }
   const step = (S.agOff || {})[p.id] === S.season || (S.trialDisc || {})[p.id] === S.season ? -99 : club(p.club).q - club(me()).q, star = (S.agOff || {})[p.id] !== S.season && squadRank(p) < 4;
   if (opOf(p.id) >= 5) return null;   // he played for you before and rates you: he wants to again
