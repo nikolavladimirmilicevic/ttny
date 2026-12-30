@@ -1944,3 +1944,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Injuries are as common as at a real club: about two men out at any time in the season, from injuries in games and knocks in training at every club, not only yours. Cards in the Super liga are up to its real rate too.
 - At full time your assistant says what decided the game (the chances against the goals), who stood out and who did not, who is hurt or banned and whether the legs need a rest. The calendar shows on international days how many of your players are away.
 - The TV money for the leagues whose deals are small: Ligue 1's fell apart in 2024, and the Super liga pays clubs a few hundred thousand. The match overview's key strip shows the best man on the pitch so far.
+- An old player without a club now and then goes home: to the club he came through or one he loves, if it will have him. A club with no manager on the list hires a man of its own country.
