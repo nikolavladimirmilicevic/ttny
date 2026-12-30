@@ -3160,6 +3160,8 @@ function shortSub(side, id, M){ const sb = (side.subbed || []).find(y => y[1] ==
    forwards, so centre-backs sat a third of a point under strikers and almost never got an 8. Each role is put on the same
    scale, an average of 6.5 and the same spread, so a great game at the back rates as high as one up front */
 const RT_POS = { GK: [6.53, .67], CB: [6.26, .64], FB: [6.34, .62], DM: [6.43, .52], CM: [6.44, .56], WM: [6.49, .56], AM: [6.61, .68], W: [6.57, .65], ST: [6.6, .74] };
+// a running rating during the game, on the same scale per role as the final one (RT_POS)
+function rtLive(s, id){ const v = 6.3 + ((s.rate || {})[id] || 0), x = (s.on || []).find(y => y.id === id), p = P.get(id), rl = RT_POS[ROLE[x ? x.pos : p && p.prim]]; return clamp(rl ? 6.5 + (v - rl[0] + .1) * .66 / rl[1] : v, 1, 10); }
 function rateAdd(side, x, v){ if (!x) return; side.rate[x.id] = (side.rate[x.id] || 0) + v; }
 function evAdd(side, x, k, M){ if (!x) return; const e = side.ev[x.id] = side.ev[x.id] || {}; e[k] = (e[k] || 0) + 1; if (k === 'rc' && M) e.rcm = M.min; }
 function ownGoal(M, S1, S2, d, x){
@@ -4715,7 +4717,7 @@ function finishFr(M, f){
       for (const id of new Set([...s.on.map(y => y.id), ...s.subbed.map(y => y[0])])){ const pc = at(id), mn0 = minsOf(s, id, s.ev[id] || {}, M), q = ps(id); if (!pc || pc === 'X' || !(mn0 > 0)) continue;
         (q.pmq = q.pmq || {})[pc] = (q.pmq[pc] || 0) + mn0; q.pmm = [...(q.pmm || []), [S.date, pc, mn0]].slice(-12); } }
     // a friendly counts toward a man's form (his last five ratings), not toward his season's numbers
-    for (const id of new Set([...s.on.map(y => y.id), ...s.subbed.flatMap(y => [y[0], y[1]]), ...(s.gone || [])])){ const q = ps(id); q.light = 0; q.rt = [...(q.rt || []), M.over ? (s.rate[id] || 6.5) : clamp(6.3 + (s.rate[id] || 0), 1, 10)]; rtmPush(q, rtMeta(M, s, 'friendly')); } }   // a game, friendly or not, gives back the sharpness after an injury
+    for (const id of new Set([...s.on.map(y => y.id), ...s.subbed.flatMap(y => [y[0], y[1]]), ...(s.gone || [])])){ const q = ps(id); q.light = 0; q.rt = [...(q.rt || []), M.over ? (s.rate[id] || 6.5) : rtLive(s, id)]; rtmPush(q, rtMeta(M, s, 'friendly')); } }   // a game, friendly or not, gives back the sharpness after an injury
   const us = f.h === me(), sc0 = x.hs.filter(g => (g.side === 'h') === us && P.get(g.id)).map(g => `<span class="lk" data-lp="${g.id}">${esc(surname(P.get(g.id).n))}</span>${g.how === 'og' ? ' (og)' : ''}`);
   news('match', `Friendly: ${x.w === me() ? 'win' : x.w ? 'defeat' : 'draw'} ${us ? 'v' : 'at'} ${club(us ? f.a : f.h).name}`, `${esc(club(f.h).name)} ${x.s[0]}-${x.s[1]} ${esc(club(f.a).name)}.${sc0.length ? ` Scorers: ${[...new Set(sc0)].join(', ')}.` : ''}${f.res.g ? ` The gate: ${cash(f.res.g)}.` : ''}${M.H.inj.concat(M.A.inj).some(j => P.get(j.id) && P.get(j.id).club === me()) ? ` Injured: ${M.H.inj.concat(M.A.inj).filter(j => P.get(j.id) && P.get(j.id).club === me()).map(j => esc(P.get(j.id).n)).join(', ')}.` : ''}`);
 }
@@ -7612,7 +7614,7 @@ function boardWeek(){
     done(){ save(); view(); } };
 }
 function livePlaces(M, side){
-  const slots = slotsOf(side.t) || [], used = new Set(), rt = id => shortSub(side, id, M) ? null : M.over ? (side.rate[id] || 0) : clamp(6.3 + (side.rate[id] || 0), 1, 10);
+  const slots = slotsOf(side.t) || [], used = new Set(), rt = id => shortSub(side, id, M) ? null : M.over ? (side.rate[id] || 0) : rtLive(side, id);
   for (const g of side.goneX || []){ const k = slots.findIndex((z, j) => !used.has(j) && z[0] === g.pos && Math.abs(z[1] - (g._px ?? -99)) < 1 && Math.abs(z[2] - (g._py ?? -99)) < 1); if (k >= 0) used.add(k); }   // a man sent off keeps his place empty: the rest stay where they were
   const places = side.on.map((x, i) => { let k = x.xy ? -1 : slots.findIndex((s, j) => !used.has(j) && s[0] === x.pos); if (k >= 0) used.add(k);
     const [px, py] = x.xy || (k >= 0 ? [slots[k][1], slots[k][2]] : (POSXY[x.pos] || [50, 50])); x._px = px; x._py = py; return { i, code: x.pos, x: px, y: py, id: x.id, p: x.p, e: x.e, rt: rt(x.id), g: (side.ev[x.id] || {}).g || 0, yc: (side.ev[x.id] || {}).yc || 0, hurt: x.hurt != null }; });
@@ -9378,7 +9380,7 @@ function transferTab(p){
     act = `<p>${b.pc ? 'No fee: his contract ends in June, and he would join you then.' : b.fa ? 'No fee: he is a free agent.' : `${esc(c.name)} have accepted ${cash(b.fee)}${dealCl(b)}.`}</p><div class="ptitle">Contract Talks</div>${live ? (V.s === 'agent' ? cnHTML(p, 'sign', b) : `<div class="tools"><button class="btn y" data-hv='${JSON.stringify({ s: 'agent', id: p.id, ctx: 'sign' })}'>To the table with ${esc(agentOf(p).n)}</button></div>`) : `<p>Sit down with ${esc(agentOf(p).n)}, his agent, to agree his personal terms: wage, length, squad status, bonuses and the agent's own fee.</p><div class="tools"><button class="btn sm y" id="cnopen">Open talks</button><button class="btn sm" id="bidoff">Walk away</button></div>`}`; }
   const room = V.s !== 'deal' && (open || nx || FAP.has(p.id)) && !S.embargo ? `<div class="tools" style="margin:6px 0 10px"><button class="btn y" data-hv='${JSON.stringify({ s: 'deal', id: p.id })}'>To the negotiating table</button><span class="small dim">They answer on the spot there, offer by offer.</span></div>` : '';
   const pcB = (S.preAI || {})[p.id] && club(S.preAI[p.id].to) ? `<p class="small dim">He has agreed to join ${esc(club(S.preAI[p.id].to).name)} on a free transfer when his contract ends.</p>` : (!b || b.st === 'no' || b.st === 'done') && pcOK(p) && !S.embargo && !derbyOf(p.club, me()) ? `<div class="negres"><b>His contract ends on 30 June.</b> From January you can agree with him to join you on a free transfer in the summer, with no fee for his club.</div><div class="tools" style="margin:6px 0"><button class="btn sm y" id="pcgo">Talk to his agent about a free move</button></div>` : '';
-  return `<div class="ptitle">Transfer</div><p>${when}</p>${staffVerdict(p)}${pcB}${room}<dl class="kv" style="max-width:520px"><dt>Club</dt><dd>${crest(p.club)}${esc(fullName(p.club))}</dd><dt>Value</dt><dd>${known(p) ? valueOf(p) : 'about ' + cash(roundFee(p.val * 1e6))}</dd><dt>Contract</dt><dd>${S.con[p.id] ? 'until 30.6.' + String(S.con[p.id].y).slice(2) : '-'}</dd><dt>Status</dt><dd>${({ tl: 'Transfer listed', loan: 'Available for loan', free: 'Free agent' })[aiList(p)] || 'Not for sale'}</dd>${wpNeeded(p) ? `<dt>Work permit</dt><dd>${wpHTML(p)}</dd>` : ''}</dl>${FAP.has(p.id) ? '' : feelHTML(p)}${dealOf(p.id) ? '' : V.s === 'deal' || !room ? act : ''}${dealHTML(p)}${trialB}`;   // offers and answers only at the table
+  return `<div class="ptitle">Transfer</div><p>${when}</p>${staffVerdict(p)}${pcB}${room}<dl class="kv" style="max-width:520px"><dt>Club</dt><dd>${crest(p.club)}${esc(fullName(p.club))}</dd><dt>Value</dt><dd>${known(p) ? valueOf(p) : 'about ' + cash(roundFee(p.val * 1e6))}</dd><dt>Contract</dt><dd>${S.con[p.id] ? 'until 30.6.' + String(S.con[p.id].y).slice(2) : '-'}</dd>${esCl(p) ? `<dt>Release clause</dt><dd>${cash(esCl(p))} <span class="small dim">(meet it and ${esc(club(ownerC(p)).name)} cannot refuse)</span></dd>` : ''}<dt>Status</dt><dd>${({ tl: 'Transfer listed', loan: 'Available for loan', free: 'Free agent' })[aiList(p)] || 'Not for sale'}</dd>${wpNeeded(p) ? `<dt>Work permit</dt><dd>${wpHTML(p)}</dd>` : ''}</dl>${FAP.has(p.id) ? '' : feelHTML(p)}${dealOf(p.id) ? '' : V.s === 'deal' || !room ? act : ''}${dealHTML(p)}${trialB}`;   // offers and answers only at the table
 }
 function wireTransfer(p){
   document.querySelectorAll('[data-hv]').forEach(b => b.addEventListener('click', () => go(JSON.parse(b.dataset.hv))));
@@ -10243,7 +10245,7 @@ function autoTalk(stage){ const L = LIVE, M = L.M, w = whoDoes('talk'); if (w ==
 function oneTalk(stage, id, k){
   const L = LIVE, M = L.M, us = usSide(M), x = us.on.find(y => y.id === id), T = M.tr && M.tr[stage]; if (!x || !T) return;
   M.iw = M.iw || {}; const W = M.iw[stage] = M.iw[stage] || {}; if (W[id] || Object.keys(W).length >= 3) return;
-  const q = ps(id), rt = stage === 'pre' ? (recentRt(q) ?? 6.6) : clamp(6.3 + (us.rate[id] || 0), 1, 10), h = hid(x.p), booked = (us.ev[id] || {}).yc;
+  const q = ps(id), rt = stage === 'pre' ? (recentRt(q) ?? 6.6) : rtLive(us, id), h = hid(x.p), booked = (us.ev[id] || {}).yc;
   const base = { praise: rt >= 7 ? .02 : rt >= 6.5 ? .008 : -.006, enc: rt < 6.3 || x.p.age <= 21 ? .016 : .006, dem: rt < 6.2 ? .02 : rt < 6.8 ? .004 : -.012, calm: booked || h.prs <= 8 || h.tem <= 6 ? .016 : .002 }[k];
   const { r, w } = talkReact(x, base, L.tone || 'calm', stage + '1', k, 0);
   if (stage === 'pre') x.tp = clamp((x.tp || 0) + r, -.04, .05); else x.th = clamp((x.th || 0) + r, -.04, .05);
@@ -10258,7 +10260,7 @@ function talkUI(stage, opts){
   if (!T) return `<div class="talk"><div class="ovh"><span>${title}</span><span class="small dim">${opts.sub}</span></div><div class="tools" style="margin:4px 0"><span class="small dim">Tone</span><span class="seg" id="ttone">${TONES.map(([k, n]) => `<button data-v="${k}" class="${tone === k ? 'on' : ''}">${n}</button>`).join('')}</span></div><div class="talkb">${(stage === 'pre' ? PRE_TALKS : HT_TALKS).map(([k, n, q]) => `<button data-gtalk="${stage}|${k}"><b>${n}</b><span>"${q}"</span></button>`).join('')}</div></div>`;
   const W = (M.iw || {})[stage] || {}, left = 3 - Object.keys(W).length, Tt = (stage === 'pre' ? PRE_TALKS : HT_TALKS).find(t => t[0] === T.k);
   return `<div class="talk done"><div class="ovh"><span>${title}</span><span class="small dim">${T.by ? `${esc(T.by)}, ` : ''}${(TONES.find(t => t[0] === T.tone) || [, ''])[1].toLowerCase()}: "${esc(Tt ? Tt[2] : '')}"</span></div>
-    <table class="trt"><tbody>${T.list.map(([id, w, c, k]) => { const p = P.get(id), ev = us.ev[id] || {}, rt = clamp(6.3 + (us.rate[id] || 0), 1, 10), x = us.on.find(y => y.id === id);
+    <table class="trt"><tbody>${T.list.map(([id, w, c, k]) => { const p = P.get(id), ev = us.ev[id] || {}, rt = rtLive(us, id), x = us.on.find(y => y.id === id);
       // how he is playing: the rating so far, goals, assists, cards, legs left (at half-time; before kick-off his form)
       const how = stage === 'pre' ? `<span class="small dim">${recentRt(ps(id)) != null ? `form ${recentRt(ps(id)).toFixed(1)}` : ''}</span>` : `<b>${rt.toFixed(1)}</b>${ev.g ? ` ⚽${ev.g > 1 ? '×' + ev.g : ''}` : ''}${ev.a ? ` 🅰${ev.a > 1 ? '×' + ev.a : ''}` : ''}${ev.yc ? ' 🟨' : ''}${x ? ` <span class="small dim">${Math.round(x.e)}%</span>` : ''}`;
       return p ? `<tr><td><b>${esc(cmName(p.n))}</b></td><td class="r">${how}</td><td style="color:${c}">${w}</td><td class="r">${k ? `<span class="small dim">${(ONE_TALKS.find(t => t[0] === k) || [, ''])[1]}</span>` : left > 0 && us.on.some(x => x.id === id && !x.off) ? `<select class="dd sm" data-otalk="${stage}|${id}"><option value="">A word…</option>${ONE_TALKS.map(([k2, n]) => `<option value="${k2}">${n}</option>`).join('')}</select>` : ''}</td></tr>` : ''; }).join('')}</tbody></table>
@@ -10542,11 +10544,18 @@ function scrDeal(){
 const myOut = p => { const ln = (S.loans || {})[p.id]; return !!(ln && ln.from === me() && ln.to === p.club && p.club !== me()); };   // a man of yours out on loan
 const ownerC = p => { const ln = (S.loans || {})[p.id]; return ln && ln.to === p.club && ln.from && ln.from !== me() && club(ln.from) ? ln.from : p.club; };
 const loanedAt = p => ownerC(p) !== p.club;
+/* release clauses in Spain: every contract has one by law. The big clubs set them far out of reach (a billion euros for
+   their stars), the others at one to three times what the man is worth */
+function esCl(p){ if (!p || !p.club || loanedAt(p) || p.club === me()) return 0; const oc = ownerC(p), c = club(oc); if (!c || (c.ctry || 'ENG') !== 'ESP' || !leagueOf(oc)) return 0;
+  const q = c.q || 70, r = rng('cl' + p.id + '-' + (S.con[p.id] || {}).y)(), m = q >= 86 ? 6 + r * 6 : q >= 82 ? 1.8 + r * 1.5 : 1.2 + r * 1.2;
+  return Math.max(10e6, roundFee(Math.min(Math.max(p.val, 1) * 1e6 * m, q >= 86 ? 860e6 : 400e6) * MKI())); }   // (a billion euros at most)
 function answerBid(b, p){
   const oc = ownerC(p), riv = derbyOf(me(), oc), c = club(oc), ask = Math.round(askingPrice(p) * (riv ? 1.4 : 1) * relPrice(oc)); b.rd = (b.rd || 0) + 1; b.why = [];
   if (b.loan && loanedAt(p)){ b.st = 'no'; b.why.push(`He is on loan at ${club(p.club).name} already: ${c.name} cannot loan him out again this season.`); news('club', `${c.name} say no to a loan`, `${esc(c.name)} cannot loan <b>${esc(p.n)}</b> to you: he is already on loan at ${esc(club(p.club).name)}.`, { id: p.id }); return; }
   if (relOf(coachOf(p.club)) <= -5) b.why.push(`Their manager, ${coachOf(p.club)}, does not like you, and it shows in the price.`);
   if (b.loan) return answerLoan(b, p, c);
+  // a Spanish contract has a release clause, and a bid that meets it in cash cannot be refused
+  if (!b.swap && !b.inst && esCl(p) && (b.fee || 0) >= esCl(p)){ b.st = 'yes'; b.w = wageDemand(p); b.why.push(`You met the release clause in his contract, ${cash(esCl(p))}: ${c.name} cannot refuse.`); news('club', `${c.name} must accept`, `You have met the release clause in <b>${esc(p.n)}</b>'s contract, ${cash(esCl(p))}. ${esc(c.name)} cannot refuse it. Now it is up to him.`, { id: p.id }); return; }
   const sw = b.swap && P.get(b.swap);
   if (sw && !swapOK(sw, c)){ b.why.push(`They have no interest in ${sw.n} as part of the deal.`); b.swap = 0; }
   if (!loanedAt(p) && squadOf(p.club).length <= 18 && !b.swap){ b.st = 'no'; b.why.push('Their squad is too thin as it is.'); news('club', `${c.name} reject your bid`, `${esc(c.name)} will not sell <b>${esc(p.n)}</b>: their squad is too thin as it is.`, { id: p.id }); return; }
@@ -14667,7 +14676,7 @@ function asstNotes(M){
   /* the assistant at half time: what he sees, and for each point the exact change he would make (a setting, a man's
      instruction, a substitution), which you can make with one click or leave */
   const a = (S.staff || []).find(x => x.role === 'ass'), ju = a ? a.ju || 8 : 8, us = M.h === me() ? M.H : M.A, them = us === M.H ? M.A : M.H, d = us.goals - them.goals, t = us.t;
-  const rt = (s, id) => clamp(6.3 + (s.rate[id] || 0), 1, 10), nm = id => typeof id === 'number' ? `<span class="lk" data-lp="${id}">${esc(surname(P.get(id).n))}</span>` : esc(surname(P.get(id).n)), out = [];
+  const rt = (s, id) => rtLive(s, id), nm = id => typeof id === 'number' ? `<span class="lk" data-lp="${id}">${esc(surname(P.get(id).n))}</span>` : esc(surname(P.get(id).n)), out = [];
   const tot = (us.poss + them.poss) || 1, pos = Math.round(100 * us.poss / tot), on = us.on.filter(x => !x.off), subsLeft = 5 - (us.subs || 0);
   const set = (k, v, lab, L) => t[k] === v ? null : { k: 'set', key: k, v, lab: `${lab}: ${L[v]}`, was: L[t[k]] };   // a team setting, from what it is now
   const tog = (k, v, lab) => !!t[k] === v ? null : { k: 'tog', key: k, v, lab: `${lab}: ${v ? 'on' : 'off'}` };
@@ -14812,7 +14821,7 @@ function mPanel(){
   const pct = Math.round(100 * M.H.poss / Math.max(1, M.H.poss + M.A.poss));
   if (MTAB === 'report') return `${momentum(M)}<div class="cols2" style="margin-top:10px"><div><div class="ptitle">Incidents</div><div class="inc">${M.inc.map(x => `<div class="h">${x.side === 'h' ? icon(x.k) + incT(x) : ''}</div><div class="m">${x.l}'</div><div>${x.side === 'a' ? icon(x.k) + incT(x) : ''}</div>`).join('') || '<div></div><div class="m">-</div><div></div>'}</div></div><div><div class="ptitle">Commentary</div><div class="feed">${M.feed.slice().reverse().map(f => `<p class="${f.c} ${f.side === 'them' ? 'them' : ''}"><span class="m">${f.m ? f.m + "'" : ''}</span>${f.t}</p>`).join('')}</div></div></div>`;
   if (MTAB === 'stats') return statBars({ poss: [pct, 100 - pct], pas: [Math.round(100 * M.H.pc / Math.max(1, M.H.pa)), Math.round(100 * M.A.pc / Math.max(1, M.A.pa))], sh: [M.H.sh, M.A.sh], sot: [M.H.sot, M.A.sot], xg: [+(M.H.xg || 0).toFixed(1), +(M.A.xg || 0).toFixed(1)], cor: [M.H.corners, M.A.corners], fou: [M.H.fouls, M.A.fouls], off: [M.H.off, M.A.off], yc: [M.H.yc, M.A.yc], rc: [M.H.rc, M.A.rc] }, M.h, M.a);
-  if (MTAB === 'ratings'){ const col = s => { const ids = [...s.on.map(x => x.id), ...s.subbed.map(x => x[0])].filter((id, i, a) => a.indexOf(id) === i); return ids.map(id => { const v = shortSub(s, id, M) ? null : M.over ? s.rate[id] : clamp(6.3 + (s.rate[id] || 0), 1, 10), x = s.on.find(y => y.id === id); return `<div class="arow" data-dp="${id}"><span><span class="lk" data-lp="${id}">${esc(cmName(P.get(id).n))}</span> <span class="small yel">${x ? x.pos : 'off'}</span>${id === M.mom ? ' ★' : ''}</span><span class="av">${v ? v.toFixed(1) : '-'}</span></div>`; }).join(''); };
+  if (MTAB === 'ratings'){ const col = s => { const ids = [...s.on.map(x => x.id), ...s.subbed.map(x => x[0])].filter((id, i, a) => a.indexOf(id) === i); return ids.map(id => { const v = shortSub(s, id, M) ? null : M.over ? s.rate[id] : rtLive(s, id), x = s.on.find(y => y.id === id); return `<div class="arow" data-dp="${id}"><span><span class="lk" data-lp="${id}">${esc(cmName(P.get(id).n))}</span> <span class="small yel">${x ? x.pos : 'off'}</span>${id === M.mom ? ' ★' : ''}</span><span class="av">${v ? v.toFixed(1) : '-'}</span></div>`; }).join(''); };
     return `<div class="cols2"><div><div class="ptitle">${esc(club(M.h).name)}</div>${col(M.H)}</div><div><div class="ptitle">${esc(club(M.a).name)}</div>${col(M.A)}</div></div>`; }
   if (MTAB === 'zones'){ const cur = (M.half - 1) * 100 + M.min, z = from => { const L2 = M.zones.filter(([m, h]) => (h - 1) * 100 + m > from); const c = [0, 0, 0]; L2.forEach(([, , k]) => c[k]++); const t = Math.max(1, L2.length); return c.map(v => Math.round(100 * v / t)); };
     const show = (t, v) => `<div class="ptitle">${t}</div><div class="zones"><div>${v[0]}%<small>${esc(club(M.h).name)} half</small></div><div>${v[1]}%<small>Midfield</small></div><div>${v[2]}%<small>${esc(club(M.a).name)} half</small></div></div>`;
