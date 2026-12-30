@@ -12448,7 +12448,7 @@ const NDO = {
   mgcNo: () => { const g = mgcOf(); if (!g.off || g.ok) return 'That offer is no longer on the table.'; g.no = 1; return 'You have said no. Your contract ends this summer.'; },
   jobTake: cid => { if (!(S.jobOff || {})[cid] || !(S.vac || {})[cid]) return 'The job is no longer open.'; if (pendOf('job', x => x.c === cid)) return 'They have your answer already.'; const it = pendAdd('job', { c: cid }); return `You have said yes. ${club(cid).name} draw up the contract: done ${pendWhen(it)}.`; },
   jobNo: cid => { if (S.jobOff) delete S.jobOff[cid]; return 'You have turned the job down.'; },
-  dofTake: () => { if (S.dofOff !== S.season || S.mode) return 'The offer is no longer open.'; S.mode = 'dof'; S.dofOff = null; const r = rng(`hc-${S.date}`); S.hc = `${COACH_FIRST[Math.floor(r() * COACH_FIRST.length)]} ${COACH_LAST[Math.floor(r() * COACH_LAST.length)]}`; return `You have moved upstairs: ${S.hc} is the new head coach.`; },
+  dofTake: () => { if (S.dofOff !== S.season || S.mode) return 'The offer is no longer open.'; S.mode = 'dof'; S.dofOff = null; const r = rng(`hc-${S.seed}-${S.date}`); S.hc = `${COACH_FIRST[Math.floor(r() * COACH_FIRST.length)]} ${COACH_LAST[Math.floor(r() * COACH_LAST.length)]}`; return `You have moved upstairs: ${S.hc} is the new head coach.`; },
   dofNo: () => { S.dofOff = null; S.dofNo = S.season; return 'You stay in the dugout. The board will not ask again for a while.'; },
   oiClear: opp => { if (S.oi) delete S.oi[opp]; return 'The opposition instructions are cleared: set them yourself on the Tactics screen.'; },
   setUndo: prev => { const t = S.tac[me()]; if (t) t.set = prev; return 'The set pieces are back as they were.'; },
@@ -12800,7 +12800,7 @@ function ownerEnsure(){ if (S.owner && S.owner.club === me()) return; const r = 
   const t = q >= 84 ? ['investor', 'consortium', 'state'][Math.floor(r() * 3)] : q >= 74 ? ['investor', 'consortium', 'local'][Math.floor(r() * 3)] : ['local', 'consortium', 'trust'][Math.floor(r() * 3)];
   S.owner = { ...ownerMake(t, r), club: me() }; S.ownHist = []; }
 function ownerTakeover(force){
-  if (S.mode === 'owner') return; const r = rng(`tko-${S.date}`), old = S.owner, t = ['investor', 'consortium', 'local', 'state', 'strip', 'trust'][Math.floor(r() * (force ? 6 : 5))];
+  if (S.mode === 'owner') return; const r = rng(`tko-${S.seed}-${S.date}`), old = S.owner, t = ['investor', 'consortium', 'local', 'state', 'strip', 'trust'][Math.floor(r() * (force ? 6 : 5))];
   (S.ownHist = S.ownHist || []).push({ n: old.n, t: old.t, until: S.date }); S.owner = { ...ownerMake(t, r), club: me() };
   let what = '';
   if (t === 'investor' || t === 'state'){ const amt = Math.round((20 + r() * 60) * Math.max(.5, (club(me()).q - 60) / 20) * Math.min(1, Math.sqrt(lgWealth())) * 1e6 / 1e6) * 1e6;   /* what a buyer puts into a club in a poorer league is less */ S.fin.budget += amt; S.fin.bal += amt; S.conf = Math.max(0, S.conf - 6); what = `They have put ${cash(amt)} into the club, and they expect results.`; }
@@ -12898,7 +12898,7 @@ function wealthTab(){
 }
 function wealthWire(){
   document.querySelectorAll('[data-life]').forEach(b => b.addEventListener('click', () => { mgrBuy(b.dataset.life); save(); view(); }));
-  const d = $('#mdof'); if (d) d.addEventListener('click', () => { if (S.mode === 'dof'){ S.mode = null; news('board', 'Back in the dugout', 'You are back in charge of the team.'); } else { if (S.dofOff !== S.season) return; S.dofOff = null; S.mode = 'dof'; const r = rng(`hc-${S.date}`); S.hc = `${COACH_FIRST[Math.floor(r() * COACH_FIRST.length)]} ${COACH_LAST[Math.floor(r() * COACH_LAST.length)]}`; news('board', 'Director of football', `You have moved upstairs: <b>${esc(S.hc)}</b> is the new head coach. You run transfers, contracts and the staff.`); } save(); view(); });
+  const d = $('#mdof'); if (d) d.addEventListener('click', () => { if (S.mode === 'dof'){ S.mode = null; news('board', 'Back in the dugout', 'You are back in charge of the team.'); } else { if (S.dofOff !== S.season) return; S.dofOff = null; S.mode = 'dof'; const r = rng(`hc-${S.seed}-${S.date}`); S.hc = `${COACH_FIRST[Math.floor(r() * COACH_FIRST.length)]} ${COACH_LAST[Math.floor(r() * COACH_LAST.length)]}`; news('board', 'Director of football', `You have moved upstairs: <b>${esc(S.hc)}</b> is the new head coach. You run transfers, contracts and the staff.`); } save(); view(); });
   document.querySelectorAll('[data-buyc]').forEach(b => b.addEventListener('click', () => { const id = +b.dataset.buyc, cost = clubPrice(id) * .1; if ((S.mcash || 0) < cost) return; S.mcash -= cost;
     if (id !== me()) takeJob(id); S.mode = 'owner'; S.owner = { n: S.manager, t: 'you', w: 3, pat: 5, since: S.date, club: id }; (S.hist = S.hist || []).push({ d: S.date, c: id, t: 'Led a takeover: owner and manager' });
     news('board', 'You own the club', `You have led a takeover of ${esc(club(id).name)} for ${cash(clubPrice(id))}. Nobody can sack you now.`); save(); go({ s: 'manager', tab: 'wealth' }); }));
@@ -12922,8 +12922,8 @@ function evtAbroad(){ if (S.done || S.evt || !windowOpen() || !S.club) return; c
   S.evt = { k: 'abroad', id: p.id, x: null, d: S.date, fee, dn: dn.replace(/^the /, '') };
   news('club', `An offer from abroad for ${p.n}`, EVT.abroad.t(p) + ' It needs your answer.', { id: p.id, go: [{ l: 'Deal with it', v: { s: 'event', id: 'evt' } }] }); }
 function evtMonth(){
-  if (S.done || rng(`ev-${S.date}`)() > .32 || S.evt) return;
-  const r = rng(`evk-${S.date}`), sq = squadOf(me()).filter(p => !onLoan(p) && !ps(p.id).injD), k = ['night', 'row', 'leave', 'fans', 'fans', 'bet'][Math.floor(r() * 6)];
+  if (S.done || rng(`ev-${S.seed}-${S.date}`)() > .32 || S.evt) return;
+  const r = rng(`evk-${S.seed}-${S.date}`), sq = squadOf(me()).filter(p => !onLoan(p) && !ps(p.id).injD), k = ['night', 'row', 'leave', 'fans', 'fans', 'bet'][Math.floor(r() * 6)];
   if (!sq.length) return; const p = sq[Math.floor(r() * sq.length)];
   if (k === 'fans'){ const fine = Math.round((50 + r() * 200) * 1e3 / 1e4) * 1e4; S.fin.bal -= fine; S.conf = Math.max(0, S.conf - 1); news('board', 'Fined for the supporters', `Flares were thrown and supporters ran onto the pitch at a recent ${esc(club(me()).name)} match. The club have been fined ${cash(fine)}.`); return; }
   if (k === 'bet'){ if (r() > .3) return; const q = ps(p.id); q.sus = (q.sus || 0) + 6; q.mor = clamp(q.mor - 10, 15, 100); news('club', `${p.n} banned`, `<b>${esc(p.n)}</b> has been banned for six matches after an investigation into bets he placed on football.`, { id: p.id }); return; }

@@ -1955,3 +1955,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - More managers lose their jobs, closer to the real numbers in each league: a poor run of results is enough for a club in the bottom half, and in Serbia a club outside the top two is quicker still. Ligue 1 has a few more goals.
 - Moves out of the game's leagues pay what those leagues really pay: only the Saudi league spends a fortune, an MLS club about 25 million at most, Brazil about 30, Japan or Korea a few million. A star is no longer sold to the MLS for a hundred million, and the Saudi clubs take the big names only when they are near thirty.
 - Fouls by league, as in a real season: about 21 a game in England and Germany, 24 to 26 in France, Italy and Spain, more in Serbia, with the bookings to match.
+- Dressing-room events, takeovers and a few other surprises now fall on different days in each new game instead of on the same dates every time.
