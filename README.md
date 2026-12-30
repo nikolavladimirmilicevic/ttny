@@ -1946,3 +1946,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The TV money for the leagues whose deals are small: Ligue 1's fell apart in 2024, and the Super liga pays clubs a few hundred thousand. The match overview's key strip shows the best man on the pitch so far.
 - An old player without a club now and then goes home: to the club he came through or one he loves, if it will have him. A club with no manager on the list hires a man of its own country.
 - The Budgets panel says what a club of your size in your league usually spends in a summer, and the international break news says who flies back from further away.
+- The pre-match report starts with your own side when a starter is not fresh, with a button to have your assistant rest him for a fitter man from the bench.
