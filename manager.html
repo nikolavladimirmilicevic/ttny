@@ -3429,7 +3429,7 @@ function apply(M, kind){
   if ((M.h === me() || M.a === me()) && kind !== 'friendly') try { fanMatch(M, kind); socMatch(M); identMatch(M); if (M.spat){ const fine = M.stands ? 40000 : 15000; S.fin.bal -= fine; S.conf = Math.max(0, S.conf - (M.stands ? 2 : 1)); news('match', M.stands ? 'Sent to the stands' : 'Words with the other bench', `${M.stands ? 'You were sent to the stands' : 'You had words with the other bench'} against ${esc(club(M.h === me() ? M.a : M.h).name)}. The FA have fined you ${cash(fine)}.`); } for (const p of squadOf(me())){ const q = ps(p.id); if (q.injD > 0 || q.sus > 0) q.miss = (q.miss || 0) + 1; } } catch (e) { console.warn(e); }
   // the gate: your home matches fill the stadium by how the season is going; TV money for every match
   if (M.h === me() || M.a === me()){
-    const home = M.h === me(), c = club(me()), fill = clamp(.82 + (S.conf - 50) / 400 + ((S.fans ?? 60) - 60) / 300 + Math.random() * .08, .6, 1), price = (38 + (qBrand(c) - 70) * 2.2) * Math.max(.25, lgWealth() ** .85);   /* tickets abroad cost less than in England (Bayern's are cheap), more so than the TV money says */
+    const home = M.h === me(), c = club(me()), fill = clamp(.82 + (S.conf - 50) / 400 + ((S.fans ?? 60) - 60) / 300 + Math.random() * .08, .6, 1), price = (38 + (qBrand(c) - 70) * 2.2) * tixMul();   /* tickets abroad cost less than in England (Bayern's are cheap), more so than the TV money says */
     const gate = home ? Math.round((c.cap || 30000) * (S.capMul || 1) * (S.build && S.build.k !== 'none' ? .92 : 1) * (1 + ((S.fac || {}).ground || 0) * .07) * fill * price) : 0, tv = kind === 'eu' ? 0 : (1.9e6 + (kind === 'cup' ? .5e6 : 0)) * lgWealth();   // a Premier League game pays far more than a Serbian one
     { const rv = RVI(); S.fin.gate += gate * rv; S.fin.tv += tv * rv; S.fin.bal += (gate + tv) * rv; }   /* tickets and TV grow with the game's money, a little slower than transfer values (RVI) */
     // the crowd: grounds fill in the rich leagues; in the poorer ones a big stadium is half empty on an ordinary day (a
@@ -4671,7 +4671,7 @@ function finishFr(M, f){
   if (!M) M = playOut(newMatch(f.h, f.a, { cup: 'Friendly', date: f.d, noPens: true }));
   const x = summary(M); f.res = { s: x.s, w: x.w };
   if (f.tour){ f.res.g = f.fee; S.fin.spon = (S.fin.spon || 0) + f.fee; S.fin.bal += f.fee; }   /* a tour game: the organisers pay a fee */
-  else if (f.h === me()){ const c = club(me()), gate = Math.round((c.cap || 30000) * .5 * (20 + (c.q - 70) * 1.2) * Math.max(.25, Math.sqrt(lgWealth()))); f.res.g = gate;   /* tickets cost what they do in the country, as for league games */ S.fin.gate += gate; S.fin.bal += gate; }
+  else if (f.h === me()){ const c = club(me()), gate = Math.round((c.cap || 30000) * .5 * (20 + (c.q - 70) * 1.2) * Math.max(.25, Math.sqrt(lgWealth())) * tixMul() / Math.max(.25, lgWealth() ** .85)); f.res.g = gate;   /* tickets cost what they do in the country, as for league games */ S.fin.gate += gate; S.fin.bal += gate; }
   for (const s of [M.H, M.A]){ for (const y of s.on){ const q = ps(y.id); q.cond = clamp(q.cond - (100 - y.e) * .45, 35, 100); }
     for (const j of s.inj) ps(j.id).injD = Math.max(ps(j.id).injD, Math.round(j.d));
     // a friendly counts for positions too (the best place to try a man somewhere new): where he ended it and for how long
@@ -5533,7 +5533,7 @@ function newSeason(){
   if (S.vis && S.season > S.vis.to) S.vis = null; try { visEnsure(); } catch (e) { console.warn(e); }
   try { takeovers(); } catch (e) { console.warn(e); }
   const q = club(me()).q; S.fin.budget = Math.round(S.fin.budget * .5 + budBase(me()) * MKI() + Math.max(0, (S.fin.bal || 0) - Math.max(5e6, Math.max(5e7, (q - 60) * 6e6) * Math.sqrt(lgWealth()))) * .2);   // the reserve the board keeps scales with the league's money
-  S.fin.budget = Math.round(Math.min(S.fin.budget, Math.max(5e6, (S.fin.bal || 0) + 3e7 * Math.sqrt(lgWealth()))));   // never far beyond the money in the bank: a club short of cash gets a smaller budget   // money in the bank beyond a safe reserve: a fifth of it goes to the transfer budget, so a rich club does not sit on its cash
+  S.fin.budget = Math.round(Math.min(S.fin.budget, Math.max(5e6, (S.fin.bal || 0) + 3e7 * Math.sqrt(lgWealth())), budBase(me()) * MKI() * 2));   // and no more than twice what a club of its size in its league spends (the board keeps the rest)   // never far beyond the money in the bank: a club short of cash gets a smaller budget   // money in the bank beyond a safe reserve: a fifth of it goes to the transfer budget, so a rich club does not sit on its cash
   { const L = S.fin.last || {}, inc = (L.gate || 0) + (L.tv || 0) + (L.spon || 0), t = inc * (S.fin.bal > inc ? .72 : .62) / 52;   /* the board's wage budget for the new season: about three fifths of what the club took in (more with money in the bank), following the bill only up to a quarter above that */
     S.fin.wageB = Math.round((inc > 0 ? Math.max(t, Math.min(wageBill() * 1.04, t * 1.25)) : Math.max(wageBill() * 1.04, (S.fin.wageB || 0) * (S.fin.bal > 0 ? 1.03 : .97))) / 1000) * 1000; }
   for (const id of ids) S.tac[id] = id === me() ? Object.assign(S.tac[id], bestXI(id, S.tac[id].form, false, judge(), S.tac[id].shape && S.tac[id].shape.length === 11 ? S.tac[id].shape : undefined)) : autoTactic(id);
@@ -8558,6 +8558,11 @@ function askingPrice(p){
    2025 and 2026 windows): about £185m at a Manchester City, £80m at a Bournemouth, £100m at Real Madrid, £35m at a
    Betis or a Freiburg, £150m at Paris, £25m at Lens, £12m at Torino, £10m at Crvena zvezda, £4m at Partizan. Rising by
    about a fifth with every point of the club's level, from a figure set by the league */
+/* what a ticket brings in, by country, against an English one: from the clubs' matchday income over their crowds
+   (Deloitte's money league and the clubs' accounts): Spain and Italy sell their season tickets cheap, Germany has its
+   standing terraces, Serbia's tickets cost a few pounds */
+const MK_TIX = { ENG: 1, ESP: .45, ITA: .5, GER: .7, FRA: .55, SRB: .25 };
+const tixMul = cid => { const id = cid ?? me(), k = club(id).ctry || 'ENG', old = Math.max(.25, lgWealth(id) ** .85); return MK_TIX[k] == null ? old : leagueOf(id) ? MK_TIX[k] : Math.min(old, MK_TIX[k]); };
 const MK_BUD = { ENG: 85, FRA: 38, ITA: 31, GER: 31, ESP: 23, SRB: 24 };
 function budBase(cid){ const c = club(cid), q = c.q || 70, k = MK_BUD[c.ctry || 'ENG'];
   if (k == null) return Math.max(12, (q - 70) * 9) * 1e6 * Math.sqrt(lgWealth(cid));
