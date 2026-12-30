@@ -1957,3 +1957,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Fouls by league, as in a real season: about 21 a game in England and Germany, 24 to 26 in France, Italy and Spain, more in Serbia, with the bookings to match.
 - Dressing-room events, takeovers and a few other surprises now fall on different days in each new game instead of on the same dates every time.
 - When one of your men is injured in a live match, the tactics screen now shows your assistant's choice for his place, with a button to make the change at once.
+- The league in numbers also shows shots and fouls a game.
