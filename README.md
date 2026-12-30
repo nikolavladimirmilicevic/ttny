@@ -1965,4 +1965,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Who leaves for which league outside the game is closer to life: the MLS and Liga MX take Europeans past thirty (and their own a little sooner), Brazilians and Argentines go home late in their careers, and Turkey and Greece, new destinations, take men from the middle of theirs. Christian Pulisic no longer leaves Milan for the MLS at 27.
 - Fixed: holding the same team meeting twice could stop the game with an error. A talk repeated within a month now counts for half, as intended.
 - Fixed: a young man a club signed from its own lower divisions (a made-up one) sometimes never arrived and was left without a club.
-- Fixed: the boys of the youth intake are now in the squad lists from the day of the intake.
+- The boys of the youth intake are in the squad lists from the day of the intake (a step that was skipped by mistake is back).
