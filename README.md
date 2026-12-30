@@ -1909,3 +1909,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Players signed from the lower divisions or from outside the game's leagues are priced like it (a few million at most from the lower divisions) and are no longer stars: a big club looks for a starter in the big leagues.
 - A club whose league has too few of its own players now looks for one of the country's men at another club of the game when it needs a starter, and a club selling a man of its own country mostly sells him at home.
 - Deadline day follows the league too: the clubs around you do as much late business as their league really does (a Premier League deadline day is busier than a LaLiga one), lean towards the players their league is made of and pay a little over value. Until now the deadline days alone made your own league sign far more foreigners than the others.
+- Clubs abroad ask an English club about an eighth more for a player, as the Premier League pays the most. Italian clubs loan their young players out the most, then the Spanish and Serbian ones.
+- Transfers, By League: the share of foreigners now also shows what it was at the start of the game.
