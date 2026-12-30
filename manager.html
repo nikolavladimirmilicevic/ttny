@@ -1352,7 +1352,8 @@ function nextBanKind(){ if (LIVE && LIVE.M) return isEuComp(LIVE.M.cup) ? 'eu' :
   let v = 'dom'; try { const nx = fixtureRows(me()).find(x => x.m && !x.rr && x.date >= S.date && x.comp !== 'Friendly'); if (nx && isEuComp(nx.comp)) v = 'eu'; } catch (e) {}
   NBK = { k: key, v }; return v; }
 const banOf = (x, k) => (k || BANK || nextBanKind()) === 'eu' ? (x.esus || 0) : (x.sus || 0);
-const avail = id => { const x = ps(id); if (CTX) return !x.injD; return !x.injD && !banOf(x) && !onLoan(P.get(id)) && !(x.away && S && S.date <= x.away); };
+const ntGone = x => { if (!(x.away && S && S.date <= x.away)) return false; if (!x.awayA){ const w = intlWindows(S.season).find(W => W[1] === x.away); if (w) x.awayA = w[0]; } return !(x.awayA && S.date <= x.awayA); };   // away with his country: from the day after the window opens (a club game on its first day, a Monday in Serie A, is still his)
+const avail = id => { const x = ps(id); if (CTX) return !x.injD; return !x.injD && !banOf(x) && !onLoan(P.get(id)) && !ntGone(x); };
 // for picking your side: a man away with his country who is back before your next game counts as there for it
 const nextDay = () => { try { const r = fixtureRowsCache().find(x => x.m && !x.rr && x.date >= S.date); return r ? r.date : null; } catch (e) { return null; } };
 const availFor = (id, cid) => { if (avail(id)) return true; if (cid !== me() || CTX) return false; const x = ps(id), nd = nextDay();
@@ -2325,16 +2326,17 @@ function intlTick(){
       news('club', 'International break', `The league stopped from ${fmtDate(a)} to ${fmtDate(b)} for ${n} international matches.${mine.length ? ` Away with their countries: ${mine.map(p => `${flag(p.nat)}<b>${esc(p.n)}</b>`).join(', ')}.` : ''}`);
       S.intl[key] = 'away';
     }
+    if (S.date >= a && S.date <= b && S.intl[key] === 'away' && !(S.awFx || {})[key]){ (S.awFx = S.awFx || {})[key] = 1; for (const p of D.players){ const q = S.pl[p.id]; if (q && q.away === b && !q.awayA) q.awayA = a; } }   // a save from before: they report after the first day too
     if (S.date >= a && S.date <= b && !S.intl[key]){
       S.intl[key] = 'away'; ntTick(); const ids = callUps(a, b); (S.intlIds = S.intlIds || {})[key] = [...ids].filter(id => D.players.some(p => p.id === id)); const L = D.players.filter(p => ids.has(p.id)), mine = L.filter(p => p.club === me());
-      for (const p of L) ps(p.id).away = b;
+      for (const p of L){ const q = ps(p.id); q.away = b; q.awayA = a; }
       news('club', 'International break', `The league stops until ${fmtDate(b)} for ${n} international matches.${mine.length ? ` ${mine.length} of your players are called up:${(G => `<table class="ntcall"><tbody>${[...G].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([nat, L]) => `<tr><td>${flag(nat)}<b>${esc(nat)}</b></td><td>${L.map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`).join(', ')}</td></tr>`).join('')}</tbody></table>`)(mine.reduce((m, p) => (m.get(p.nat) || m.set(p.nat, []).get(p.nat)).push(p) && m, new Map()))}` : ''}`);
     }
     if (S.date > b && S.intl[key] !== 'back'){
       if (!S.intl[key]){ S.intl[key] = 'back'; continue; }   // a window that passed before this game (or this save) began
       S.intl[key] = 'back'; const hurt = [];
       const back = new Set((S.intlIds || {})[key] || D.players.filter(x => x.nt).map(x => x.id)); ntTick(); ntReport(a, b);
-      for (const p of D.players.filter(x => back.has(x.id))){ const q = ps(p.id); q.away = null;
+      for (const p of D.players.filter(x => back.has(x.id))){ const q = ps(p.id); q.away = null; q.awayA = null;
         const r = rng(`intl-${p.id}-${a}`); q.cond = Math.max(55, q.cond - 6 - Math.round(r() * 10));
         if (r() < .02 * n / 2 && !q.injD){ q.injD = 7 + Math.floor(r() * 24); if (p.club === me()){ hurt.push(p); q.told = 1; } } }
       for (const p of hurt) news('injury', `${p.n} hurt on international duty`, `<b>${esc(p.n)}</b> picked up an injury with ${esc(p.nat)} and is out for about ${Math.ceil(injEst(p) / 7)} week${ps(p.id).injD > 7 ? 's' : ''}.`);
@@ -3691,7 +3693,7 @@ const clubLimF = p => { const lim = id => { const c = id && club(id); return c ?
 function trainWeek(wk){
   const keys = Object.keys(ATTR_NAME), reg = trainReg(), AW = awayClubs();
   for (const p of D.players.concat((D.pool || []).filter(x => AW.has(x.club)))){ const q = ps(p.id), rr = rng(`${S.seed}-${p.id}-${wk}`), age = p.age, mine = p.club === me(), gk = p.prim === 'GK';
-    if (q.away && S.date <= q.away) continue;   // with his country
+    if (ntGone(q)) continue;   // with his country
     const grow = age <= 19 ? .6 : age <= 21 ? .4 : age <= 24 ? .2 : age <= 26 ? .06 : age <= 27 ? .02 : age <= 29 ? -.04 : age <= 31 ? -.28 : age <= 33 ? -.5 : -.7;   /* a year at 30 or 31 costs about a point, at 32 or 33 about two (pace and stamina first): men in their thirties had held their level for years */
     // the nearer the top, the slower the climb: a youngster at 81 still grows, at 90 at half the pace, past 94 hardly at all
     const top = (grow > 0 ? clamp((97 - ovrNow(p)) / 18, .06, 2) : 1) * (grow > 0 && !mine ? clubLimF(p) : 1);   /* and the further below, the quicker: a 16-year-old at 55 has a lot to learn and learns it fast */
@@ -6752,7 +6754,7 @@ function playerFlags(p){
   if (q.mor < 35) out.push(`<span data-tp="${p.id}:talk" class="tag" title="Unhappy">Unh</span>`);
   if (p.club === me() && q.req !== S.season && concerns(p).length) out.push(`<span data-tp="${p.id}:talk" class="tag" title="Wants a word with you (his Talk screen)">Wrd</span>`);
   if (q.req === S.season) out.push(`<span data-tp="${p.id}:tr" class="tag" title="Transfer request">Req</span>`);
-  if (q.away && S.date <= q.away) out.push(`<span data-tp="${p.id}:inj" class="tag" title="With his national team">Int</span>`);
+  if (ntGone(q)) out.push(`<span data-tp="${p.id}:inj" class="tag" title="With his national team">Int</span>`);
   if (onLoan(p)) out.push(`<span data-tp="${p.id}:con" class="tag" title="On loan until the summer">Loan</span><span class="lo">${esc(p.lo)}</span>`);
   if (S.con[p.id] && S.con[p.id].y <= S.season + 1) out.push(`<span data-tp="${p.id}:con" class="tag" title="Contract expires at the end of the season">Ctr</span>`);
   { const so = (S.offers || []).find(o => o.id === p.id && o.st === 'pre'); if (so && p.club === me()) out.push(`<span data-tp="${p.id}:tr" class="tag" title="Sold: he joins ${esc(club(so.from).name)} on ${fmtDate(so.preD)}">Sold</span>`); }
@@ -6979,7 +6981,7 @@ function previewHTML(h, a, o){
   const warn = [];
   if (mine){ for (const pl of sides[me()].places){ if (!pl.p){ warn.push(['bad', `Nobody at ${pl.code}.`]); continue; }
     const n = esc(cmName(pl.p.n));
-    const q = ps(pl.id), intl = q.away && S.date <= q.away && !q.injD && !banOf(q) && !onLoan(pl.p), dd = o.date || (nextFixture(me()) || {}).date;
+    const q = ps(pl.id), intl = ntGone(q) && !q.injD && !banOf(q) && !onLoan(pl.p), dd = o.date || (nextFixture(me()) || {}).date;
     if (!o.M && intl){ if (!dd || q.away >= dd) warn.push(['bad', `${n} is away with his national team until ${shortDate(q.away)}.`]); }
     else if (!o.M && !avail(pl.id)) warn.push(['bad', `${n} is ${q.sus ? 'suspended' : onLoan(pl.p) ? 'away on loan' : 'injured'}.`]);
     else if (pl.e < 75) warn.push(['warn', `${n} is tired (${Math.round(pl.e)}%).`]);
@@ -7218,7 +7220,7 @@ function clubOverview(cid, o){
     .filter(([t]) => enough || !['Most games', 'Top scorer', 'Most assists', 'Best average'].includes(t))
     .map(([t, p, f, note]) => note ? `<tr><td colspan="3" class="small dim">${note}</td></tr>` : `<tr><td class="small dim">${t}</td><td>${p ? `<b class="lk" data-lp="${p.id}">${esc(cmName(p.n))}</b> <span class="small dim">${p.prim}</span>` : '<span class="dim">-</span>'}</td><td class="r yel" style="white-space:nowrap">${p ? f(p) : ''}</td></tr>`).join('');
   // the injured and the suspended one by one; the men away with their countries in one line (a break takes half the squad)
-  const intlL = sq.filter(p => { const x = q(p); return !x.injD && !banOf(x) && x.away && S.date <= x.away; });
+  const intlL = sq.filter(p => { const x = q(p); return !x.injD && !banOf(x) && ntGone(x); });
   const out = sq.filter(p => { const x = q(p); return x.injD || x.sus || x.esus; }).map(p => { const x = q(p); return `<tr><td><b class="lk" data-lp="${p.id}">${esc(cmName(p.n))}</b></td><td class="r small">${x.injD ? `<span class="tag inj" data-tp="${p.id}:inj">Inj</span> ${Math.ceil(injEst(p) / 7)} wk` : `<span class="tag sus" data-tp="${p.id}:inj">Sus</span> ${[x.sus ? `${x.sus} league/cup` : "", x.esus ? `${x.esus} Europe` : ""].filter(Boolean).join(", ")}`}</td></tr>`; }).join('')
     + (intlL.length && !(mine && intlWindows(S.season).some(w => w[1] >= S.date)) ? `<tr><td colspan="2" class="small" style="white-space:normal"><span class="tag">Int</span> ${intlL.length} away with their national teams: ${intlL.map(p => `<span class="lk" data-lp="${p.id}">${esc(surname(p.n))}</span>`).join(', ')}</td></tr>` : '');
   const nm = c.name, since = `${S.season}-06-01`;
@@ -14231,7 +14233,7 @@ function scrHome(){
   const topSc = sq.filter(p => q(p).g).sort((a, b) => q(b).g - q(a).g)[0], inForm = sq.filter(p => avgR(p)).sort((a, b) => avgR(b) - avgR(a))[0];
   const inj = sq.filter(p => q(p).injD).length, unh = sq.filter(p => (q(p).mor ?? 65) < 35).length, mor = sq.length ? sq.reduce((t, p) => t + (q(p).mor ?? 65), 0) / sq.length : 65, exp = sq.filter(p => S.con[p.id] && S.con[p.id].y <= S.season + 1).length;
   try { visEnsure(); } catch (e) {}   // the board's vision news first, so the inbox count below includes it
-  const away = sq.filter(p => q(p).away && S.date <= q(p).away).length, un = S.news.filter(n => n.n).length, acts = pendingActs(), J = S.ntJob;
+  const away = sq.filter(p => ntGone(q(p))).length, un = S.news.filter(n => n.n).length, acts = pendingActs(), J = S.ntJob;
   const box = (t, inner, more) => inner ? `<div class="ovc"><div class="ovh"><span>${t}</span>${more || ''}</div>${inner}</div>` : '', lnk = (v, l) => `<button class="lnk" data-hv='${JSON.stringify(v)}'>${l}</button>`;
   const opp = x => x.m.h === cid ? x.m.a : x.m.h;
   // the hero: you, the job, the numbers that sum you up

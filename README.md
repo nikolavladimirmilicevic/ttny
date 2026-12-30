@@ -1927,3 +1927,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Match ratings are on the same scale for every role: a centre-back used to average a third of a point under a striker and almost never got an 8.
 - A player who has been at his club for three years or more, or came through it, now likes his own club, and a long servant keeps a soft spot only for his first club besides.
 - The squad list sorted by position follows a player's new main position when it changes.
+- Players called up by their countries now leave the day after an international window opens, so a club game on its first day (a Monday in Serie A, say) is played with them.
