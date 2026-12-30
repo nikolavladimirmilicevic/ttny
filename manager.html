@@ -7112,6 +7112,11 @@ function oppReport(f){
   const pick = !seen ? 'none' : L.att >= 3 && danger ? 'danger' : L.def <= 1 ? 'att' : L.fair >= 3 || L.bair <= 1 ? 'sp' : L.att >= 2 ? 'shape' : 'att';
   return { opp, home, L, T, U, seen, ju, a, t, res, rows, band, nInc, scorer, maker, rated, danger, absent, adv: adv.slice(0, 5), pick, rec, gf, ga, wdl, pl, cond };
 }
+// what each piece of pre-match advice changes, as the button says it: the setting, and what it is now
+function advLab(x, t){ const now = v => v != null ? ` (now ${v})` : '';
+  return ({ direct: `Passing: ${PASS[1]}${now(PASS[t.pass])}`, long: `Passing: ${PASS[3]}${now(PASS[t.pass])}`, counter: 'Counter-attack on, pressing off', press: 'Pressing on, counter-attack off',
+    defend: `Mentality: ${MENT[Math.min(t.men, 1)]}${now(MENT[t.men])}`, attack: `Mentality: ${MENT[Math.max(t.men, 3)]}${now(MENT[t.men])}`, hard: `Tackling: ${TACK[2]}${now(TACK[t.tack])}`, easy: `Tackling: ${TACK[1]}${now(TACK[t.tack])}`,
+    mark: `${surname((P.get(x.id) || { n: '' }).n)}: man marking` })[x.k] || 'Apply'; }
 const ADV_DO = { direct: t => { t.pass = 1; }, long: t => { t.pass = 3; }, counter: t => { t.counter = true; t.press = false; }, press: t => { t.press = true; t.counter = false; },
   defend: t => { t.men = Math.min(t.men, 1); }, attack: t => { t.men = Math.max(t.men, 3); t.mbb = false; }, hard: t => { t.tack = 2; }, easy: t => { t.tack = 1; },
   mark: (t, x) => { t.pi = t.pi || {}; t.pi[x.id] = { ...(t.pi[x.id] || {}), mark: 1 }; } };
@@ -7130,7 +7135,7 @@ function oppReportHTML(f){
   const men = `<dl class="kv">${R.danger && R.seen ? `<dt>Danger man</dt><dd>${R.pl(R.danger.p)} <span class="small yel">${R.danger.pos}</span></dd>` : ''}${R.scorer ? `<dt>Top scorer</dt><dd>${R.pl(R.scorer)} (${(S.pl[R.scorer.id] || {}).g})</dd>` : ''}${R.maker ? `<dt>Most assists</dt><dd>${R.pl(R.maker)} (${(S.pl[R.maker.id] || {}).a})</dd>` : ''}${R.rated ? `<dt>In form</dt><dd>${R.pl(R.rated)}</dd>` : ''}<dt>Missing</dt><dd>${R.absent.length ? R.absent.map(p => `${R.pl(p)} <span class="small dim">(${(S.pl[p.id] || {}).sus ? 'banned' : 'injured'})</span>`).join(', ') : 'Nobody who matters'}</dd></dl>`;
   const vs = (n, k1, k2) => { const x = R.U[k1] - R.T[k2] + (rng(`ov-${k1}-${k2}-${S.date}`)() * 2 - 1) * assSpread() * .35, w = x > 2.5 ? ['We have the edge', 'var(--win)'] : x < -2.5 ? ['They have the edge', 'var(--loss)'] : ['Even', 'inherit']; return `<dt>${n}</dt><dd style="color:${w[1]}">${w[0]}</dd>`; };
   const match = R.seen ? `<dl class="kv">${vs('Our attack v their defence', 'att', 'def')}${vs('Our defence v their attack', 'def', 'att')}${vs('Midfield', 'mid', 'mid')}${vs('Our pace v their back line', 'fpace', 'bpace')}${vs('In the air, at their end', 'fair', 'bair')}${vs('Goalkeepers', 'gk', 'gk')}</dl>` : '<p class="dim">Not without a scout report.</p>';
-  const advH = R.adv.length ? `<ul class="oradv">${R.adv.map((x, i) => `<li><span>${x.t}</span>${x.k ? (x.ok ? '<span class="small" style="color:var(--win)">In your tactics</span>' : `<button class="btn sm" data-adv="${i}">Apply</button>`) : ''}</li>`).join('')}</ul>` : `<p class="dim">${R.seen ? 'Nothing special: play our own game.' : 'He cannot say much until a scout has seen them.'}</p>`;
+  const advH = R.adv.length ? `<ul class="oradv">${R.adv.map((x, i) => `<li><span>${x.t}</span>${x.k ? (x.ok ? '<span class="small" style="color:var(--win)">In your tactics</span>' : `<button class="btn sm" data-adv="${i}" title="Put it into your tactics">${esc(advLab(x, S.tac[me()]))}</button>`) : ''}</li>`).join('')}</ul>` : `<p class="dim">${R.seen ? 'Nothing special: play our own game.' : 'He cannot say much until a scout has seen them.'}</p>`;
   const cur = prepNow();
   const prep = `<p class="small dim">One focus for the days before the match. It counts for a little on the day, more where it meets their real threat.</p><div class="orprep">${PREPS.map(([k, n, x]) => `<button data-prep="${k}" class="${cur === k ? 'on' : ''}"><b>${n}${k === R.pick ? ' <span class="tag">Assistant\'s pick</span>' : ''}</b><span class="small">${k === 'danger' && R.danger && R.seen ? `${esc(R.danger.p.n)}: ` : ''}${x}</span></button>`).join('')}</div>`;
   return { R, html: `<p class="c">Report by ${by}, on <span class="lk" data-lc="${opp}">${esc(club(opp).name)}</span>, ${R.home ? 'at home' : 'away'}, ${fmtDate(f.date, true)} (${esc(String(f.comp).replace(/<[^>]+>/g, ''))}).${R.seen ? '' : ' <span class="yel">Partial: not scouted.</span>'}</p>
@@ -14675,7 +14680,8 @@ function teamTalk(k){
 function asstNotes(M){
   /* the assistant at half time: what he sees, and for each point the exact change he would make (a setting, a man's
      instruction, a substitution), which you can make with one click or leave */
-  const a = (S.staff || []).find(x => x.role === 'ass'), ju = a ? a.ju || 8 : 8, us = M.h === me() ? M.H : M.A, them = us === M.H ? M.A : M.H, d = us.goals - them.goals, t = us.t;
+  const a = (S.staff || []).find(x => x.role === 'ass'), ju = a ? a.ju || 8 : 8, us = M.h === me() ? M.H : M.A, them = us === M.H ? M.A : M.H, t = us.t;
+  const agg = M.agg ? (M.h === me() ? M.agg[0] - M.agg[1] : M.agg[1] - M.agg[0]) : 0, d = us.goals - them.goals + agg;   // a second leg: what counts is the tie
   const rt = (s, id) => rtLive(s, id), nm = id => typeof id === 'number' ? `<span class="lk" data-lp="${id}">${esc(surname(P.get(id).n))}</span>` : esc(surname(P.get(id).n)), out = [];
   const tot = (us.poss + them.poss) || 1, pos = Math.round(100 * us.poss / tot), on = us.on.filter(x => !x.off), subsLeft = 5 - (us.subs || 0);
   const set = (k, v, lab, L) => t[k] === v ? null : { k: 'set', key: k, v, lab: `${lab}: ${L[v]}`, was: L[t[k]] };   // a team setting, from what it is now
@@ -14684,6 +14690,7 @@ function asstNotes(M){
   const subFor = (x, attack) => { if (subsLeft <= 0) return null; const role = ROLE[x.pos], B = bench().map(p => [p, fitIn(p, x.pos) + (attack && ['ST', 'W', 'AM'].includes(ROLE[p.prim]) ? 2 : 0)]).sort((a0, b0) => b0[1] - a0[1]);
     const b = B[0]; if (!b || b[1] < fitIn(x.p, x.pos) - 3) return null; return { k: 'sub', out: x.id, on: b[0].id, lab: `${surname(b[0].n)} on for ${surname(x.p.n)}`, role }; };
   const push = (w, txt, ...acts) => out.push([w, txt, acts.filter(Boolean)]);
+  if (M.agg){ const ga = d, need = -ga; push(7, ga > 0 ? `We are ${ga} up on aggregate: forty-five minutes from going through.` : ga === 0 ? `Level on aggregate: one goal decides it, or extra time.` : `We are ${need} down on aggregate: ${need === 1 ? 'one goal takes it to extra time, two win it' : `we need ${need} to take it to extra time and ${need + 1} to win it`}.`); }
   // the game as a whole: the approach
   if (d < 0 && us.sh <= them.sh){ const fw = on.filter(x => ['ST', 'W', 'AM'].includes(ROLE[x.pos])).sort((x, y) => rt(us, x.id) - rt(us, y.id))[0];
     push(6, `We are behind and not creating enough (${us.sh} shots to their ${them.sh}).${t.men < 4 ? ` Mentality up to ${MENT[Math.min(4, Math.max(3, t.men + 1))]} (it is ${MENT[t.men]})` : ' We are as attacking as we can be'}${t.pass !== 1 ? ', and direct passing to get it forward quicker' : ''}${fw && rt(us, fw.id) < 6.5 && subFor(fw, true) ? ', and fresh legs up front' : ''}.`,
@@ -14692,8 +14699,8 @@ function asstNotes(M){
   else if (d > 0 && them.sh > us.sh + 3) push(6, `We are ahead, but they are pushing (${them.sh} shots to our ${us.sh}). Mentality down to ${MENT[Math.max(1, t.men - 1)]}${t.press ? ', pressing off to keep the shape' : ''}${!t.counter ? ', and hit them on the counter' : ''}.`,
       set('men', Math.max(1, Math.min(t.men - 1, 2)), 'Mentality', MENT), t.press ? tog('press', false, 'Pressing') : null, tog('counter', true, 'Counter-attack'));
   else if (d > 0) push(3, `Good half. Keep it as it is.`);
-  else if (us.sh > them.sh + 3) push(4, `Level, but we are on top (${us.sh} shots to ${them.sh}). One more push: ${MENT[Math.min(4, t.men + 1)]}.`, set('men', Math.min(4, t.men + 1), 'Mentality', MENT));
-  else if (them.sh > us.sh + 3) push(4, `Level, and they are the better side so far (${them.sh} shots to our ${us.sh}). Tighter: ${MENT[Math.max(1, t.men - 1)]}.`, set('men', Math.max(1, t.men - 1), 'Mentality', MENT));
+  else if (us.sh > them.sh + 3) push(4, `Level, but we are on top (${us.sh} shots to ${them.sh}).${t.men < 4 ? ` One more push: ${MENT[t.men + 1]}.` : ' Keep at them, the goal will come.'}`, t.men < 4 ? set('men', t.men + 1, 'Mentality', MENT) : null);
+  else if (them.sh > us.sh + 3) push(4, `Level, and they are the better side so far (${them.sh} shots to our ${us.sh}).${t.men > 1 ? ` Tighter: ${MENT[t.men - 1]}.` : ' We are as tight as we can be: get through it.'}`, t.men > 1 ? set('men', t.men - 1, 'Mentality', MENT) : null);
   else push(2, `An even half. Small things will decide it.`);
   // the ball
   if (pos <= 42 && d <= 0 && (!t.press || t.counter)) push(4, `They are keeping the ball (${100 - pos}%). Press them higher.`, tog('press', true, 'Pressing'), t.counter ? tog('counter', false, 'Counter-attack') : null);
