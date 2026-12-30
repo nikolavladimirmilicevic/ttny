@@ -950,6 +950,7 @@ body,.pane{background-image:var(--bgart,none);background-repeat:no-repeat;backgr
 .mov.mov2 .mben{margin-top:0}.mov.mov2 .mbl{grid-template-columns:1fr}
 @media(max-width:1100px){.mov.mov2>.mov-p{grid-template-columns:minmax(0,1fr)}.mov.mov2 .pitch.mini{max-width:340px;margin:0 auto;width:100%}.mov.mov2 .mbl{grid-template-columns:1fr 1fr}}
 @media(max-width:700px){.mnow{height:auto!important}.mnow .big{height:auto!important;min-height:84px!important}.mrec{height:auto!important}.mrec p{flex:none!important;height:auto!important;min-height:34px}.mov.mov2 .pitch.mini{max-width:300px}}
+.subtip{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;padding:7px 10px;background:var(--panel-2);border-left:3px solid var(--amber,#D8AE3E);border-radius:2px;font-size:13px}
 </style>
 </head><body>
 <div id="app"><p class="loading">Loading…</p></div>
@@ -14535,7 +14536,7 @@ function viewMatch(){
   else if (MTAB === 'overview') panelBody = `${talkPanel()}
     <div class="mnow"><div class="big ${bigCls} ${last.c === 'goal' ? 'gcol' : ''} ${fresh ? (last.c === 'red' ? 'rfl' : 'gfl') : ''}" style="${gst || comSt(last)}${fresh ? fd : ''};font-size:${(() => { const n = String(last.t || '').replace(/<[^>]+>/g, '').length; return n > 150 ? 14 : n > 110 ? 15.5 : n > 70 ? 17 : 19; })()}px" id="now">${fresh ? `<span class="bban">${last.c === 'red' ? 'RED CARD' : M.half === 5 && M.so ? `SCORED &nbsp;${M.so.h}–${M.so.a}` : `GOAL &nbsp;${M.H.goals}–${M.A.goals}`}</span>` : ''}<span>${last.m ? `${last.m}' &nbsp;` : ''}${last.t}</span></div>
     <div class="mrec">${M.feed.slice(-4, -1).reverse().map(f => `<p class="${comCls(f)}" style="${comSt(f) || (f.cid != null && f.c === 'goal' ? `--k1:${kitOf(f.cid)[0]}` : '')}"><span class="m">${f.m ? f.m + "'" : ''}</span><span>${f.t}</span></p>`).join('') || '<p class="calm mempty"><span class="dim">The commentary runs here.</span></p>'}</div></div>
-    ${liveKeys(M, p5)}
+    ${liveSubTip(M)}${liveKeys(M, p5)}
     ${momentum(M)}
     <div class="mov mov2">${livePitch(M, M.H)}${livePitch(M, M.A)}</div>
     <div class="mfoot"><div class="minfo"><span>Referee <b class="lk" data-lrf="${esc(M.ref.n)}">${esc(M.ref.n)}</b></span><span>Attendance <b>${(M.att || 0).toLocaleString('en-GB')}</b></span><span>${esc(M.weather)}, <b>${M.temp}°C</b></span></div>${liveScores()}</div>`;
@@ -14677,18 +14678,26 @@ function teamTalk(k){
 }
 /* the assistant's word at half-time: what he sees in the first half, the better his Judging Ability the more he sees
    (two notes from a poor judge, four from a good one); a pointer, never an order */
+// the best man on the bench for a place, as a substitution the assistant can put forward (none when he would be no better)
+function subPick(M, us, x, attack){ if (5 - (us.subs || 0) <= 0 || (us.win || []).length >= winMax(M)) return null;
+  const B = (us.bench || []).map(id => P.get(id)).filter(p => p && !us.on.some(y => y.id === p.id) && !(us.subbed || []).some(y => y[0] === p.id || y[1] === p.id) && !(ps(p.id).injD)).map(p => [p, fitIn(p, x.pos) + (attack && ['ST', 'W', 'AM'].includes(ROLE[p.prim]) ? 2 : 0)]).sort((a0, b0) => b0[1] - a0[1]);
+  const b = B[0]; if (!b || b[1] < fitIn(x.p, x.pos) - 3) return null; return { k: 'sub', out: x.id, on: b[0].id, lab: `${surname(b[0].n)} on for ${surname(x.p.n)}` }; }
+// in the second half: the change your assistant would make now (a tired man, or one having a bad game), with a button
+function liveSubTip(M){ if (!LIVE || M.over || M.half !== 2 || M.min < 55 || whoDoes('msub') !== 'me') return ''; const us = M.h === me() ? M.H : M.A, d = us.goals - (us === M.H ? M.A : M.H).goals;
+  const on = us.on.filter(x => !x.off && x.pos !== 'GK'), tired = on.filter(x => x.e < 60).sort((a, b) => a.e - b.e)[0], poor = on.filter(x => rtLive(us, x.id) < 5.8).sort((a, b) => rtLive(us, a.id) - rtLive(us, b.id))[0];
+  const x = tired || poor; if (!x) return ''; const sb = subPick(M, us, x, d < 0); if (!sb) return ''; LIVE.subTip = sb;
+  const a = (S.staff || []).find(y => y.role === 'ass');
+  return `<div class="subtip"><span><b>${esc(a ? surname(a.n) : 'Your assistant')}:</b> ${esc(sb.lab)} <span class="dim">(${x === tired ? `${Math.round(x.e)}% condition` : `rated ${rtLive(us, x.id).toFixed(1)}`})</span></span><button class="htb" id="subtip">Make the change</button></div>`; }
 function asstNotes(M){
   /* the assistant at half time: what he sees, and for each point the exact change he would make (a setting, a man's
      instruction, a substitution), which you can make with one click or leave */
   const a = (S.staff || []).find(x => x.role === 'ass'), ju = a ? a.ju || 8 : 8, us = M.h === me() ? M.H : M.A, them = us === M.H ? M.A : M.H, t = us.t;
   const agg = M.agg ? (M.h === me() ? M.agg[0] - M.agg[1] : M.agg[1] - M.agg[0]) : 0, d = us.goals - them.goals + agg;   // a second leg: what counts is the tie
   const rt = (s, id) => rtLive(s, id), nm = id => typeof id === 'number' ? `<span class="lk" data-lp="${id}">${esc(surname(P.get(id).n))}</span>` : esc(surname(P.get(id).n)), out = [];
-  const tot = (us.poss + them.poss) || 1, pos = Math.round(100 * us.poss / tot), on = us.on.filter(x => !x.off), subsLeft = 5 - (us.subs || 0);
+  const tot = (us.poss + them.poss) || 1, pos = Math.round(100 * us.poss / tot), on = us.on.filter(x => !x.off);
   const set = (k, v, lab, L) => t[k] === v ? null : { k: 'set', key: k, v, lab: `${lab}: ${L[v]}`, was: L[t[k]] };   // a team setting, from what it is now
   const tog = (k, v, lab) => !!t[k] === v ? null : { k: 'tog', key: k, v, lab: `${lab}: ${v ? 'on' : 'off'}` };
-  const bench = () => (us.bench || []).map(id => P.get(id)).filter(p => p && !us.on.some(x => x.id === p.id) && !(us.subbed || []).some(x => x[0] === p.id || x[1] === p.id) && !(ps(p.id).injD));
-  const subFor = (x, attack) => { if (subsLeft <= 0) return null; const role = ROLE[x.pos], B = bench().map(p => [p, fitIn(p, x.pos) + (attack && ['ST', 'W', 'AM'].includes(ROLE[p.prim]) ? 2 : 0)]).sort((a0, b0) => b0[1] - a0[1]);
-    const b = B[0]; if (!b || b[1] < fitIn(x.p, x.pos) - 3) return null; return { k: 'sub', out: x.id, on: b[0].id, lab: `${surname(b[0].n)} on for ${surname(x.p.n)}`, role }; };
+  const subFor = (x, attack) => subPick(M, us, x, attack);
   const push = (w, txt, ...acts) => out.push([w, txt, acts.filter(Boolean)]);
   if (M.agg){ const ga = d, need = -ga; push(7, ga > 0 ? `We are ${ga} up on aggregate: forty-five minutes from going through.` : ga === 0 ? `Level on aggregate: one goal decides it, or extra time.` : `We are ${need} down on aggregate: ${need === 1 ? 'one goal takes it to extra time, two win it' : `we need ${need} to take it to extra time and ${need + 1} to win it`}.`); }
   // the game as a whole: the approach
@@ -14853,6 +14862,7 @@ function wireMatchPanel(){
     const ub = $('#lundo'); if (ub) ub.addEventListener('click', () => { if (L.hist.length < 2) return; L.hist.pop(); const prev = L.hist[L.hist.length - 1]; tacRestore(L, prev.z); L.hist[L.hist.length - 1] = { k: liveSnap(us) + '|' + us.subs, z: tacSnap(L) }; TB.sel = null; liveSave(); viewMatch(); });
     boardWire(boardLive()); }
   document.querySelectorAll('[data-talk]').forEach(b => b.addEventListener('click', () => teamTalk(b.dataset.talk)));
+  { const st = document.getElementById('subtip'); if (st) st.addEventListener('click', () => { const sb = LIVE.subTip; if (sb) htDo(sb); }); }
   document.querySelectorAll('[data-hta]').forEach(b => b.addEventListener('click', () => { const ac = (LIVE.htActs || [])[+b.dataset.hta]; if (ac) htDo(ac); }));
   document.querySelectorAll('[data-htall]').forEach(b => b.addEventListener('click', () => { const L0 = LIVE; for (const i of b.dataset.htall.split(',').map(Number)){ const ac = (L0.htActs || [])[i]; if (ac && !(L0.htDone || {})[ac.lab]) htDo(ac); } }));
   talkWire();
