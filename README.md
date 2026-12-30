@@ -1951,3 +1951,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Transfers, By League also shows each league's goals a game this season.
 - The other clubs sign players for as long as real clubs do: four or five years for the young, three or so in their prime, one or two past 30.
 - In an open window a club from outside the game's leagues (Saudi Arabia, MLS, Qatar and the like) now and then comes for one of your better players aged 28 or more, with money and wages he would never see here. He would like to go: you can let him go and take the fee, or keep him and live with his mood.
+- Selling a man of 23 or under, you can now ask for a buy-back at two or three times the fee, as the big clubs do with their young men. It costs a little on what they pay now. For three seasons a cash bid of that sum, all up front, gets him back, and his Transfer tab shows it.
+- More managers lose their jobs, closer to the real numbers in each league: a poor run of results is enough for a club in the bottom half, and in Serbia a club outside the top two is quicker still. Ligue 1 has a few more goals.
