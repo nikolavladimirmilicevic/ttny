@@ -2570,7 +2570,7 @@ function newGame(cid, manager){
     date: `${D.season}-07-01`, pl: {}, tac: {}, table: Object.fromEntries(ids.map(id => [id, { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, form: [] }])),
     results: [], news: [], refs, aim, conf: 62, rep: 'Unproven', done: false, sacked: false,
     train: { sched: 'General', int: 1, last: `${D.season}-07-01` },
-    fin: { bal: Math.round((40 + (q - 70) * 6) * 1e6 * Math.sqrt(lgWealth(cid))), wk: [], gate: 0, tv: 0, wages: 0, budget: Math.round(Math.max(12, (q - 70) * 9) * 1e6 * Math.sqrt(lgWealth(cid))) },
+    fin: { bal: Math.round((40 + (q - 70) * 6) * 1e6 * Math.sqrt(lgWealth(cid))), wk: [], gate: 0, tv: 0, wages: 0, budget: Math.round(budBase(cid)) },
     con: {}, started: Date.now(), loans: Object.fromEntries((D.loans || []).filter(l => P.has(l.id)).map(l => [l.id, { from: l.from, to: l.to }])) };
   S.lg = D.clubs.map(c => c.id); S.home = HOME; S.lgs = Object.fromEntries(Object.keys(D.lgs).map(k => [k, k === HOME ? S.lg.slice() : D.lgs[k].top0.slice()]));
   for (const p of D.pool) S.con[p.id] = contractFor(p);
@@ -5532,7 +5532,7 @@ function newSeason(){
   if (S.visAdj){ S.conf = clamp(S.conf + S.visAdj * .5, 0, 100); S.visAdj = 0; }   // last summer's review of the club vision carries into the new season
   if (S.vis && S.season > S.vis.to) S.vis = null; try { visEnsure(); } catch (e) { console.warn(e); }
   try { takeovers(); } catch (e) { console.warn(e); }
-  const q = club(me()).q; S.fin.budget = Math.round(S.fin.budget * .5 + Math.max(12, (q - 70) * 9) * 1e6 * MKI() * Math.sqrt(lgWealth()) + Math.max(0, (S.fin.bal || 0) - Math.max(5e6, Math.max(5e7, (q - 60) * 6e6) * Math.sqrt(lgWealth()))) * .2);   // the reserve the board keeps scales with the league's money
+  const q = club(me()).q; S.fin.budget = Math.round(S.fin.budget * .5 + budBase(me()) * MKI() + Math.max(0, (S.fin.bal || 0) - Math.max(5e6, Math.max(5e7, (q - 60) * 6e6) * Math.sqrt(lgWealth()))) * .2);   // the reserve the board keeps scales with the league's money
   S.fin.budget = Math.round(Math.min(S.fin.budget, Math.max(5e6, (S.fin.bal || 0) + 3e7 * Math.sqrt(lgWealth()))));   // never far beyond the money in the bank: a club short of cash gets a smaller budget   // money in the bank beyond a safe reserve: a fifth of it goes to the transfer budget, so a rich club does not sit on its cash
   { const L = S.fin.last || {}, inc = (L.gate || 0) + (L.tv || 0) + (L.spon || 0), t = inc * (S.fin.bal > inc ? .72 : .62) / 52;   /* the board's wage budget for the new season: about three fifths of what the club took in (more with money in the bank), following the bill only up to a quarter above that */
     S.fin.wageB = Math.round((inc > 0 ? Math.max(t, Math.min(wageBill() * 1.04, t * 1.25)) : Math.max(wageBill() * 1.04, (S.fin.wageB || 0) * (S.fin.bal > 0 ? 1.03 : .97))) / 1000) * 1000; }
@@ -8554,6 +8554,14 @@ function askingPrice(p){
 }
 // his wage demand from a club: a rise on what he earns now, more the bigger his part
 // what a man earns goes with his value and with how rich the league is (Premier League wages, a Serbian club's wages)
+/* the board's transfer money for a season, from what clubs of that size in that league really spend in a summer (the
+   2025 and 2026 windows): about £185m at a Manchester City, £80m at a Bournemouth, £100m at Real Madrid, £35m at a
+   Betis or a Freiburg, £150m at Paris, £25m at Lens, £12m at Torino, £10m at Crvena zvezda, £4m at Partizan. Rising by
+   about a fifth with every point of the club's level, from a figure set by the league */
+const MK_BUD = { ENG: 85, FRA: 38, ITA: 31, GER: 31, ESP: 23, SRB: 24 };
+function budBase(cid){ const c = club(cid), q = c.q || 70, k = MK_BUD[c.ctry || 'ENG'];
+  if (k == null) return Math.max(12, (q - 70) * 9) * 1e6 * Math.sqrt(lgWealth(cid));
+  return Math.max(1.5e6, k * (leagueOf(cid) ? 1 : .3) * Math.exp(.2 * (q - 80)) * 1e6); }
 const wageMul = cid => 1.7 * clamp(.35 + .65 * Math.sqrt(lgWealth(cid)), .35, 1.1);
 /* what he asks: a rise on what he earns now, but held to what his level and his worth bring at this club (a squad man on
    a big old deal takes a cut, and wages no longer climb a fifth at every renewal for ever) */
@@ -13154,7 +13162,7 @@ function takeJob(cid){
   if (S.vac) delete S.vac[cid];
   S.club = cid; S.mgc = { c: cid, y: S.season + (S.done ? 3 : 2) }; S.sacked = false; S.ultimatum = null; S.conf = 60; S.aim = aimFor(expRank(cid)); S.vis = null;
   if (!S.tac[cid]) S.tac[cid] = autoTactic(cid);
-  S.fin = { ...S.fin, bal: Math.round((40 + (q - 70) * 6) * 1e6 * Math.sqrt(lgWealth())), budget: Math.round(Math.max(12, (q - 70) * 9) * 1e6 * Math.sqrt(lgWealth())), gate: 0, tv: 0, spon: 0, wages: 0, ops: 0, incAt: 0, wageB: 0, last: null, wk: [] };   /* the new club's books, not the old one's: its wage budget comes from its own bill until a season of its own income is in */
+  S.fin = { ...S.fin, bal: Math.round((40 + (q - 70) * 6) * 1e6 * Math.sqrt(lgWealth())), budget: Math.round(budBase(cid)), gate: 0, tv: 0, spon: 0, wages: 0, ops: 0, incAt: 0, wageB: 0, last: null, wk: [] };   /* the new club's books, not the old one's: its wage budget comes from its own bill until a season of its own income is in */
   const over = S.round >= S.rounds.length && S.cup.stage >= CN();
   S.done = over; S.next = over;
   // a summer appointment: the club has already renewed the deals that were running out, so the squad is there for you
