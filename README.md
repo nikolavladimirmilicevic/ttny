@@ -1959,3 +1959,5 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - When one of your men is injured in a live match, the tactics screen now shows your assistant's choice for his place, with a button to make the change at once.
 - The league in numbers also shows shots and fouls a game.
 - A man of yours sent off while you are level or ahead: the assistant suggests dropping one step in mentality, with a button.
+- Clubs hire managers with a record that fits them: points won in Serbia, the MLS or a second division count for less than in the big leagues, and a big club wants a man proven in one (no more Partizan coach straight to Aston Villa).
+- Appointments in other leagues no longer fill your club news: you hear of those in your league, and of the big clubs elsewhere under Competitions.
