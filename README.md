@@ -1915,3 +1915,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Ticket money follows the country: a seat brings in about half as much in Spain, Italy and France as in England, a little more in Germany, a quarter in Serbia. A summer transfer budget is never more than twice what a club of that size in that league usually spends, whatever is in the bank.
 - Transfers, This Season: two new filters, your league and Abroad (the moves to and from the leagues outside the game and the lower divisions).
 - Transfers, By League: a season by season table for the league you pick, with what it spent and received and its share of foreigners at the end of each season.
+- A club's Info page shows how many foreigners it has and where most of them come from.
