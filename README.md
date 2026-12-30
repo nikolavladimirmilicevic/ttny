@@ -1917,3 +1917,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Transfers, By League: a season by season table for the league you pick, with what it spent and received and its share of foreigners at the end of each season.
 - A club's Info page shows how many foreigners it has and where most of them come from.
 - Wages at the start follow the league: the least a first-team player earns is about £8,000 a week in England, a few thousand in Spain, Italy or Germany and about a thousand in Serbia, where small clubs used to pay English minimums. Crvena zvezda's wage bill starts near £11M a year, Partizan's near £5M.
+- At the end of the season the league pays prize money for your final place: about £55M for winning the Premier League down to a few million for last place, about half that in LaLiga and Serie A, less in the Bundesliga and Ligue 1, about £1M for the Super liga title.
