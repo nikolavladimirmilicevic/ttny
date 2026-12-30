@@ -1937,3 +1937,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Players from outside Europe are back a day later from an international window, and more tired after the flight.
 - Pre-match advice buttons now say what they change and what it is now (Passing: Direct, now Short). At half time in a second leg your assistant starts with the tie: how far up or down you are on aggregate and what you need.
 - In the second half, when you make the substitutions yourself, your assistant puts forward a change when a man is tiring badly or having a poor game (the best man on the bench for his place), with a button to make it.
+- Goals per game follow each league: about 3.1 in the Bundesliga, 2.9 in the Premier League and Ligue 1, 2.6 in Serie A, LaLiga and the Super liga. Until now every league scored about 3.4 a game. European nights score a little less too.
