@@ -5484,6 +5484,8 @@ function newSeason(){
     for (const x of out) news('club', `${x.n} retires`, `<b>${esc(x.n)}</b>, your ${esc(((STAFF_ROLES[x.role] || [])[0] || 'staff member').toLowerCase())}, has decided to stop at ${x.age}. Whatever he looked after is in your hands until you hire someone (Hire &amp; Release Staff).`, { go: [{ l: 'Hire & Release Staff', v: { s: 'find', tab: 'staff' } }] }); }
   try { ntRetire(); } catch (e) { console.warn('ntRetire', e); }
   { const cut = `${was - 1}-07-01`, sl = new Set((S.short || []).map(x => x.id)); for (const [id, r] of Object.entries(S.rpt || {})) if (!P.has(+id) || (r.d < cut && !sl.has(+id))) delete S.rpt[id]; }   /* a scout report two summers old is out of date: the man has grown or declined since (one on the short list stays) */
+  // each league's share of foreigners at the end of the season, for Transfers, By League
+  try { const F = S.lgFo = S.lgFo || {}; F[was] = {}; for (const k of Object.keys(D.lgs).filter(k => MK_NAT[k])){ const sq = topOf(k).flatMap(id => squadOf(id).filter(p => p.club === id)); if (sq.length) F[was][k] = +(100 * sq.filter(p => p.nat !== MK_NAT[k] && p.nat2 !== MK_NAT[k]).length / sq.length).toFixed(1); } } catch (e) { console.warn(e); }
   /* the transfer list keeps every move of the last five seasons; older ones only if they cost real money, touched one of
      your clubs, or the man is still in the game (his career page lists them). The save stops growing by a megabyte every few years */
   { const cut = `${was - 4}-07-01`, mineN = new Set([...(S.hist || []).filter(h => h.c != null && C.has(h.c)).map(h => club(h.c).name), club(me()).name]);
@@ -13659,6 +13661,14 @@ function trOrigins(k, T){
   return `<div class="ptitle">${esc(D.lgs[k].league)}: where the men came from and went</div><div class="cols2">
     <div class="panel"><b class="small">Arrivals (${ins.length})</b>${bar(inT, ins.length)}${big(ins) ? `<p class="small dim">Biggest: ${big(ins)}</p>` : ''}</div>
     <div class="panel"><b class="small">Departures (${outs.length})</b>${bar(outT, outs.length || 1)}${big(outs) ? `<p class="small dim">Biggest: ${big(outs)}</p>` : ''}</div></div>`; }
+// a league's last seasons: spent, received and its foreigners at the end of each (the list keeps five seasons of moves)
+function trSeasons(k){
+  const nm = new Set(topOf(k).map(id => club(id).name)), feeN = x => x.f || 0, rows = [];
+  for (let s0 = S.season; s0 >= Math.max(D.season, S.season - 4); s0--){ const T = (S.transfers || []).filter(x => x.d >= `${s0}-06-01` && x.d < `${s0 + 1}-06-01` && !/loan/i.test(x.fee || ''));
+    const sp = T.filter(x => nm.has(x.to)).reduce((t, x) => t + feeN(x), 0), inc = T.filter(x => nm.has(x.from)).reduce((t, x) => t + feeN(x), 0), fo = s0 === S.season ? null : ((S.lgFo || {})[s0] || {})[k];
+    rows.push(`<tr><td>${s0}/${String((s0 + 1) % 100).padStart(2, '0')}${s0 === S.season ? ' <span class="small dim">so far</span>' : ''}</td><td class="r">${cash(sp)}</td><td class="r">${cash(inc)}</td><td class="r">${fo != null ? fo.toFixed(1) + '%' : '<span class="dim">-</span>'}</td></tr>`); }
+  if (rows.length < 2) return '';
+  return `<div class="ptitle">${esc(D.lgs[k].league)}: season by season</div><div class="tw"><table><thead><tr><th>Season</th><th class="r">Spent</th><th class="r">Received</th><th class="r">Foreigners at the end</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`; }
 function trLeagues(){
   const yr = `${S.season}-06-01`, T = (S.transfers || []).filter(x => x.d >= yr && !/loan/i.test(x.fee || ''));
   const feeN = x => x.f || (m => m ? +m[1] * (m[2].toUpperCase() === 'M' ? 1e6 : 1e3) : 0)(String(x.fee || '').match(/([\d.]+)\s*(M|K)/i));
@@ -13674,7 +13684,7 @@ function trLeagues(){
   return `<p class="small dim">This season's permanent moves (loans left out), from 1 June. The balance is sales less spending.</p>
     <div class="tw"><table><thead><tr><th>League</th><th class="r">Spent</th><th class="r">Received</th><th class="r">Balance</th><th class="r">Foreigners</th></tr></thead><tbody>
     ${rowsL.map(r => `<tr class="click ${r.k === pick ? 'me' : ''}" data-trlg="${r.k}"><td><b>${esc(D.lgs[r.k].league)}</b><br><span class="small dim">${r.n} in${r.wi ? `, ${r.wi} from outside the game's leagues` : ''}${r.abroad ? `, ${r.abroad} sold abroad` : ''}</span><br><span class="small">${r.top}</span></td><td class="r">${cash(r.sp)}</td><td class="r">${cash(r.inc)}</td><td class="r">${bal(r.inc - r.sp)}</td><td class="r">${r.fo.toFixed(1)}%${(b => b ? `<br><span class="small dim">${(100 - 100 * b.dom).toFixed(1)}% at the start</span>` : '')((natB().lg || {})[r.k])}</td></tr>`).join('')}</tbody></table></div>
-    ${trOrigins(pick, T)}
+    ${trOrigins(pick, T)}${trSeasons(pick)}
     <div class="ptitle">${esc(D.lgs[pick].league)}: the clubs</div>
     <div class="tw"><table><thead><tr><th>Club</th><th class="r">Spent</th><th class="r">Received</th><th class="r">Balance</th><th class="r">In / out</th><th class="r">Foreigners</th></tr></thead><tbody>
     ${cl.map(r => `<tr class="${r.id === me() ? 'me' : ''}"><td>${crest(r.id)}<span class="lk" data-lc="${r.id}">${esc(club(r.id).name)}</span></td><td class="r">${cash(r.sp)}</td><td class="r">${cash(r.inc)}</td><td class="r">${bal(r.inc - r.sp)}</td><td class="r">${r.ni} / ${r.no}</td><td class="r">${r.fo} of ${r.n}</td></tr>`).join('')}</tbody></table></div>`; }
