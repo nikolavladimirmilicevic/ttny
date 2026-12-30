@@ -1958,3 +1958,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Dressing-room events, takeovers and a few other surprises now fall on different days in each new game instead of on the same dates every time.
 - When one of your men is injured in a live match, the tactics screen now shows your assistant's choice for his place, with a button to make the change at once.
 - The league in numbers also shows shots and fouls a game.
+- A man of yours sent off while you are level or ahead: the assistant suggests dropping one step in mentality, with a button.
