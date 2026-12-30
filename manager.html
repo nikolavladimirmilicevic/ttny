@@ -6120,7 +6120,7 @@ function dayEvents(d, o){
   if (!DEV_C || DEV_C.k !== S.date + '|' + me() + '|' + !!(S.press && !S.press.done)){ const sq = squadOf(me()), ev = {}, add = (dd, t, id) => (ev[dd] = ev[dd] || []).push([t, id]);
     for (let k = -3; k <= 3; k++){ const dd = day(S.date, k), md = dd.slice(5);
       for (const p of sq) if (p.bd && p.bd.slice(5) === md && !onLoan(p)) add(dd, `🎂 ${esc(surname(p.n))} ${+dd.slice(0, 4) - +p.bd.slice(0, 4)}`, p.id);
-      try { if (ntAllFx().some(f => f.d === dd) && !fixtureRowsCache().some(r => r.date === dd && r.m)) add(dd, '<span class="dim">International games</span>'); } catch (e) {}
+      try { if (ntAllFx().some(f => f.d === dd) && !fixtureRowsCache().some(r => r.date === dd && r.m)) { const aw = squadOf(me()).filter(p => { const q = S.pl[p.id] || {}; return q.away && dd <= q.away && !(q.awayA && dd <= q.awayA); }).length; add(dd, `<span class="dim">International games${aw ? ` · ${aw} away` : ''}</span>`); } } catch (e) {}
       if (S.rounds && S.rounds.length){ if (dd === S.rounds[0].date) add(dd, '<b>Season starts</b>'); if (dd === S.rounds[S.rounds.length - 1].date) add(dd, '<b>Last league round</b>'); }
       if (dd.slice(8) === '01' && S.club && !ntOfC(me())) add(dd, 'Staff meeting');
       if (md === '03-01') add(dd, 'The youth intake arrives'); if (md === '11-01') add(dd, 'Youth intake preview');
@@ -14802,6 +14802,22 @@ function ftTalkPanel(M){
     return `<div class="talk done"><div class="ovh"><span>Full-time team talk</span><span class="small ${v > 0 ? 'win' : v < 0 ? 'loss' : 'dim'}">${v >= 4 ? 'Morale well up' : v > 0 ? 'Morale up' : v < 0 ? 'Morale down' : 'No change'}</span></div><p class="small" style="margin:4px 0 0">You told them: <i>"${t[2]}"</i></p>${ftReactHTML(M)}</div>`; }
   return `<div class="talk"><div class="ovh"><span>Full-time team talk</span><span class="small dim">what you say stays with them to the next match</span></div><div class="talkb">${FT_TALKS.map(([k, n, q]) => `<button data-fttalk="${k}"><b>${n}</b><span>"${q}"</span></button>`).join('')}</div></div>`;
 }
+/* your assistant's word at full time: what decided it, in three or four plain points (the chances against the goals,
+   who stood out and who did not, what to take into the next game) */
+function ftAsst(M){ const a = (S.staff || []).find(x => x.role === 'ass'), us = M.h === me() ? M.H : M.A, them = us === M.H ? M.A : M.H, d = us.goals - them.goals, xu = us.xg || 0, xt = them.xg || 0, out = [];
+  const nm = id => `<span class="lk" data-lp="${id}">${esc(surname((P.get(id) || { n: '?' }).n))}</span>`;
+  if (d > 0 && xu < xt - .4) out.push(`We rode our luck: they made the better chances (${xt.toFixed(1)} expected goals to our ${xu.toFixed(1)}) and we took ours.`);
+  else if (d > 0) out.push(`Deserved: ${us.sh} shots to their ${them.sh}, ${xu.toFixed(1)} expected goals to ${xt.toFixed(1)}.`);
+  else if (d < 0 && xu > xt + .4) out.push(`We should not have lost this: ${xu.toFixed(1)} expected goals to their ${xt.toFixed(1)}. We did not take our chances, they took theirs.`);
+  else if (d < 0) out.push(`They were the better side: ${them.sh} shots to our ${us.sh}, ${xt.toFixed(1)} expected goals to ${xu.toFixed(1)}.`);
+  else out.push(xu > xt + .5 ? `Two points dropped: we made the chances (${xu.toFixed(1)} expected goals to ${xt.toFixed(1)}).` : xt > xu + .5 ? `A point gained: they had the better of it (${xt.toFixed(1)} expected goals to our ${xu.toFixed(1)}).` : `A fair result. Little between the sides.`);
+  const ids = Object.keys(us.rate).map(Number).filter(id => P.get(id)), R = ids.map(id => [id, us.rate[id]]).sort((x, y) => y[1] - x[1]);
+  if (R[0] && R[0][1] >= 7.3) out.push(`${nm(R[0][0])} was our best man (${R[0][1].toFixed(1)}).`);
+  const lo = R.filter(x => x[1] < 6).slice(-1)[0]; if (lo && R.length > 6) out.push(`${nm(lo[0])} had a game to forget (${lo[1].toFixed(1)}). A word with him would not hurt.`);
+  const inj = (us.inj || []).filter(j => P.get(j.id)); if (inj.length) out.push(`${inj.map(j => nm(j.id)).join(' and ')} ${inj.length > 1 ? 'are' : 'is'} hurt: the physio will know more tomorrow.`);
+  const tired = us.on.filter(x => !x.off && x.e < 42); if (tired.length >= 3) out.push(`${tired.length} of them finished on empty: rotate for the next game.`);
+  const bans = us.on.concat(us.goneX || []).filter(x => (us.ev[x.id] || {}).rc); if (bans.length) out.push(`${bans.map(x => nm(x.id)).join(' and ')} will be banned.`);
+  return `<div class="asst" style="margin-top:10px"><div class="ovh"><span>Assistant's view</span><span class="small dim">${esc(a ? a.n : 'Your assistant')}</span></div><ul>${out.slice(0, 5).map(t => `<li>${t}</li>`).join('')}</ul></div>`; }
 function ftPanel(){
   const L = LIVE, M = L.M, us = M.h === me() ? M.H : M.A, them = us === M.H ? M.A : M.H, home = us === M.H;
   const gf = us.goals, ga = them.goals, won = gf > ga || (M.pens && (home ? M.pens[0] > M.pens[1] : M.pens[1] > M.pens[0])), drew = gf === ga && !M.pens;
@@ -14817,7 +14833,7 @@ function ftPanel(){
     <div class="ft-hero ${won ? 'win' : drew ? 'draw' : 'loss'}"><div class="ft-r">${won ? 'Victory' : drew ? 'Draw' : 'Defeat'}</div><div class="ft-s"><span></span><b>${M.H.goals} - ${M.A.goals}</b><span></span></div>
       ${M.pens ? `<div class="small">${M.pens[0]}-${M.pens[1]} on penalties</div>` : ''}
       ${mom ? `<div class="ft-mom">★ Man of the match: <b>${esc(mom.n)}</b> <span class="dim">${esc(club(mom.club).name)}</span></div>` : ''}<div class="ft-b ${board[0]}">${L.nt ? board[1].replace('The board', 'The federation').replace('the board', 'the federation') : board[1]}</div></div>
-    <div style="margin-top:10px">${ftTalkPanel(M)}</div>
+    ${L.nt ? '' : ftAsst(M)}<div style="margin-top:10px">${ftTalkPanel(M)}</div>
     ${momentum(M)}
     <div class="ft-g3${L.others.length ? '' : ' two'}"><div><div class="ptitle">Your players</div><table class="ftp"><tbody>${mine.map(o => `<tr><td><span class="yel small">${o.x ? o.x.pos : o.out ? 'off' : ''}</span></td><td><b class="lk" data-lp="${o.id}">${esc(cmName(o.p.n))}</b>${o.ev.g ? ' ' + '⚽'.repeat(Math.min(4, o.ev.g)) : ''}${o.ev.a ? ` <span class="small dim">${o.ev.a} ast</span>` : ''}${o.ev.yc ? ' 🟨' : ''}${o.ev.rc ? ' 🟥' : ''}${o.inj ? ` <span class="tag inj">out ${Math.max(1, Math.round(o.inj.d / 7))}w</span>` : ''}${o.out ? ` <span class="small dim">off ${o.out[2]}'</span>` : ''}</td><td class="r small dim">${o.x ? Math.round(o.x.e) + '%' : ''}</td><td class="r">${o.r ? `<b style="color:${rc(o.r)}">${o.r.toFixed(1)}</b>` : '<span class="dim">-</span>'}</td></tr>`).join('')}</tbody></table></div>
       <div><div class="ptitle">Key moments</div><div class="ftms">${moments || '<p class="dim small">A quiet one.</p>'}</div>
