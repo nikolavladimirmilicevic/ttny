@@ -3450,9 +3450,11 @@ function apply(M, kind){
     for (const j of s.inj) ps(j.id).injD = Math.max(ps(j.id).injD, Math.round(j.d));
     const won = s === H ? hg - ag : ag - hg;
     const dq = ((club((s === H ? Aw : H).cid) || {}).q || 70) - ((club(s.cid) || {}).q || 70);   // a win over a better side lifts them more than the one they were expected to win, a defeat by a weaker one hurts more
-    if (!EU.has(s.cid)) for (const p of squadOf(s.cid)){ const q = ps(p.id); let dm = played.has(p.id) ? (won > 0 ? clamp(3 + dq / 3, 1.5, 6) : won === 0 ? clamp(dq / 4, -2, 2) : -clamp(4 - dq / 3, 2, 6)) : (won > 0 ? 1 : -1) - (q.apps < S.round / 4 ? 1 : 0);
+    if (!EU.has(s.cid)) for (const p of squadOf(s.cid)){ const q = ps(p.id); const mg = Math.abs(won);   // and the margin: a thrashing is not a narrow defeat
+      let dm = played.has(p.id) ? (won > 0 ? clamp(2.5 + dq / 3 + (mg - 1) * .5, 1.5, 6) : won === 0 ? clamp(dq / 4, -2, 2) : -clamp(3.5 - dq / 3 + (mg - 1) * 2, 2, 11)) : (won > 0 ? 1 : won < 0 ? -1 - Math.max(0, mg - 2) : 0) - (q.apps < S.round / 4 ? 1 : 0);
+      if (won <= -3 && played.has(p.id) && q.mor > 72) q.mor = 72 + (q.mor - 72) * .3;   // a heavy defeat takes the shine off anyone
       if (dm < 0 && s.cid === me()) dm *= 1.2 - manMgmt() * .02;   // a good man-manager softens the blows
-      q.mor = clamp(q.mor + dm, 15, 100); }
+      q.mor = morAdd(q.mor, dm); }
   }
   if ((M.h === me() || M.a === me()) && kind !== 'friendly') try { fanMatch(M, kind); socMatch(M); identMatch(M); if (M.spat){ const fine = M.stands ? 40000 : 15000; S.fin.bal -= fine; S.conf = Math.max(0, S.conf - (M.stands ? 2 : 1)); news('match', M.stands ? 'Sent to the stands' : 'Words with the other bench', `${M.stands ? 'You were sent to the stands' : 'You had words with the other bench'} against ${esc(club(M.h === me() ? M.a : M.h).name)}. The FA have fined you ${cash(fine)}.`); } for (const p of squadOf(me())){ const q = ps(p.id); if (q.injD > 0 || q.sus > 0) q.miss = (q.miss || 0) + 1; } } catch (e) { console.warn(e); }
   // the gate: your home matches fill the stadium by how the season is going; TV money for every match
@@ -3473,7 +3475,7 @@ function apply(M, kind){
     // a derby of yours: the result stays with the squad and the fans
     if (M.derby && !M.derbyDone){ M.derbyDone = 1; const us = home ? M.H : M.A, th = home ? M.A : M.H, w = us.goals > th.goals || (M.pens && (home ? M.pens[0] > M.pens[1] : M.pens[1] > M.pens[0])), d = us.goals === th.goals && !M.pens;
       const k = [me(), home ? M.a : M.h].sort().join('-'), rec = (S.derbies = S.derbies || {})[k] = S.derbies[k] || { w: 0, d: 0, l: 0 }; rec[w ? 'w' : d ? 'd' : 'l']++;
-      if (!d) for (const p of squadOf(me())){ const q = ps(p.id); q.mor = clamp(q.mor + (w ? 4 : -4), 15, 100); }
+      if (!d) for (const p of squadOf(me())){ const q = ps(p.id); q.mor = morAdd(q.mor, (w ? 4 : -4)); }
       S.conf = clamp((S.conf || 50) + (w ? 3 : d ? 0 : -3), 0, 100);
       const opp = club(home ? M.a : M.h).name;
       news('match', w ? `${M.derby}: the fans are delighted` : d ? `${M.derby}: honours even` : `${M.derby}: the fans are hurting`, w ? `Beating ${esc(opp)} means more than three points: the supporters will talk about it for weeks, and the squad is buzzing.` : d ? `A draw with ${esc(opp)}. Nobody gets the bragging rights this time.` : `Losing to ${esc(opp)} hurts. The supporters are unhappy and the dressing room is quiet.`); }
@@ -3599,7 +3601,7 @@ function passDays(n){
   const f = S.train;
   for (const p of D.players){ const q = ps(p.id);
     if (q.mor != null){ q.mor += (66 - q.mor) * Math.min(1, (p.club === me() ? .022 : .03) * n);   // a run of results wears off: morale drifts back towards its usual level (a little slower at your club, where your talks count)
-      if (q.mor > 85) q.mor -= (q.mor - 85) * Math.min(1, .06 * n); }   // and the very top does not last: a squad is not on top of the world for months
+      if (q.mor > 80) q.mor -= (q.mor - 80) * Math.min(1, .08 * n); }   // and the very top does not last: a squad is not on top of the world for months
     const R = p.club === me() ? (p.prim === 'GK' ? trainReg().gk : trainReg().out) : null, ld = R ? Object.values(R).reduce((t, v) => t + v, 0) / Object.values(R).length : 0;
     { const it = R ? itrOf(p.id).i ?? 1 : 1, g = n * (sciV() > 8 && p.club === me() ? 1 + (sciV() - 8) * .01 : 1) * (p.club === me() ? fitMul() : 1) * (R ? 7.4 - ld * .7 + (R.phys - 1.5) * .25 + calRec() + [2, 0, -1][it] : 6.5) * (p.age >= 31 ? .85 : p.age <= 21 ? 1.1 : 1);
       /* the legs come back quickly to about nine tenths, the last of it slowly, and training takes its toll: a squad in normal
@@ -3803,8 +3805,8 @@ function talkPick(k){ const C = S.chat, p = C && P.get(C.id); if (!p || C.st !==
   else { C.log.push({ w: 'him', t: r.dm < 0 ? 'Right.' : 'Okay, boss.' }); C.fu = null; }
   if (C.n >= 2 && !C.fu) talkEnd('He heads back to training.'); }
 function talkFollow(k){ const C = S.chat, p = C && P.get(C.id); if (!p || C.fu !== 'hurt') return; const q = ps(p.id), h = hid(p), mm = manMgmt(), r = rng(`tkf-${p.id}-${S.date}-${k}`)();
-  if (k === 'sorry'){ C.log.push({ w: 'you', t: 'That came out wrong. I rate you, and I want the best from you.' }); const ok = r < .55 + mm * .02; q.mor = clamp(q.mor + (ok ? 4 : 1), 15, 100); opAdd(p.id, ok ? .8 : .2); C.log.push({ w: 'note', t: ok ? 'He accepts the apology, and the mood eases.' : 'He nods, but he is still hurt.' }); C.fu = null; if (C.n >= 2) talkEnd('He heads back to training.'); }
-  else if (k === 'firm'){ C.log.push({ w: 'you', t: 'I meant what I said. Show me I am wrong.' }); const ok = r < .3 + (h.pro - 10) * .05; q.mor = clamp(q.mor + (ok ? 2 : -3), 15, 100); opAdd(p.id, ok ? .5 : -.8); talkEnd(ok ? 'He takes it. He wants to prove you wrong.' : 'He walks out without a word.'); }
+  if (k === 'sorry'){ C.log.push({ w: 'you', t: 'That came out wrong. I rate you, and I want the best from you.' }); const ok = r < .55 + mm * .02; q.mor = morAdd(q.mor, (ok ? 4 : 1)); opAdd(p.id, ok ? .8 : .2); C.log.push({ w: 'note', t: ok ? 'He accepts the apology, and the mood eases.' : 'He nods, but he is still hurt.' }); C.fu = null; if (C.n >= 2) talkEnd('He heads back to training.'); }
+  else if (k === 'firm'){ C.log.push({ w: 'you', t: 'I meant what I said. Show me I am wrong.' }); const ok = r < .3 + (h.pro - 10) * .05; q.mor = morAdd(q.mor, (ok ? 2 : -3)); opAdd(p.id, ok ? .5 : -.8); talkEnd(ok ? 'He takes it. He wants to prove you wrong.' : 'He walks out without a word.'); }
   else talkEnd('You end the talk there.'); }
 function scrTalk(){
   if (V.id && (!S.chat || S.chat.id !== V.id || S.chat.d !== S.date || (V.again && S.chat.st !== 'open'))){ V = { ...V, again: 0 }; const p0 = P.get(V.id); if (p0 && p0.club === me()){ if (S.chat && S.chat.id === p0.id && S.chat.st !== 'open') S.chat = null; talkOpen(p0, V.by || ((S.word || {})[V.id] ? 'him' : 'you')); save(); } }
@@ -4067,7 +4069,7 @@ function teamOfWeek(Ms, n){
   const line = L => L.map(x => `<span class="lk" data-lp="${x.id}">${esc((P.get(x.id).n))}</span> <span class="dim">(${esc(club(x.c).name)}, ${x.r.toFixed(1)}${x.g ? `, ${x.g} goal${x.g > 1 ? 's' : ''}` : ''})</span>`).join(', ');
   const mine = xi.flat().filter(x => x.c === me()), star = xi.flat().sort((a, b) => b.r - a.r)[0];
   (S.totw = S.totw || []).push({ s: S.season, n, f: sh, xi: xi.flat().map(x => x.id) });
-  for (const x of mine){ const q = ps(x.id); q.mor = clamp(q.mor + 2, 15, 100); q.totw = (q.totw || 0) + 1; }
+  for (const x of mine){ const q = ps(x.id); q.mor = morAdd(q.mor, 2); q.totw = (q.totw || 0) + 1; }
   totwLater(`Team of the Week: round ${n}`, `<b>Shape:</b> ${sh}.<br><b>Goalkeeper:</b> ${line(xi[0])}.<br><b>Defence:</b> ${line(xi[1])}.<br><b>Midfield:</b> ${line(xi[2])}.<br><b>Attack:</b> ${line(xi[3])}.<br>Star man: <b>${esc(P.get(star.id).n)}</b>, ${star.r.toFixed(1)}.${mine.length ? ` ${mine.length === 1 ? `<b>${esc(P.get(mine[0].id).n)}</b> of yours makes the side.` : `${mine.length} of yours make the side.`}` : ''}`, { xi: xiS, f: sh });
 }
 // the games of a league day: yours (from the live match) and the others that day; a round is over, and counted, once its last
@@ -6792,6 +6794,9 @@ const hq = q => { const sp = (q && q.spl || []).filter(x => x.s === S.season); i
   return Object.assign(Object.create(q), { apps: Math.max(0, (q.apps || 0) - tot('apps')), g: Math.max(0, (q.g || 0) - tot('g')), a: Math.max(0, (q.a || 0) - tot('a')), sub: Math.max(0, (q.sub || 0) - tot('sub')), mom: Math.max(0, (q.mom || 0) - tot('mom')), lg: Math.max(0, (q.lg || 0) - tot('lg')), la: Math.max(0, (q.la || 0) - tot('la')), rt: (q.rt || []).slice(n1) }); };
 const avgRt = q => q.apps && q.rt.length ?   // no average before his first official game
   (q.rt.reduce((a, b) => a + b, 0) / q.rt.length).toFixed(1) : '-';
+/* morale moves: a rise counts for less the happier he already is (a squad on top of the world has little higher to go), a
+   fall counts in full */
+const morAdd = (m, d) => clamp((m ?? 65) + (d > 0 ? d * ((m ?? 65) >= 85 ? .35 : (m ?? 65) >= 75 ? .6 : 1) : d), 15, 100);
 const morWord = m => m >= 85 ? 'Superb' : m >= 70 ? 'Very Good' : m >= 55 ? 'Good' : m >= 40 ? 'Okay' : m >= 25 ? 'Poor' : 'Very Poor';
 const AGRP_ALL = [['att', 'Attacking', ['oa', 'fi', 'ls', 'he', 'kp', 'cu', 'pk']], ['tec', 'Technique', ['bc', 'dr', 'tp', 'lp', 'lf', 'cr']], ['phy', 'Physical', ['sp', 'ac', 'ay', 'ba', 'ju', 'pc', 'st']], ['def', 'Defending', ['da', 'mk', 'bw', 'ag']], ['men', 'Mental', ['an', 'bv', 'cv', 'de', 'dt', 'fl', 'ld', 'tw', 'wr']], ['gk', 'Goalkeeping', GK_KEYS]];
 // undo in the squad: every change to your side (picks, bench, swaps, clears, the assistant's fill, first team or reserves)
@@ -9550,7 +9555,7 @@ function retWire(p){
    (determined, unflappable, liked by the others) helps your team talks land ==== */
 function capChange(t, from, to){ const a = P.get(from), b = P.get(to);
   if (a && a.club === me()){ opAdd(a.id, -3); const q = ps(a.id); q.mor = clamp(q.mor - 5, 15, 100); news('club', `${a.n} loses the armband`, `<b>${esc(a.n)}</b> is disappointed to lose the captaincy.`, { id: a.id }); }
-  if (b && b.club === me()){ opAdd(b.id, 2); const q = ps(b.id); q.mor = clamp(q.mor + 5, 15, 100); } }
+  if (b && b.club === me()){ opAdd(b.id, 2); const q = ps(b.id); q.mor = morAdd(q.mor, 5); } }
 function capPull(us){ const t = us.t, c = t && t.set && P.get(t.set.cap); if (!c || !us.on.some(x => x.id === c.id)) return 0; const h = hid(c), fr = friendsOf(c, us.on.map(x => x.p)).length; return ((h.det + h.prs - 20) * .0006 + fr * .001); }
 /* ==== letting a player go: pay up the rest of his contract (he always accepts), or a mutual termination for part of it
    (only if he wants out: no football, a transfer request, the end of his career near). He then becomes a free agent,
@@ -9636,7 +9641,7 @@ function bondMul(side, x){ if (side._bt === BOND_T && side._bm) return side._bm[
 function relMonth(){
   const sq = squadOf(me()).filter(p => !onLoan(p)), r = rng(`relm-${S.seed}-${S.date}`);
   for (const p of sq){ const q = ps(p.id), cs = concerns(p).map(c => c.k); if (cs.includes('time')) opAdd(p.id, -.5); else if (q.mor >= 75) opAdd(p.id, .3);
-    q.mor = clamp(q.mor + opOf(p.id) * .2, 15, 100); }
+    q.mor = morAdd(q.mor, opOf(p.id) * .2); }
   for (const k of Object.keys(S.pp || {})){ const v = S.pp[k]; S.pp[k] = Math.abs(v) <= .5 ? 0 : v - Math.sign(v) * .5; if (!S.pp[k]) delete S.pp[k]; }
   for (const m of S.ment || []){ const a = P.get(m.m), b = P.get(m.y); if (a && b){ ppAdd(a, b, 1); revPair(a, b, '+'); } }
   if (sq.length > 10 && r() < .3){ const hot = sq.filter(p => hid(p).tem <= 8); const a = hot[Math.floor(r() * hot.length)]; if (a){ const L = sq.filter(x => x.id !== a.id && GROUP[x.prim] === GROUP[a.prim]), b = L[Math.floor(r() * L.length)];
@@ -9648,7 +9653,7 @@ function friendGone(p){ const L = friendsOf(p, squadOf(me()).filter(x => x.id !=
   for (const x of L){ const q = ps(x.id); q.mor = clamp(q.mor - 4, 15, 100); revPair(p, x, '+'); }
   if (L.length) news('club', `${L.length === 1 ? L[0].n : 'Some of the players'} will miss ${p.n}`, `${L.map(x => `<span class="lk" data-lp="${x.id}">${esc(x.n)}</span>`).join(', ')} ${L.length === 1 ? 'was' : 'were'} close to <b>${esc(p.n)}</b> and ${L.length === 1 ? 'is' : 'are'} sorry to see him go.`); }
 // a man arrives: a friend already here helps him settle
-function friendHere(p){ revMeet(p); const L = friendsOf(p, squadOf(me()).filter(x => x.id !== p.id)).sort((a, b) => ppOf(p, b) - ppOf(p, a)).slice(0, 2); if (!L.length) return; for (const x of L) revPair(p, x, '+'); const q = ps(p.id); q.mor = clamp(q.mor + 4, 15, 100);
+function friendHere(p){ revMeet(p); const L = friendsOf(p, squadOf(me()).filter(x => x.id !== p.id)).sort((a, b) => ppOf(p, b) - ppOf(p, a)).slice(0, 2); if (!L.length) return; for (const x of L) revPair(p, x, '+'); const q = ps(p.id); q.mor = morAdd(q.mor, 4);
   news('club', `${p.n} among friends`, `<b>${esc(p.n)}</b> knows ${L.slice(0, 3).map(x => `<span class="lk" data-lp="${x.id}">${esc(x.n)}</span>`).join(', ')}${L.length > 3 ? ' and others' : ''} already: he will settle in quickly.`); }
 function relPlayerHTML(p){
   const mine = p.club === me(), op = opWord(opOf(p.id)), L = squadOf(p.club).filter(x => x.id !== p.id), fr = friendsOf(p, L).filter(x => revHas(p, 'p+:' + x.id)).sort((a, b) => ppOf(p, b) - ppOf(p, a)).slice(0, 6), fo = foesOf(p, L).filter(x => revHas(p, 'p-:' + x.id)), pc = pastClubs(p);
@@ -10225,7 +10230,7 @@ function giveTalk(stage, k, quiet){
   for (const x of us.on.filter(y => !y.off)){
     const { r, w } = k === 'none' ? { r: 0, w: reactWord(0) } : talkReact(x, base, tone, stage, k, d);
     if (stage === 'pre') x.tp = r; else { x.tp = (x.tp || 0) * .5; x.th = r; }
-    const q = ps(x.id); q.mor = clamp((q.mor || 70) + Math.round(r * 60), 15, 100); opAdd(x.id, r * 12); list.push([x.id, w[0], w[1]]); }   // the talk works mostly on the day (above), a little stays
+    const q = ps(x.id); q.mor = morAdd((q.mor || 70), Math.round(r * 60)); opAdd(x.id, r * 12); list.push([x.id, w[0], w[1]]); }   // the talk works mostly on the day (above), a little stays
   M.tr[stage] = { k, tone, list };
   const T = (stage === 'pre' ? PRE_TALKS : HT_TALKS).find(t => t[0] === k), up = list.filter(x => ['Fired up', 'Motivated'].includes(x[1])).length, down = list.filter(x => ['Nervous', 'Annoyed', 'Complacent', 'Unhappy'].includes(x[1])).length;
   if (stage === 'ht') M.talk = k;
@@ -10242,7 +10247,7 @@ function oneTalk(stage, id, k){
   const base = { praise: rt >= 7 ? .02 : rt >= 6.5 ? .008 : -.006, enc: rt < 6.3 || x.p.age <= 21 ? .016 : .006, dem: rt < 6.2 ? .02 : rt < 6.8 ? .004 : -.012, calm: booked || h.prs <= 8 || h.tem <= 6 ? .016 : .002 }[k];
   const { r, w } = talkReact(x, base, L.tone || 'calm', stage + '1', k, 0);
   if (stage === 'pre') x.tp = clamp((x.tp || 0) + r, -.04, .05); else x.th = clamp((x.th || 0) + r, -.04, .05);
-  q.mor = clamp(q.mor + Math.round(r * 100), 15, 100); W[id] = k;
+  q.mor = morAdd(q.mor, Math.round(r * 100)); W[id] = k;
   const row = T.list.find(y => y[0] === id); if (row){ row[1] = w[0]; row[2] = w[1]; row[3] = k; }
   say(M, us, 'minor', `A word with ${esc(surname(x.p.n))}, who looks ${w[0].toLowerCase()}.`);
   save(); liveSave(true); viewMatch();
@@ -11019,7 +11024,7 @@ function cnDone(p, ctx, b, o){
   if (ctx === 'renew'){
     S.con[p.id] = { y: S.season + o.y, w: o.w, ...clx }; clSign(p, cl); S.fin.bal -= af; S.fin.wages += af;
     renewMark(p.id); (S.role = S.role || {})[p.id] = o.role; if (S.neg) delete S.neg[p.id]; if (S.cdeal) delete S.cdeal[p.id]; if (n) n.end = 1;
-    const q = ps(p.id); q.mor = clamp(q.mor + 5, 15, 100); opAdd(p.id, 2);
+    const q = ps(p.id); q.mor = morAdd(q.mor, 5); opAdd(p.id, 2);
     news('club', `${p.n} signs a new contract`, `${esc(p.n)} has signed until 30.6.${String(S.season + o.y).slice(2)} on ${wage(o.w)}, as a ${roleName(o.role).toLowerCase()}${af ? `. His agent takes ${cash(af)}` : ''}.`, { id: p.id }); return true; }
   if (ctx === 'sign' && b.pc){ b.st = 'pre'; b.preD = `${S.season + 1}-07-01`; b.preO = { ...o, ix: { ...(o.ix || {}) } }; if (n) n.end = 1;
     if (!b.dof) news('club', `${p.n} agrees to join`, `<b>${esc(p.n)}</b> has agreed terms with you. His contract with ${esc(club(p.club).name)} ends on 30 June, and he joins you on a free transfer on ${fmtDate(b.preD, true)}: his wage starts then.`, { id: p.id }); return true; }
@@ -11729,9 +11734,9 @@ function promState(x){
   return { prog: '', due, urgent: false };
 }
 function promLog(x, how){ (S.promLog = S.promLog || []).unshift({ d: S.date, id: x.id, n: (P.get(x.id) || {}).n || '?', k: promKind(x), how }); S.promLog = S.promLog.slice(0, 30); }
-const squadMor = (dm, but) => { for (const o of squadOf(me())) if (o.id !== but){ const oq = ps(o.id); oq.mor = clamp(oq.mor + dm, 15, 100); } };
+const squadMor = (dm, but) => { for (const o of squadOf(me())) if (o.id !== but){ const oq = ps(o.id); oq.mor = morAdd(oq.mor, dm); } };
 function promKept(x, txt){ const p = P.get(x.id), q = ps(x.id);
-  if (p && p.club === me()) q.mor = clamp(q.mor + (x.soft ? 6 : 8), 15, 100);
+  if (p && p.club === me()) q.mor = morAdd(q.mor, (x.soft ? 6 : 8));
   if (x.k === 'time' || x.k === 'youth'){ q.tkp = { a: q.apps, r: S.round, s: S.season }; if (S.word) delete S.word[x.id]; }   // a promise of games kept: he judges you on the games from here on
   S.kept = (S.kept || 0) + 1; S.prom = S.prom.filter(y => y !== x); promLog(x, 'kept'); opAdd(x.id, 3);
   if (p && p.club === me() && squadRank(p) < 5) squadMor(1, p.id);
@@ -11935,7 +11940,7 @@ function holdMeeting(t, k){
   const lr = L.length ? L.reduce((x, p) => x + R.get(p.id), 0) / L.length : 0, sway = lr > .3 ? .1 : lr < -.2 ? -.1 : 0;
   let ag = 0, ne = 0, di = 0, sum = 0; const lead = [];
   for (const p of c.sq){ const r = R.get(p.id) + (Lid.has(p.id) ? 0 : sway), q = ps(p.id), how = r >= .25 ? 'agree' : r <= -.15 ? 'disagree' : 'neutral';
-    if (how === 'agree'){ ag++; q.mor = clamp(q.mor + Math.round(3 + r * 4), 15, 100); } else if (how === 'disagree'){ di++; q.mor = clamp(q.mor - Math.round(2 - r * 4), 15, 100); } else ne++;
+    if (how === 'agree'){ ag++; q.mor = morAdd(q.mor, Math.round(3 + r * 4)); } else if (how === 'disagree'){ di++; q.mor = clamp(q.mor - Math.round(2 - r * 4), 15, 100); } else ne++;
     sum += r; if (Lid.has(p.id)) lead.push([p.id, how]); }
   const avg = c.sq.length ? sum / c.sq.length : 0, f = c.f;
   if (f && f.m) S.meetMod = { d: f.date, v: clamp(avg * .02, -.02, .025) };
@@ -12863,9 +12868,9 @@ function evtAnswer(o){
   const m0 = [p, x].filter(Boolean).map(y => [y.id, ps(y.id).mor]); if (x && E.k === 'row') ppAdd(p, x, -5);
   let t = '';
   if (E.k === 'night'){ if (o === 'fine'){ q.mor = clamp(Math.min(q.mor - 15, 68), 15, 100); S.conf = Math.min(100, S.conf + 2); t = `${p.n} has been fined. He took it badly and it will take him a while to get over it.`; }   // a fine hurts even a man on top of the world, and he remembers who gave it
-    else if (o === 'defend'){ q.mor = clamp(q.mor + 6, 15, 100); S.conf = Math.max(0, S.conf - 3); t = `You stood by ${p.n}. He will not forget it.`; } else { q.mor = clamp(q.mor - 4, 15, 100); t = 'You dealt with it behind closed doors.'; } }
-  if (E.k === 'row' && x){ const qx = ps(x.id); if (o === 'p1'){ q.mor = clamp(q.mor + 5, 15, 100); qx.mor = clamp(qx.mor - 9, 15, 100); t = `You backed ${p.n}. ${x.n} is furious.`; } else if (o === 'p2'){ qx.mor = clamp(qx.mor + 5, 15, 100); q.mor = clamp(q.mor - 9, 15, 100); t = `You backed ${x.n}. ${p.n} is furious.`; } else { q.mor = clamp(q.mor - 4, 15, 100); qx.mor = clamp(qx.mor - 4, 15, 100); for (const y of squadOf(me())) if (y.id !== p.id && y.id !== x.id) ps(y.id).mor = Math.min(100, ps(y.id).mor + 1); t = 'Both have been punished.'; } }
-  if (E.k === 'leave'){ if (o === 'yes'){ q.mor = clamp(q.mor + 6, 15, 100); q.cond = Math.max(60, q.cond - 5); t = `${p.n} is grateful.`; } else { q.mor = clamp(q.mor - 7, 15, 100); t = `${p.n} is hurt.`; } }
+    else if (o === 'defend'){ q.mor = morAdd(q.mor, 6); S.conf = Math.max(0, S.conf - 3); t = `You stood by ${p.n}. He will not forget it.`; } else { q.mor = clamp(q.mor - 4, 15, 100); t = 'You dealt with it behind closed doors.'; } }
+  if (E.k === 'row' && x){ const qx = ps(x.id); if (o === 'p1'){ q.mor = morAdd(q.mor, 5); qx.mor = clamp(qx.mor - 9, 15, 100); t = `You backed ${p.n}. ${x.n} is furious.`; } else if (o === 'p2'){ qx.mor = morAdd(qx.mor, 5); q.mor = clamp(q.mor - 9, 15, 100); t = `You backed ${x.n}. ${p.n} is furious.`; } else { q.mor = clamp(q.mor - 4, 15, 100); qx.mor = clamp(qx.mor - 4, 15, 100); for (const y of squadOf(me())) if (y.id !== p.id && y.id !== x.id) ps(y.id).mor = Math.min(100, ps(y.id).mor + 1); t = 'Both have been punished.'; } }
+  if (E.k === 'leave'){ if (o === 'yes'){ q.mor = morAdd(q.mor, 6); q.cond = Math.max(60, q.cond - 5); t = `${p.n} is grateful.`; } else { q.mor = clamp(q.mor - 7, 15, 100); t = `${p.n} is hurt.`; } }
   for (const [id, v] of m0) opAdd(id, clamp((ps(id).mor - v) / 3, -3, 3));   // each takes your answer as it touched him (a fine is remembered, not held against you for ever)
   news('club', 'Dealt with', t);
 }
@@ -13043,7 +13048,7 @@ function wantsOut(p){ const q = ps(p.id);
 function offerTo(p, w, y, role, ix){
   const n = negAsk(p), cl = clFrom(ix, w, p), need = negNeed(p, n, y, role) - clVal(p, w, y, cl, role), q = ps(p.id);
   if (w >= need - 1){ S.con[p.id] = { y: S.season + y, w, ...(Object.keys(cl).length ? { cl } : {}) }; clSign(p, cl); renewMark(p.id); (S.role = S.role || {})[p.id] = role; delete S.neg[p.id]; if (S.cdeal && S.cdeal[p.id] && S.cdeal[p.id].d !== S.date) delete S.cdeal[p.id];
-    q.mor = clamp(q.mor + 5, 15, 100);
+    q.mor = morAdd(q.mor, 5);
     news('club', `${p.n} signs a new contract`, `${esc(p.n)} has signed until 30.6.${String(S.season + y).slice(2)} on ${wage(w)}, as a ${roleName(role).toLowerCase()}${Object.keys(cl).length ? `, with ${Object.keys(cl).map(k => CL_OPTS[k].n.toLowerCase()).join(', ')}` : ''}.`); return { ok: true, say: 'He has signed.' }; }
   n.tries++;
   if (n.tries >= 3){ renewMark(p.id); q.mor = clamp(q.mor - 5, 15, 100); news('club', `Talks with ${p.n} off`, `${esc(p.n)}'s agent has broken off the talks about a new contract.`); return { ok: false, say: 'His agent has broken off the talks.' }; }
@@ -14148,8 +14153,8 @@ function pressAfter(x, kind, stage){
 }
 function pressAnswer(i){
   const Pz = S.press, Q = Pz.qs[Pz.i], a = Q.a[i], fx = a.fx || {}, sq = pressSquad(Pz.ctx), lines = [];
-  if (fx.t) for (const p of sq){ const q = ps(p.id); q.mor = clamp(q.mor + fx.t, 15, 100); }
-  if (fx.p){ const q = ps(fx.p[0]); q.mor = clamp(q.mor + fx.p[1], 15, 100); }
+  if (fx.t) for (const p of sq){ const q = ps(p.id); q.mor = morAdd(q.mor, fx.t); }
+  if (fx.p){ const q = ps(fx.p[0]); q.mor = morAdd(q.mor, fx.p[1]); }
   if (fx.b && !Pz.ctx.nt) S.conf = clamp(S.conf + fx.b, 0, 100);
   if (fx.f && !Pz.ctx.nt) try { fanAdd(fx.f, 'What you said to the press'); } catch (e) {}
   const nx = (fx.n || 0) + (fx.n2 || 0); if (nx) S.pressMod = { d: Pz.kind === 'pre' ? Pz.ctx.d : Pz.ctx.nt ? ((ntEvents()[0] || {}).date) : (fixtureRows(me()).find(x => x.m && !x.rr && x.date > S.date) || {}).date, v: ((S.pressMod && S.pressMod.d === Pz.ctx.d) ? S.pressMod.v : 0) + nx };
@@ -14653,7 +14658,7 @@ function teamTalk(k){
   const t = HT_TALKS.find(x => x[0] === k), how = k === 'none' ? 'The dressing room is quiet.' : v >= .02 ? 'The players look fired up.' : v >= .008 ? 'The players respond well.' : v > -.005 ? 'The players look unmoved.' : 'Some of the players look unhappy.';
   say(M, us, v >= .008 ? 'yel' : 'minor', `Half-time team talk: "${t[2]}" ${how}`);
   // their morale moves a little with it
-  us.on.forEach(x => { const q = ps(x.id); q.mor = clamp((q.mor || 70) + Math.round(v * 120), 15, 100); });
+  us.on.forEach(x => { const q = ps(x.id); q.mor = morAdd((q.mor || 70), Math.round(v * 120)); });
   save(); liveSave(true); viewMatch();
 }
 /* the assistant's word at half-time: what he sees in the first half, the better his Judging Ability the more he sees
@@ -14740,7 +14745,7 @@ function ftTalk(k){
   M.ftReact = [];
   ids.forEach(id => { const q = ps(id), r = us.rate[id] || 6.5, own = k === 'praise' && r < 6 ? -1 : k === 'crit' && r >= 7.5 ? -2 : 0, p = P.get(id), h = p ? hid(p) : { tem: 10, pro: 10 };
     const pers = k === 'crit' ? (h.tem <= 6 ? -2 : h.pro >= 15 ? 1 : 0) : k === 'praise' && h.pro + h.det <= 18 ? -1 : 0, dm = k === 'none' ? 0 : base + own + pers + Math.round((rng(`ft-${S.date}-${id}`)() - .5) * 2);   // the hot-headed bristle at criticism, the professional take it
-    q.mor = clamp(q.mor + dm, 15, 100); M.ftReact.push([id, dm]); });
+    q.mor = morAdd(q.mor, dm); M.ftReact.push([id, dm]); });
   M.ftTalk = { k, v: base };
   const t = FT_TALKS.find(x => x[0] === k); say(M, us, base > 0 ? 'yel' : 'minor', `Full-time team talk: "${t[2]}" ${k === 'none' ? 'The players leave in silence.' : base > 0 && k === 'crit' ? 'The players know it was not good enough.' : base > 0 && k === 'move' ? 'The players are glad to put it behind them.' : base >= 4 ? 'The players are delighted.' : base > 0 ? 'The players take it well.' : base === 0 ? 'It makes no difference.' : 'The players do not agree with you.'}`);
   save(); liveSave(true); viewMatch();
