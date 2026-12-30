@@ -1923,3 +1923,7 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - Scouts, the director of football and the weekly briefing no longer put forward your own players out on loan.
 - Morale is harder to keep at the top: it drifts back to normal sooner, a win over a weaker side lifts the players less than one over a better side, a defeat by a weaker side hurts more, and team talks leave less behind once the match is over.
 - Condition: players get back to about nine tenths quickly after a match and the rest slowly. Training takes its toll, a couple of points in normal training and a few more in heavy training, and older players recover more slowly.
+- Your assistant's sums before a game skip targets far below you: a side in the title race no longer hears what it needs to stay up.
+- Match ratings are on the same scale for every role: a centre-back used to average a third of a point under a striker and almost never got an 8.
+- A player who has been at his club for three years or more, or came through it, now likes his own club, and a long servant keeps a soft spot only for his first club besides.
+- The squad list sorted by position follows a player's new main position when it changes.

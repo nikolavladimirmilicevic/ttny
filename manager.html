@@ -3133,6 +3133,10 @@ function say(M, side, cls, text){ if (M.live) M.feed.push({ m: M.min && M.half !
 // a man who came on for the last few minutes and did nothing of note gets no rating (as in the papers): under 15 minutes
 function shortSub(side, id, M){ const sb = (side.subbed || []).find(y => y[1] === id); if (!sb) return false; const ev = (side.ev || {})[id] || {}; if (ev.g || ev.a || ev.rc) return false;
   const off = (side.subbed || []).find(y => y[0] === id), until = off ? off[2] : M.over ? Math.max(90, M.min || 90) : (M.min || 0); return until - (sb[2] || 0) < 15; }
+/* the match ratings per role as the engine gives them (average, spread over a few seasons of games): goals and assists lift
+   forwards, so centre-backs sat a third of a point under strikers and almost never got an 8. Each role is put on the same
+   scale, an average of 6.5 and the same spread, so a great game at the back rates as high as one up front */
+const RT_POS = { GK: [6.53, .67], CB: [6.26, .64], FB: [6.34, .62], DM: [6.43, .52], CM: [6.44, .56], WM: [6.49, .56], AM: [6.61, .68], W: [6.57, .65], ST: [6.6, .74] };
 function rateAdd(side, x, v){ if (!x) return; side.rate[x.id] = (side.rate[x.id] || 0) + v; }
 function evAdd(side, x, k, M){ if (!x) return; const e = side.ev[x.id] = side.ev[x.id] || {}; e[k] = (e[k] || 0) + 1; if (k === 'rc' && M) e.rcm = M.min; }
 function ownGoal(M, S1, S2, d, x){
@@ -3391,7 +3395,7 @@ function finish(M){
     const all = [...s.on, ...s.subbed.map(([out]) => ({ id: out, p: P.get(out), pos: 'X' }))], seen = new Set(all.map(x => +x.id));
     // a man sent off (or carried off with no one to replace him) is rated too, not left with his running score
     for (const id of Object.keys(s.rate)) if (!seen.has(+id)) all.push({ id: +id, p: P.get(+id), pos: 'X' });
-    for (const x of all){ if (!x.p) continue; if (shortSub(s, +x.id, M)){ delete s.rate[x.id]; continue; } let v = 6.3 + res + (s.rate[x.id] || 0) + (Math.random() - .5) * .5; if (o.goals === 0 && ['GK', 'CB', 'FB'].includes(ROLE[x.pos] || '')) v += .4; s.rate[x.id] = clamp(Math.round(v * 10) / 10, 3, 10); }
+    for (const x of all){ if (!x.p) continue; if (shortSub(s, +x.id, M)){ delete s.rate[x.id]; continue; } let v = 6.3 + res + (s.rate[x.id] || 0) + (Math.random() - .5) * .5; if (o.goals === 0 && ['GK', 'CB', 'FB'].includes(ROLE[x.pos] || '')) v += .4; { const rl = RT_POS[ROLE[x.pos] || ROLE[x.p.prim]]; if (rl) v = 6.5 + (v - rl[0]) * .66 / rl[1]; } s.rate[x.id] = clamp(Math.round(v * 10) / 10, 3, 10); }
   }
   const best = [...Object.entries(M.H.rate), ...Object.entries(M.A.rate)].sort((a, b) => b[1] - a[1])[0];
   M.mom = best ? +best[0] : null;
@@ -7828,8 +7832,9 @@ const POS_ORDER = ['GK', 'CB', 'LB', 'RB', 'DMF', 'CMF', 'LMF', 'RMF', 'AMF', 'L
 // sorting by position, everywhere, as in the draft game: by the main position, then the second, the third and so on
 // (his positions, most played first; fewer positions first on a tie), in the draft's order (right before left)
 const DRAFT_POS = ['GK', 'CB', 'RB', 'LB', 'DMF', 'CMF', 'RMF', 'LMF', 'AMF', 'RWF', 'LWF', 'SS', 'CF'];
-const posKey = p => { if (!p) return '~'; const L = [p.prim, ...(p.pos || []).filter(c => c !== p.prim)];
-  return Array.from({ length: 8 }, (_, i) => i < L.length ? String(DRAFT_POS.indexOf(L[i]) + 1).padStart(2, '0') : '00').join(''); };
+let PK_ = { d: null, m: new Map() };
+const posKey = p => { if (!p) return '~'; if (PK_.d !== (S && S.date)) PK_ = { d: S && S.date, m: new Map() }; const hit = PK_.m.get(p.id); if (hit) return hit; let L = []; try { L = posOrder(p.pos, p); } catch (e) {} if (!L.length) L = [p.prim, ...(p.pos || []).filter(c => c !== p.prim)];   // the positions as he plays them now (a new main position from training or games moves him in the list)
+  const k = Array.from({ length: 8 }, (_, i) => i < L.length ? String(DRAFT_POS.indexOf(L[i]) + 1).padStart(2, '0') : '00').join(''); PK_.m.set(p.id, k); return k; };
 const squadOrder = cid => squadOf(cid).slice().sort((a, b) => posKey(a).localeCompare(posKey(b)) || (a.no || 99) - (b.no || 99));
 const stepIn = (L, cur, d) => L[(L.indexOf(cur) + d + L.length) % L.length];
 function playerNav(p){ const L = squadOrder(p.club).map(x => x.id); if (L.length < 2 || !L.includes(p.id)) return null;
@@ -9426,6 +9431,10 @@ function likesOf(p){
   const addC = (L, id) => { if (id != null && id !== cur && C.has(id) && !L.includes(id)) L.push(id); }, addP = (L, id) => { if (id != null && id !== p.id && P.get(id) && !L.includes(id)) L.push(id); }, addN = (L, n) => { if (n && !L.includes(n)) L.push(n); };
   for (const n of (CAR ? favClubs(p) : [])) addC(cl, carClub(n));   // where he came through, and where he spent years
   if (cur && C.has(cur)){ const rv = new Set(rivalsOf(cur)); for (let i = cl.length - 1; i >= 0; i--) if (rv.has(cl[i])) cl.splice(i, 1); }   // a man who crossed to the rivals (Çalhanoğlu, Milan to Inter) keeps no soft spot for the old club, not out loud
+  // his own club, when he has been there a while or came through it: a man of four years there does not feel more for the old one
+  if (cur && C.has(cur)){ const nm = club(cur).name, sp = CAR ? spells(p) : [], tj = (S.transfers || []).filter(t => t.id === p.id && t.to === nm && !/loan/i.test(t.fee || '')).pop(), lsp = sp.length && sp[sp.length - 1][0] === nm ? sp[sp.length - 1] : null;
+    const since = tj ? tj.d : lsp && lsp[1] ? `${lsp[1]}-07-01` : `${D.season}-07-01`, yrs = daysBetween(since, S.date) / 365;   // his time here, the game's seasons included
+    if (yrs >= 3 || (sp[0] && sp[0][0] === nm) || p.yth && !(S.transfers || []).some(t => t.id === p.id && !/loan/i.test(t.fee || ''))){ cl.unshift(cur); if (yrs >= 6 || (sp[0] && sp[0][0] === nm && yrs >= 3)) { const first = sp[0] ? carClub(sp[0][0]) : null; for (let i = cl.length - 1; i > 0; i--) if (cl[i] !== first) cl.splice(i, 1); } } }   // a long servant keeps only his first club besides
   for (const x of cl.slice()) for (const rv of rivalsOf(x)) addC(dcl, rv);   // and their rivals
   for (const t of (S.transfers || []).filter(t => t.id === p.id && t.fee === 'Released')) addC(dcl, lfClub(t.from));
   const IX = carIndex(); if (IX) for (const x of spells(p)){ if (x[0] === club(cur).name) continue; for (const [id, a, b] of IX.get(x[0]) || []) if (id !== p.id && Math.max(a, x[1] || 0) < Math.min(b, x[2] || 9999) && P.get(id) && P.get(id).club !== cur) addP(ppl, id); }
@@ -9468,7 +9477,7 @@ function revAdd(p, k){ if (!p) return false; S.rev = S.rev || {}; const L = S.re
 function revPair(a, b, sign){ revAdd(a, `p${sign}:${b.id}`); revAdd(b, `p${sign}:${a.id}`); }
 // what he lets slip, in reported speech (the game does not put words in real people's mouths)
 function hiddenItems(p){ const L = likesOf(p), out = [];
-  for (const id of L.cl) out.push(['c+:' + id, `said ${club(id).name} will always mean a lot to him`]);
+  for (const id of L.cl) out.push(['c+:' + id, id === p.club ? `said ${club(id).name} is home for him` : `said ${club(id).name} will always mean a lot to him`]);
   for (const id of L.dcl) out.push(['c-:' + id, `admitted a move to ${club(id).name} would never feel right`]);
   for (const id of L.ppl){ const q = P.get(id); if (q) out.push(['p+:' + id, `said he is still close to ${q.n}`]); }
   for (const id of L.dppl){ const q = P.get(id); if (q) out.push(['p-:' + id, `admitted that he and ${q.n} have not patched things up`]); }
@@ -9817,7 +9826,7 @@ function pvOf(p){ const q = S && S.pl[p.id]; if (!q) return null;
     for (const [k, v] of Object.entries(q.pl)){ const b = posBase(p, k), L = p.pos.includes(k) ? b + v * (3 - b) : 2 * v; if (L > b){ q.pv[k] = Math.min(3, L); q.pvN[k] = Math.floor(q.pv[k] + 1e-9); } }
     delete q.pl; delete q.plDone; }
   // a second green from before the one-main rule: the newer one becomes his main
-  if (q.pv && !q.pm){ const k = Object.keys(q.pv).find(x => x !== p.prim && q.pv[x] >= 3); if (k){ q.pm = k; q.pv[p.prim] = 2; (q.pvN = q.pvN || {})[p.prim] = 2; } }
+  if (q.pv && !q.pm){ const k = Object.keys(q.pv).find(x => x !== p.prim && q.pv[x] >= 3); if (k){ q.pm = k; PK_.d = null; q.pv[p.prim] = 2; (q.pvN = q.pvN || {})[p.prim] = 2; } }
   return q.pv || null; }
 // his level at a position: what he has reached or lost (pv), else what his record says
 const posLvl = (p, pos) => { const pv = pvOf(p); return pv && pv[pos] != null ? pv[pos] : posBase(p, pos); };
@@ -9880,7 +9889,7 @@ function posWeek(){
       // a lost step is news only for a man of the first team (a reserve's fading second positions are on his page)
       if (n < was){ if (S.posT[p.id] !== k && squadRank(p) < 18) pAt(() => news('club', n <= 0 ? `${p.n} no longer plays ${x}` : `${p.n} is losing touch at ${x}`, n <= 0 ? `${lk} has not played ${x} for so long that it is no longer one of his positions.` : `${lk} has hardly played ${x} for months and is not what he was there: it is now ${n >= 2 ? 'a regular' : 'only an occasional'} position for him. Games there or training it bring it back.`, { id: p.id })); continue; }
       if (n >= 2 && (S.posA || {})[p.id] && S.posT[p.id] === k){ delete S.posT[p.id]; delete S.posA[p.id]; }   // the coaches' own choice stops at a regular position: a new main is yours to decide
-      let old = null; if (n >= 3){ if (S.posT[p.id] === k) delete S.posT[p.id]; old = mainOf(p); if (old !== k){ q.pv[old] = Math.min(posLvl(p, old), 2); if (k === p.prim) delete q.pm; else q.pm = k;   /* the old main down first: with no q.pm set, pvOf would take the old green for the main again */ q.pvN[old] = 2; q.pk0[old] = S.date; delete q.rust[old]; } }
+      let old = null; if (n >= 3){ if (S.posT[p.id] === k) delete S.posT[p.id]; PK_.d = null; old = mainOf(p); if (old !== k){ q.pv[old] = Math.min(posLvl(p, old), 2); if (k === p.prim) delete q.pm; else q.pm = k;   /* the old main down first: with no q.pm set, pvOf would take the old green for the main again */ q.pvN[old] = 2; q.pk0[old] = S.date; delete q.rust[old]; } }
       pAt(() => news('club', n >= 3 ? `${x} is now ${p.n}'s main position` : n === 2 ? `${p.n} is at home at ${x}` : `${p.n} can fill in at ${x}`,
         n >= 3 ? `${lk} has played ${x} for more than half the time of his last ten games: it is now his main position.${old && old !== k ? ` ${cmPos([old])} is now a regular one for him: a man has only one main position.` : ''}`
         : n === 2 ? `${lk} now plays ${x} as one of his own positions.${S.posT[p.id] === k ? ' The coaches carry on, but to make it his main he also needs games there.' : ''}`
@@ -11169,7 +11178,7 @@ function scrScoutC(){
   if (V.rpc && !rcl.includes(V.rpc)) V.rpc = 0; const reps = reps0.filter(p => !V.rpc || p.club === V.rpc).map(p => ({ p, v: repView(p) }));
   const rcSel = rcl.length > 1 ? `<div class="tools"><span class="small dim">Club</span><select class="dd" id="rpcl"><option value="0">All clubs (${reps0.length})</option>${rcl.map(c => `<option value="${c}" ${V.rpc === c ? 'selected' : ''}>${esc(club(c).name)} (${reps0.filter(p => p.club === c).length})</option>`).join('')}</select></div>` : '';
   const R = resTable(reps, [{ k: 'name', label: 'Name', v: x => surname(x.p.n), h: x => `${flag(x.p.nat)}<b>${esc(cmName(x.p.n))}</b>` }, { k: 'club', label: 'Club', v: x => FAP.has(x.p.id) ? '' : club(x.p.club).name, h: x => FAP.has(x.p.id) ? '<span class="dim">Free agent</span>' : esc(club(x.p.club).name), cls: 'sky' },
-    { k: 'pos', label: 'Pos', v: x => POS_ORDER.indexOf(x.p.prim), h: x => esc(cmPos(x.p.pos, x.p)) }, { k: 'age', label: 'Age', v: x => x.p.age, h: x => x.p.age, cls: 'r' },
+    { k: 'pos', label: 'Pos', v: x => POS_ORDER.indexOf(mainOf(x.p)), h: x => esc(cmPos(x.p.pos, x.p)) }, { k: 'age', label: 'Age', v: x => x.p.age, h: x => x.p.age, cls: 'r' },
     { k: 'ga', label: 'Ability', tip: 'For your side: A better than your first eleven, E well below', v: x => -('ABCDE'.indexOf(x.v.ga)), h: x => gradeH(x.v.ga), cls: 'c', desc: true }, { k: 'gp', label: 'Potential', v: x => -('ABCDE'.indexOf(x.v.gp)), h: x => gradeH(x.v.gp), cls: 'c', desc: true },
     { k: 'role', label: 'Here', v: x => ROLE_LV[x.v.role], h: x => esc(roleName(x.v.role)), cls: 'small' }, { k: 'rec', label: 'Verdict', v: x => x.v.rec[2], h: x => `<b class="${x.v.rec[2] >= 2 ? 'yel' : ''}">${x.v.rec[0]}</b>`, desc: true },
     { k: 'fee', label: 'Price', v: x => x.v.fee, h: x => x.v.fee ? cash(x.v.fee) : 'Free', cls: 'r' }, { k: 'd', label: 'Filed', v: x => x.v.d, h: x => shortDate(x.v.d), cls: 'r small', desc: true }],
@@ -14022,7 +14031,9 @@ function clinchInfo(nx){
   const rivMax = (r, res) => r.pts + 3 * left(r.id) - (r.id === opp ? (res === 3 ? 3 : res === 1 ? 2 : 0) : 0);
   const threats = (k, res) => { const mn = me0.pts + res; return T.filter(r => r.id !== cid && rivMax(r, res) >= mn); };
   const out = [];
+  const myR = T.indexOf(me0) + 1;
   for (const [k, what] of targets){ if (!k || k >= T.length) continue;
+    if (myR < k - 3) continue;   // nothing to say about a target far below us: a side in the title race does not count the points to stay up
     if (threats(k, 0).length <= k - 1) continue;   // already ours
     if (threats(k, 1).length <= k - 1){ out.push({ k, what, need: 'draw', line: `A draw is enough to secure ${what}` }); continue; }
     if (threats(k, 3).length <= k - 1){ out.push({ k, what, need: 'win', line: `A win secures ${what}, whatever happens elsewhere` }); continue; }
