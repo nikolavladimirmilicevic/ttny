@@ -1939,3 +1939,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - In the second half, when you make the substitutions yourself, your assistant puts forward a change when a man is tiring badly or having a poor game (the best man on the bench for his place), with a button to make it.
 - Goals per game follow each league: about 3.1 in the Bundesliga, 2.9 in the Premier League and Ligue 1, 2.6 in Serie A, LaLiga and the Super liga. Until now every league scored about 3.4 a game. European nights score a little less too.
 - At a LaLiga club every contract you agree has a release clause, as the law says: if you choose none, it is the club's usual, about four times his value (ten at the very biggest clubs).
+- Boards lose patience as quickly as they really do in each league: about nine managerial changes a season in the Premier League and LaLiga, ten or more in Serie A, seven in the Bundesliga and Ligue 1, and many more in the Super liga.
