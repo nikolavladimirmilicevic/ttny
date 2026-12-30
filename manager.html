@@ -2350,15 +2350,15 @@ function intlTick(){
     if (S.date >= a && S.date <= b && S.intl[key] === 'away' && !(S.awFx || {})[key]){ (S.awFx = S.awFx || {})[key] = 1; for (const p of D.players){ const q = S.pl[p.id]; if (q && q.away === b && !q.awayA) q.awayA = a; } }   // a save from before: they report after the first day too
     if (S.date >= a && S.date <= b && !S.intl[key]){
       S.intl[key] = 'away'; ntTick(); const ids = callUps(a, b); (S.intlIds = S.intlIds || {})[key] = [...ids].filter(id => D.players.some(p => p.id === id)); const L = D.players.filter(p => ids.has(p.id)), mine = L.filter(p => p.club === me());
-      for (const p of L){ const q = ps(p.id); q.away = b; q.awayA = a; }
+      for (const p of L){ const q = ps(p.id), far = (NT_CONF()[p.nat] || 'UEFA') !== 'UEFA' && ['ENG', 'ESP', 'ITA', 'GER', 'FRA', 'SRB'].includes((club(p.club) || {}).ctry || 'ENG'); q.away = far ? day(b, 1) : b; q.awayA = a; q.far = far ? 1 : 0; }   // a man flying back from South America, Africa or Asia is back a day later
       news('club', 'International break', `The league stops until ${fmtDate(b)} for ${n} international matches.${mine.length ? ` ${mine.length} of your players are called up:${(G => `<table class="ntcall"><tbody>${[...G].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([nat, L]) => `<tr><td>${flag(nat)}<b>${esc(nat)}</b></td><td>${L.map(p => `<span class="lk" data-lp="${p.id}">${esc(p.n)}</span>`).join(', ')}</td></tr>`).join('')}</tbody></table>`)(mine.reduce((m, p) => (m.get(p.nat) || m.set(p.nat, []).get(p.nat)).push(p) && m, new Map()))}` : ''}`);
     }
     if (S.date > b && S.intl[key] !== 'back'){
       if (!S.intl[key]){ S.intl[key] = 'back'; continue; }   // a window that passed before this game (or this save) began
       S.intl[key] = 'back'; const hurt = [];
       const back = new Set((S.intlIds || {})[key] || D.players.filter(x => x.nt).map(x => x.id)); ntTick(); ntReport(a, b);
-      for (const p of D.players.filter(x => back.has(x.id))){ const q = ps(p.id); q.away = null; q.awayA = null;
-        const r = rng(`intl-${p.id}-${a}`); q.cond = Math.max(55, q.cond - 6 - Math.round(r() * 10));
+      for (const p of D.players.filter(x => back.has(x.id))){ const q = ps(p.id); if (!(q.away && q.away >= S.date)){ q.away = null; q.awayA = null; }
+        const r = rng(`intl-${p.id}-${a}`); q.cond = Math.max(52, q.cond - 6 - Math.round(r() * 10) - (q.far ? 5 : 0)); q.far = 0;   // and the long flight takes it out of him
         if (r() < .02 * n / 2 && !q.injD){ q.injD = 7 + Math.floor(r() * 24); if (p.club === me()){ hurt.push(p); q.told = 1; } } }
       for (const p of hurt) news('injury', `${p.n} hurt on international duty`, `<b>${esc(p.n)}</b> picked up an injury with ${esc(p.nat)} and is out for about ${Math.ceil(injEst(p) / 7)} week${ps(p.id).injD > 7 ? 's' : ''}.`);
     }
