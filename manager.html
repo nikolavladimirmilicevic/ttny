@@ -3794,7 +3794,7 @@ function pendingActs(){
     if (b.ag && dealOf(b.id)) continue;   // your staff are on it
     out.push({ txt: b.fa && b.st === 'yes' ? `<b>${esc(p.n)}</b> (free agent) is waiting for your contract offer. Agree his terms or walk away.` : b.st === 'yes' ? `${esc(club(ownerC(p)).name)} have accepted your bid for <b>${esc(p.n)}</b>. Agree his terms or walk away.` : `${esc(club(ownerC(p)).name)} want ${cash(b.ask)} for <b>${esc(p.n)}</b>. Pay it or walk away.`, btn: 'To the negotiating table', v: { s: 'deal', id: p.id }, v0: { s: 'player', id: p.id, tab: 'tr' } }); }
   if (S.press && !S.press.done) out.push({ txt: 'The press are waiting for you.', btn: 'To the press room', v: { s: 'press', id: 'press' } });
-  if (S.evt) out.push({ txt: 'A matter in the dressing room needs your answer.', btn: 'Deal with it', v: { s: 'event', id: 'evt' } });
+  if (S.evt) out.push({ txt: S.evt.k === 'abroad' ? `An offer from the ${esc(S.evt.dn || 'abroad')} for <b>${esc((P.get(S.evt.id) || { n: '' }).n)}</b> needs your answer.` : 'A matter in the dressing room needs your answer.', btn: 'Deal with it', v: { s: 'event', id: 'evt' } });
   // a national team's offer does not hold the game up: it waits ten days in the news, then they look elsewhere
   for (const [id, d] of Object.entries(S.word || {})){ const p = P.get(+id);
     if (!p || p.club !== me() || onLoan(p)){ delete S.word[id]; continue; }
@@ -4799,7 +4799,7 @@ function stPoachTick(){ const m = S.date.slice(0, 7); if (!S.staff) return;
 function stLeave(x, cid, late){ S.staff = S.staff.filter(y => y !== x); const comp = x.w * 20; S.fin.bal += comp; (S.stGone = S.stGone || []).push({ ...x, ld: S.date, to: cid }); S.stGone = S.stGone.slice(-40);
   if (S.stApp && S.stApp.id === x.id) S.stApp.done = 1;
   news('staff', `${x.n} leaves for ${club(cid).name}`, `<b>${esc(x.n)}</b> has joined ${esc(club(cid).name)}${late ? ': you did not answer their offer in time' : ''}. They pay ${cash(comp)} in compensation.`); }
-function stTick(){ try { stPoachTick(); } catch (e) { console.warn(e); }
+function stTick(){ try { stPoachTick(); } catch (e) { console.warn(e); } try { evtAbroad(); } catch (e) { console.warn(e); }
   if (S.date.slice(8) === '01' && S.meetM !== S.date.slice(0, 7) && S.club && !ntOfC(me()) && S.mode !== 'owner'){ S.meetM = S.date.slice(0, 7); news('staff', 'Staff meeting', 'Your staff have met for the month: form, the young ones, injuries, contracts running out, men worth a look and men to let go.', { go: [{ l: 'Staff Meeting', v: { s: 'meet' } }] }); } for (const o of (S.stOff || []).filter(o => !o.done && S.date >= o.due)){ o.done = 1; const x = o.x, max = STAFF_ROLES[x.role][1];
     if ((S.staff || []).filter(y => y.role === x.role).length >= max){ news('club', `${x.n}: the job is filled`, `You have filled the post since offering it to ${esc(x.n)}.`); continue; }
     if (x.int === false || (!x.int && rng(`hire-${x.id}-${o.due}`)() < .45)){ news('club', `${x.n} says no`, `<b>${esc(x.n)}</b> has turned down the job of ${STAFF_ROLES[x.role][0].toLowerCase()}${x.fromC && club(x.fromC) ? ` and stays at ${esc(club(x.fromC).name)}` : ''}.`); S.exNo = [...(S.exNo || []), x.id]; if (x.fromC) (S.stApNo = S.stApNo || {})[x.fromC + '|' + x.n] = S.season; if (x.mgA) (S.stApNo = S.stApNo || {})['mg|' + x.n] = S.season; continue; }
@@ -12901,7 +12901,16 @@ const EVT = {
   night: { t: p => `${p.n} was photographed leaving a nightclub at four in the morning, two days before a match. The papers have the pictures.`, o: [['fine', 'Fine him two weeks\' wages', 'He sulks for weeks and holds it against you. The board approve.'], ['defend', 'Defend him in public', 'He is grateful and thinks more of you. The board are not pleased.'], ['quiet', 'Deal with it quietly', 'He is a little put out. Nothing else changes.']] },
   row: { t: (p, x) => `${p.n} and ${x.n} came to blows in training. The squad is waiting to see what you do.`, o: [['p1', 'Side with the first', ''], ['p2', 'Side with the second', ''], ['both', 'Punish them both', 'Both are unhappy. The squad respect it.']] },
   leave: { t: p => `${p.n} asks for three days off for a family occasion in the middle of a busy week.`, o: [['yes', 'Let him go', 'He is grateful, and misses training.'], ['no', 'Refuse', 'He is hurt.']] },
+  abroad: { t: p => `A club in the ${(S.evt || {}).dn || 'Saudi Pro League'} wants ${p.n}. They offer ${cash((S.evt || {}).fee || 0)}, and wages he would never earn here. He would like to go.`, o: [['yes', 'Let him go', 'The money is yours. He leaves the game\'s leagues.'], ['no', 'Keep him', 'He is unhappy for a while.']] },
 };
+// in an open window, now and then a club from outside the game's leagues comes for one of your older, better men
+function evtAbroad(){ if (S.done || S.evt || !windowOpen() || !S.club) return; const r = rng(`eva-${S.date}`); if (r() > .012) return;
+  const sq = squadOf(me()).filter(p => !onLoan(p) && !ps(p.id).injD && p.age >= 28 && (p.val || 0) >= 3 && !(S.evAbr || {})[p.id + '-' + S.season]); if (!sq.length) return;
+  const p = sq.sort((a, b) => b.val - a.val)[Math.floor(r() * Math.min(3, sq.length))], D0 = MK_DEST.filter(([, f]) => f(p)); if (!D0.length) return;
+  const tw = D0.reduce((t, x) => t + x[2], 0); let x = r() * tw, dn = D0[0][0]; for (const [n, , w] of D0){ x -= w; if (x <= 0){ dn = n; break; } }
+  const fee = roundFee(p.val * 1e6 * (1 + r() * .6)); (S.evAbr = S.evAbr || {})[p.id + '-' + S.season] = 1;
+  S.evt = { k: 'abroad', id: p.id, x: null, d: S.date, fee, dn: dn.replace(/^the /, '') };
+  news('club', `An offer from abroad for ${p.n}`, EVT.abroad.t(p) + ' It needs your answer.', { id: p.id, go: [{ l: 'Deal with it', v: { s: 'event', id: 'evt' } }] }); }
 function evtMonth(){
   if (S.done || rng(`ev-${S.date}`)() > .32 || S.evt) return;
   const r = rng(`evk-${S.date}`), sq = squadOf(me()).filter(p => !onLoan(p) && !ps(p.id).injD), k = ['night', 'row', 'leave', 'fans', 'fans', 'bet'][Math.floor(r() * 6)];
@@ -12921,6 +12930,7 @@ function evtAnswer(o){
   if (E.k === 'night'){ if (o === 'fine'){ q.mor = clamp(Math.min(q.mor - 15, 68), 15, 100); S.conf = Math.min(100, S.conf + 2); t = `${p.n} has been fined. He took it badly and it will take him a while to get over it.`; }   // a fine hurts even a man on top of the world, and he remembers who gave it
     else if (o === 'defend'){ q.mor = morAdd(q.mor, 6); S.conf = Math.max(0, S.conf - 3); t = `You stood by ${p.n}. He will not forget it.`; } else { q.mor = clamp(q.mor - 4, 15, 100); t = 'You dealt with it behind closed doors.'; } }
   if (E.k === 'row' && x){ const qx = ps(x.id); if (o === 'p1'){ q.mor = morAdd(q.mor, 5); qx.mor = clamp(qx.mor - 9, 15, 100); t = `You backed ${p.n}. ${x.n} is furious.`; } else if (o === 'p2'){ qx.mor = morAdd(qx.mor, 5); q.mor = clamp(q.mor - 9, 15, 100); t = `You backed ${x.n}. ${p.n} is furious.`; } else { q.mor = clamp(q.mor - 4, 15, 100); qx.mor = clamp(qx.mor - 4, 15, 100); for (const y of squadOf(me())) if (y.id !== p.id && y.id !== x.id) ps(y.id).mor = Math.min(100, ps(y.id).mor + 1); t = 'Both have been punished.'; } }
+  if (E.k === 'abroad'){ if (o === 'yes' && p.club === me()){ const fee = E.fee || 0; S.fin.bal += fee; S.fin.budget += fee; leaveGame(p, E.dn, fee); t = `${p.n} leaves for the ${E.dn}. ${cash(fee)} comes in.`; news('club', 'Dealt with', t); return; } else { q.mor = clamp(q.mor - 9, 15, 100); opAdd(p.id, -2); t = `${p.n} stays, and he is not happy about it.`; } }
   if (E.k === 'leave'){ if (o === 'yes'){ q.mor = morAdd(q.mor, 6); q.cond = Math.max(60, q.cond - 5); t = `${p.n} is grateful.`; } else { q.mor = clamp(q.mor - 7, 15, 100); t = `${p.n} is hurt.`; } }
   for (const [id, v] of m0) opAdd(id, clamp((ps(id).mor - v) / 3, -3, 3));   // each takes your answer as it touched him (a fine is remembered, not held against you for ever)
   news('club', 'Dealt with', t);

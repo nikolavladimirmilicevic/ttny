@@ -1950,3 +1950,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The competition overview has the league in numbers: goals a game, home wins, draws, cards, penalties and the crowds at your games.
 - Transfers, By League also shows each league's goals a game this season.
 - The other clubs sign players for as long as real clubs do: four or five years for the young, three or so in their prime, one or two past 30.
+- In an open window a club from outside the game's leagues (Saudi Arabia, MLS, Qatar and the like) now and then comes for one of your better players aged 28 or more, with money and wages he would never see here. He would like to go: you can let him go and take the fee, or keep him and live with his mood.
