@@ -1891,7 +1891,8 @@ def build_league(world, out_players, clubs, kits, alias, today, season, people, 
             'cup': src.get('cup'), 'last_season': {'champion': champ},
             'league_facts': {'reigning': facts.get('reigning'), 'cup_winner': facts.get('cup_winner'), 'record_champion': facts.get('record_champion'),
                              'record_titles': facts.get('record_titles'), 'shield_winner': facts.get('shield_winner'),
-                             **({'shield_pair': [ids[x] for x in facts['shield_pair']]} if all(x in ids for x in facts.get('shield_pair') or [None]) else {})},
+                             **({'shield_pair': [ids[x] for x in facts['shield_pair']]} if all(x in ids for x in facts.get('shield_pair') or [None]) else {}),
+                             **({'ff_four': [ids[x] for x in facts['ff_four']]} if all(x in ids for x in facts.get('ff_four') or [None]) else {})},
             **({'second': sec} if sec else {})}
 
 # ---- the European cups, played beside the league (pipeline/tm_europe.json; foreign squads from the draft game's data) ----
