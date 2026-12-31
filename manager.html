@@ -5355,8 +5355,12 @@ const IMPX = id => { try { return IMP_C.has(clubCountry(club(id != null ? id : m
 const IMP = id => { try { const c = club(id != null ? id : me()), k = c.ctry || 'ENG'; return leagueOf(c.id) && MK_SACK[k] ? MK_SACK[k] : IMPX(id) ? 1.8 : 1; } catch (e) { return 1; } };
 // now and then new owners buy a club and put money in: for three seasons it can spend much more. At your club the money
 // goes into the bank, and the board want more for it
+/* Germany's 50+1 rule: the members keep the majority, so no investor buys a German club (Leverkusen and Wolfsburg,
+   the works teams of Bayer and Volkswagen, and Leipzig are the exceptions the game counts) */
+const FIFTY1_X = new Set(['Leverkusen', 'Wolfsburg', 'RB Leipzig', 'Leipzig']);
+const fifty1 = cid => { const c = club(cid) || {}; return (c.ctry || 'ENG') === 'GER' && !FIFTY1_X.has(c.name); };
 function takeovers(){ S.rich = S.rich || {}; const r = rng(`tko-${S.seed}-${S.season}`);
-  for (const c of D.clubs){ if ((S.rich[c.id] || {}).to >= S.season || (c.q || 0) >= 84) continue; if (r() > (c.id === me() ? .03 : .025)) continue;
+  for (const c of D.clubs){ if ((S.rich[c.id] || {}).to >= S.season || (c.q || 0) >= 84 || fifty1(c.id)) continue; if (r() > (c.id === me() ? .03 : .025)) continue;
     S.rich[c.id] = { to: S.season + 2 }; const amt = Math.round(Math.max(1e7, feeCap(c) * 1.2) * (c.id === me() ? 1 : 0) / 1e6) * 1e6;
     if (c.id === me()){ S.fin.bal = (S.fin.bal || 0) + amt; S.conf = clamp((S.conf ?? 60) + 5, 0, 100);
       news('board', 'A takeover', `New owners have bought ${esc(c.name)}. They are putting ${cash(amt)} into the club, and they expect it to show on the pitch.`); }
@@ -12921,7 +12925,7 @@ function ownerTakeover(force){
   else what = 'They have promised to back you.';
   news('board', 'Takeover', `${esc(club(me()).name)} have been bought by ${esc(OWN_T[t][0].toLowerCase())}: <b>${esc(S.owner.n)}</b>. ${what}`);
 }
-function ownerMonth(){ ownerEnsure(); if (S.mode === 'owner') return; const p = .006 + ((S.debtM || 0) >= 3 ? .04 : 0); if (rng(`tk-${S.date}-${me()}`)() < p) ownerTakeover(false); }
+function ownerMonth(){ ownerEnsure(); if (S.mode === 'owner' || fifty1(me())) return; const p = .006 + ((S.debtM || 0) >= 3 ? .04 : 0); if (rng(`tk-${S.date}-${me()}`)() < p) ownerTakeover(false); }
 const wWord = w => ['', 'Hardly any money', 'Some money', 'Comfortable', 'Rich', 'Very rich'][w];
 const pWord = w => ['', 'Very impatient', 'Impatient', 'Patient enough', 'Patient', 'Very patient'][w];
 /* ---- your scouts' own choices (Responsibilities: scouting assignments). A free scout is never left idle. The first looks
@@ -13000,13 +13004,13 @@ function mgrBuy(k){
 }
 const clubPrice = cid => Math.round(Math.max(15, (club(cid).q - 55) ** 2 * .3) * 1e6);
 function wealthTab(){
-  const own = S.life || {}, mine = S.mode, buyable = [...LG].filter(id => clubPrice(id) * .1 <= (S.mcash || 0) * 3 || id === me()).sort((a, b) => clubPrice(a) - clubPrice(b)).slice(0, 10);
+  const own = S.life || {}, mine = S.mode, buyable = [...LG].filter(id => !fifty1(id) && (clubPrice(id) * .1 <= (S.mcash || 0) * 3 || id === me())).sort((a, b) => clubPrice(a) - clubPrice(b)).slice(0, 10);
   return `<div class="ptitle">Your money</div><dl class="kv"><dt>Savings</dt><dd><b class="yel">${cash(S.mcash || 0)}</b></dd><dt>Wage</dt><dd>${mine === 'owner' ? 'None: you own the club' : wage(mWage())}</dd><dt>Role</dt><dd>${mine === 'dof' ? `Director of football (head coach: ${esc(S.hc || 'the assistant')})` : mine === 'owner' ? 'Owner and manager' : 'Manager'}</dd></dl>
     <p class="small dim">Most of the wage goes on tax and living. What is left builds up here, with a bonus for each trophy.</p>
     <div class="ptitle">Spend it</div><div class="tw"><table><tbody>${LIFE.map(([k, n, c, t]) => { const has = k === 'acad' ? own.acad === S.season : !!own[k]; return `<tr><td><b>${n}</b><br><span class="small dim">${t}</span></td><td class="r" style="white-space:nowrap">${cash(c)}</td><td class="r">${has ? '<span class="yel">Yours</span>' : `<button class="btn sm" data-life="${k}" ${(S.mcash || 0) < c ? 'disabled' : ''}>Buy</button>`}</td></tr>`; }).join('')}</tbody></table></div>
     <div class="ptitle">Upstairs</div>
     ${mine === 'dof' ? `<p><b>Return to the dugout</b><br><span class="small dim">Pick the side and the tactics yourself again.</span></p><div class="tools"><button class="btn sm" id="mdof">Back to the dugout</button></div>` : !mine && S.dofOff === S.season ? `<p><b>The board's offer: director of football</b><br><span class="small dim">You run transfers, contracts and the staff. A head coach picks the side and runs the matches. The board still judge the results.</span></p><div class="tools"><button class="btn sm" id="mdof">Accept the offer</button></div>` : ''}
-    ${mine === 'owner' ? '' : `<div class="ptitle">Lead a takeover</div><p class="small dim">You put in a tenth of the price. Partners put in the rest. You become owner and manager: nobody can sack you, and you can put your own money into the club.</p><table><tbody>${buyable.map(id => `<tr><td>${crest(id)}<b>${esc(club(id).name)}</b>${id === me() ? ' <span class="tag">Your club</span>' : ''}</td><td class="r" style="white-space:nowrap">${cash(clubPrice(id))}<br><span class="small dim">your part ${cash(clubPrice(id) * .1)}</span></td><td class="r"><button class="btn sm" data-buyc="${id}" ${(S.mcash || 0) < clubPrice(id) * .1 ? 'disabled' : ''}>Buy</button></td></tr>`).join('')}</tbody></table>`}`;
+    ${mine === 'owner' ? '' : `<div class="ptitle">Lead a takeover</div><p class="small dim">You put in a tenth of the price. Partners put in the rest. You become owner and manager: nobody can sack you, and you can put your own money into the club.${(club(me()).ctry || 'ENG') === 'GER' ? ' German clubs are not for sale: under the 50+1 rule their members keep the majority.' : ''}</p><table><tbody>${buyable.map(id => `<tr><td>${crest(id)}<b>${esc(club(id).name)}</b>${id === me() ? ' <span class="tag">Your club</span>' : ''}</td><td class="r" style="white-space:nowrap">${cash(clubPrice(id))}<br><span class="small dim">your part ${cash(clubPrice(id) * .1)}</span></td><td class="r"><button class="btn sm" data-buyc="${id}" ${(S.mcash || 0) < clubPrice(id) * .1 ? 'disabled' : ''}>Buy</button></td></tr>`).join('')}</tbody></table>`}`;
 }
 function wealthWire(){
   document.querySelectorAll('[data-life]').forEach(b => b.addEventListener('click', () => { mgrBuy(b.dataset.life); save(); view(); }));

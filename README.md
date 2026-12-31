@@ -1980,3 +1980,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The other 2026 super cups as they were played: the Community Shield, Arsenal v Man City, on Sunday 16 August at 3pm in Cardiff (Wembley had concerts), the Trophée des Champions at Lens against PSG the same evening, and the German Supercup at Dortmund against Bayern on 22 August.
 - The game's first season has its UEFA Super Cup too: Paris SG v Aston Villa in Salzburg on 12 August 2026.
 - In Spain the wage budget is LaLiga's squad cost limit, and LaLiga registers no contract over it: no asking the board for an exception. Sell, let someone go or move money first.
+- Germany's 50+1 rule: no investor takes over a German club (Leverkusen, Wolfsburg and Leipzig excepted), and you cannot lead a takeover of one.
