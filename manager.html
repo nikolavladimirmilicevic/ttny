@@ -4004,6 +4004,28 @@ function monthAwards(){
     news('club', `Manager of the Month: ${nm}`, `${mgr.c === me() ? `You are` : `<b>${esc(nm)}</b> of ${esc(club(mgr.c).name)} is`} the Manager of the Month for ${mon}: ${plz(mgr.d, 'points')}.`); }
   NEWS_AT = o0;
 }
+/* ---- the year's individual prizes, as France Football gives them in the autumn: the Ballon d'Or, the Kopa Trophy (the
+   best man of 21 or under), the Yashin Trophy (the best goalkeeper), and Europe's Golden Shoe (goals, those in the big
+   five leagues counting double, in Serbia one and a half). The game's first ceremony is the real one: London's
+   Palladium, 26 October 2026, Harry Kane, Lamine Yamal for the third year running, Unai Simón. After that the game's
+   own seasons decide, on the season's ratings, goals and the trophies won ---- */
+const BDO26 = { d: '2026-10-26', bdo: 'Harry Kane', kopa: 'Lamine Yamal', yashin: 'Unai Simón', club: 'Paris SG' };
+function worldAwards(){ try { const pv = (S.past || [])[(S.past || []).length - 1] || {}, champs = new Set([pv.champ, ...Object.values(pv.aw || {}).map(f => (f.table || [])[0] && f.table[0][0])].filter(Boolean)), cups = new Set([pv.cup, ...Object.values(pv.aw || {}).map(f => f.cup)].filter(Boolean)), eu = pv.eu || {};
+  const L = allPlayers().filter(p => p.club && leagueOf(p.club) && S.pl[p.id] && (S.pl[p.id].rt || []).length >= 18).map(p => { const q = S.pl[p.id], k = club(p.club).ctry || 'ENG', big = k !== 'SRB', avg = q.rt.reduce((t, v) => t + v, 0) / q.rt.length;
+    const team = (champs.has(p.club) ? (big ? 6 : 1) : 0) + (cups.has(p.club) ? 2 : 0) + (eu.ucl === p.club ? 10 : 0) + (eu.uel === p.club ? 3 : 0) + (eu.uecl === p.club ? 1 : 0);
+    return { p, avg, g: q.g || 0, a: q.a || 0, n: q.rt.length, pts: ((avg - 6.4) * 20 + (q.g || 0) * .5 + (q.a || 0) * .25 + team) * (big ? 1 : .5) + Math.min(6, q.rt.length / 8), shoe: (q.g || 0) * (big ? 2 : 1.5) }; });
+  if (!L.length) return; const by = f => L.slice().sort((a, b) => f(b) - f(a));
+  const top = by(x => x.pts).slice(0, 5), kopa = by(x => x.p.age <= 21 ? x.pts : -999)[0], yashin = by(x => x.p.prim === 'GK' ? x.avg * 10 + (champs.has(x.p.club) || eu.ucl === x.p.club ? 2 : 0) : -999)[0], shoe = by(x => x.shoe)[0];
+  const pack = x => x && { id: x.p.id, n: x.p.n, c: x.p.club };
+  S.wAw = { s: S.season, due: `${S.season + 1}-10-26`, bdo: top.map(pack), kopa: kopa && kopa.p.age <= 21 ? pack(kopa) : null, yashin: yashin && yashin.p.prim === 'GK' ? pack(yashin) : null, done: false };
+  if (shoe && shoe.g){ S.awards = S.awards || []; S.awards.push({ s: S.season, k: "Europe's Golden Shoe", id: shoe.p.id, n: shoe.p.n, c: shoe.p.club, why: `${shoe.g} goals, ${shoe.shoe} points` }); news('comp', "Europe's Golden Shoe", `<b>${esc(shoe.p.n)}</b> (${esc(club(shoe.p.club).name)}) is Europe's top scorer of the season: ${shoe.g} goals, ${shoe.shoe} points (goals in the big five leagues count double).`, { id: shoe.p.id }); } } catch (e) { console.warn(e); } }
+function awardsTick(){ if (!S || !S.date) return;
+  if (S.season === 2026 && !S.bdo26 && S.date >= BDO26.d){ S.bdo26 = 1; const f = n => allPlayers().find(p => nfold(p.n) === nfold(n)), b = f(BDO26.bdo), k = f(BDO26.kopa), y = f(BDO26.yashin);
+    news('comp', "The Ballon d'Or", `At the London Palladium, the first ceremony outside Paris: the Ballon d'Or goes to <b>${esc(BDO26.bdo)}</b>${b && club(b.club) ? ` (${esc(club(b.club).name)})` : ''}, the first Englishman to win it in 25 years. The Kopa Trophy, for the best young player, goes to ${esc(BDO26.kopa)} for the third year running, the Yashin Trophy to ${esc(BDO26.yashin)}, and Paris SG are the club of the year.`, b ? { id: b.id } : {});
+    S.awards = S.awards || []; for (const [k0, p] of [["Ballon d'Or", b], ['Kopa Trophy', k], ['Yashin Trophy', y]]) if (p) S.awards.push({ s: 2025, k: k0, id: p.id, n: p.n, c: p.club }); }
+  const W = S.wAw; if (!W || W.done || S.date < W.due) return; W.done = true; if (!W.bdo.length) return; const nm = x => x ? `<b>${esc(x.n)}</b> (${esc((club(x.c) || {}).name || '')})` : '';
+  news('comp', "The Ballon d'Or", `The Ballon d'Or for the ${W.s}/${String((W.s + 1) % 100).padStart(2, '0')} season goes to ${nm(W.bdo[0])}. Behind him: ${W.bdo.slice(1, 5).map(nm).join(', ')}.${W.kopa ? ` The Kopa Trophy: ${nm(W.kopa)}.` : ''}${W.yashin ? ` The Yashin Trophy: ${nm(W.yashin)}.` : ''}${W.bdo.some(x => x.c === me()) ? ' A man of yours among the best in the world.' : ''}`, { id: W.bdo[0].id });
+  S.awards = S.awards || []; for (const [k0, x] of [["Ballon d'Or", W.bdo[0]], ['Kopa Trophy', W.kopa], ['Yashin Trophy', W.yashin]]) if (x) S.awards.push({ s: W.s, k: k0, id: x.id, n: x.n, c: x.c }); }
 function seasonAwards(){
   const L = D.players.filter(p => LG.has(p.club)).map(p => ({ p, q: S.pl[p.id] })).filter(x => x.q && x.q.apps);   // the league's awards go to the league's men
   const avg = x => x.q.rt.length ? x.q.rt.reduce((t, v) => t + v, 0) / x.q.rt.length : 0;
@@ -4828,7 +4850,7 @@ function stPoachTick(){ const m = S.date.slice(0, 7); if (!S.staff) return;
 function stLeave(x, cid, late){ S.staff = S.staff.filter(y => y !== x); const comp = x.w * 20; S.fin.bal += comp; (S.stGone = S.stGone || []).push({ ...x, ld: S.date, to: cid }); S.stGone = S.stGone.slice(-40);
   if (S.stApp && S.stApp.id === x.id) S.stApp.done = 1;
   news('staff', `${x.n} leaves for ${club(cid).name}`, `<b>${esc(x.n)}</b> has joined ${esc(club(cid).name)}${late ? ': you did not answer their offer in time' : ''}. They pay ${cash(comp)} in compensation.`); }
-function stTick(){ try { stPoachTick(); } catch (e) { console.warn(e); } try { evtAbroad(); } catch (e) { console.warn(e); } try { bbAiTick(); } catch (e) { console.warn(e); } try { epsTick(); } catch (e) { console.warn(e); }
+function stTick(){ try { stPoachTick(); } catch (e) { console.warn(e); } try { evtAbroad(); } catch (e) { console.warn(e); } try { bbAiTick(); } catch (e) { console.warn(e); } try { epsTick(); } catch (e) { console.warn(e); } try { awardsTick(); } catch (e) { console.warn(e); }
   if (S.date.slice(8) === '01' && S.meetM !== S.date.slice(0, 7) && S.club && !ntOfC(me()) && S.mode !== 'owner'){ S.meetM = S.date.slice(0, 7); news('staff', 'Staff meeting', 'Your staff have met for the month: form, the young ones, injuries, contracts running out, men worth a look and men to let go.', { go: [{ l: 'Staff Meeting', v: { s: 'meet' } }] }); } for (const o of (S.stOff || []).filter(o => !o.done && S.date >= o.due)){ o.done = 1; const x = o.x, max = STAFF_ROLES[x.role][1];
     if ((S.staff || []).filter(y => y.role === x.role).length >= max){ news('club', `${x.n}: the job is filled`, `You have filled the post since offering it to ${esc(x.n)}.`); continue; }
     if (x.int === false || (!x.int && rng(`hire-${x.id}-${o.due}`)() < .45)){ news('club', `${x.n} says no`, `<b>${esc(x.n)}</b> has turned down the job of ${STAFF_ROLES[x.role][0].toLowerCase()}${x.fromC && club(x.fromC) ? ` and stays at ${esc(club(x.fromC).name)}` : ''}.`); S.exNo = [...(S.exNo || []), x.id]; if (x.fromC) (S.stApNo = S.stApNo || {})[x.fromC + '|' + x.n] = S.season; if (x.mgA) (S.stApNo = S.stApNo || {})['mg|' + x.n] = S.season; continue; }
@@ -5704,6 +5726,7 @@ function endSeason(){
       else if (S.next){ g.y++; const nw = Math.max(mWage(), g.ow || 0); if (nw > mWage()) S.mw = { c: me(), w: nw }; delete g.off; delete g.oy; delete g.ow; news('board', 'A year more', `The board have extended your contract by a year, to 30 June ${g.y}, on ${wage(nw)}.`); } } }   /* the offer left unanswered: the year more is on its money */
   if (!S.next && !S.sacked){ S.sacked = true; S.vac = S.vac || {}; S.vac[me()] = { d: S.date }; }
   (S.past = S.past || []).push({ s: S.season, table: st.map(r => [r.id, r.pts]), champ, cup: S.cup.stage >= CN() ? S.cup.alive[0] : null, cupR: (() => { try { const f = S.cup.log.find(l => l.stage === CN() - 1), r = f && f.res[0]; return r ? (r.w === r.h ? r.a : r.h) : null; } catch (e) { return null; } })(), club: me(), pos, aim: aim.pos, aimN: aim.name, ...(S.shield && S.shield.res ? { shield: S.shield.res.w } : {}), ...(S.lc && S.lc.stage >= 6 ? { lc: S.lc.alive[0] } : {}), ...(euOn() ? { eu: Object.fromEntries(Object.values(S.eu.c).map(c => [c.k, c.win])) } : {}), ...(S.usc && S.usc.res ? { usc: S.usc.res.w } : {}), ...(S.fic && S.fic.win ? { fic: S.fic.win } : {}), ...(S.cwc && S.cwc.win ? { cwc: S.cwc.win } : {}), ...(S.ch && S.ch.up ? { up: S.ch.up, down, cht: chTable().map(r => [r.id, r.pts]) } : {}), home: HOME, aw });
+  worldAwards();
   if (S.ch && S.ch.up){ const bar = (S.ch.po || []).find(x => x.bar), nl = L => L.map(id => `<b>${esc(club(id).name)}</b>`), up = nl(S.ch.up);
     news('comp', 'Promotion and relegation', `Promoted to ${esc(theLg(D.league))}: ${up.slice(0, -1).join(', ')} and ${up[up.length - 1]}. Down: ${nl(down).join(', ')}.${bar ? ` In the play-off for the last place, ${esc(club(bar.w).name)} beat ${esc(club(bar.w === bar.x ? bar.y : bar.x).name)} over two legs (${esc(club(bar.y).name)} at home first: ${bar.s}).` : ''}`); }
   // abroad, the summer's sackings: a manager whose club finished well below its squad may go; the job is open until the new season
