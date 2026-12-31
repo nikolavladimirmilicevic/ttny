@@ -1978,3 +1978,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The 2027 Supercopa de España is played as in life: in Istanbul, the semi-finals on 2 and 3 February, the final on the 6th at RAMS Park, with Barcelona, Real Madrid, Real Sociedad and Atlético (the two cup finalists). From 2028 it goes back to Jeddah. Italy's Supercoppa is in Riyadh.
 - The 2026 Supercoppa Italiana is as the Lega set it: one match, Inter v Lazio at San Siro on 22 December at 21:00 (Riyadh took a year off). Later editions go back to the final four in Riyadh.
 - The other 2026 super cups as they were played: the Community Shield, Arsenal v Man City, on Sunday 16 August at 3pm in Cardiff (Wembley had concerts), the Trophée des Champions at Lens against PSG the same evening, and the German Supercup at Dortmund against Bayern on 22 August.
+- The game's first season has its UEFA Super Cup too: Paris SG v Aston Villa in Salzburg on 12 August 2026.

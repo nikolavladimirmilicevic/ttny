@@ -2612,7 +2612,7 @@ function newGame(cid, manager){
   // a club with nobody in charge today (cm.json 'vacant') starts the game looking for a manager
   for (const c of everyClub()) if (c.vacant && c.id !== cid){ S.vac = S.vac || {}; S.vac[c.id] = { d: S.date }; }
   awInitAll();
-  S.euOut = []; euApply(); try { fillNos(D.pool || D.players); } catch (e) { console.warn(e); } chInit(); shieldSetup(); euSetup(); ficSetup(); lcSetup();
+  S.euOut = []; euApply(); try { fillNos(D.pool || D.players); } catch (e) { console.warn(e); } chInit(); shieldSetup(); euSetup(); try { uscSetup(); } catch (e) { console.warn(e); } ficSetup(); lcSetup();
   ensureStaff();
   try { frPreseason(); } catch (e) { console.warn(e); }
   // every game a little different: each attribute of each player moves -2, -1, 0, +1 or +2, one chance in five each,
@@ -4947,7 +4947,11 @@ const CWC_KO = ['Round of 16', 'Quarter-finals', 'Semi-finals', 'Final'];
 const nfold = x => String(x || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const fullId = name => { if (!name) return null; const f = nfold(name); for (const c of C.values()) if (c.full && nfold(c.full) === f) return c.id; return lfClub(name) || null; };
 function uscSetup(){
-  S.usc = null; const pv = (S.past || [])[(S.past || []).length - 1]; if (!pv || !pv.eu || !pv.eu.ucl || !pv.eu.uel || pv.eu.ucl === pv.eu.uel) return;
+  S.usc = null; const pv = (S.past || [])[(S.past || []).length - 1];
+  // the game's first season: the real one, Paris SG (the Champions League winners) v Aston Villa (the Europa League's) in Salzburg on 12 August 2026
+  if (!pv && S.season === 2026){ const byN = n => ([...C.values()].find(c => c && c.name === n) || {}).id, h = byN('Paris SG'), a = byN('Aston Villa');
+    if (h && a && S.date <= '2026-08-12'){ S.usc = { h, a, date: '2026-08-12', res: null, at: 'Salzburg' }; if (h === me() || a === me()) news('comp', `The ${USC}`, `${esc(club(me()).name)} will play ${esc(club(h === me() ? a : h).name)} for the ${USC} in Salzburg on ${fmtDate(S.usc.date, true)}. Taking part is worth ${cash(USC_PRIZE.start)}.`); } return; }
+  if (!pv || !pv.eu || !pv.eu.ucl || !pv.eu.uel || pv.eu.ucl === pv.eu.uel) return;
   const yrs = S.season - 2026, d = day('2026-08-12', 364 * yrs);
   S.usc = { h: pv.eu.ucl, a: pv.eu.uel, date: d < S.date ? S.date : d, res: null };
   if (S.usc.h === me() || S.usc.a === me()) news('comp', `The ${USC}`, `${esc(club(me()).name)} will play ${esc(club(S.usc.h === me() ? S.usc.a : S.usc.h).name)} for the ${USC} on ${fmtDate(S.usc.date, true)}. Taking part is worth ${cash(USC_PRIZE.start)}.`);
@@ -7396,7 +7400,7 @@ function clubNext(cid, o){
     o.tools = `<span class="seg"><button data-ns="prev" class="${sub === 'prev' ? 'on' : ''}">Preview</button><button data-ns="opp" class="${sub === 'opp' ? 'on' : ''}">Opposition Report</button></span>`;
     if (sub === 'opp'){ const X = oppReportHTML(f); o.body = X.html; frame(o); oppWire(f, X.R); document.querySelectorAll('[data-ns]').forEach(b => b.addEventListener('click', () => { V = { ...V, sub: b.dataset.ns }; view(); })); return; } }
   const cond = matchConditions(f.m.h, f.m.a, f.date), fm = f.comp === 'League' && S.rounds.flatMap(r => r.m.map(x => ({ ...x, ko: x.ko || koDefault(r) }))).find(x => x.h === f.m.h && x.a === f.m.a && !x.p);
-  o.body = previewHTML(f.m.h, f.m.a, { comp: f.comp, date: f.date, ko: fm && fm.ko, tv: fm && fm.tv, venue: f.comp === SHIELD ? (shAt() || 'Neutral ground') : f.comp === USC || f.comp.startsWith(CWC) || f.comp.startsWith(FIC) ? 'Neutral ground' : /Final$/.test(f.comp) && /League/.test(f.comp) && f.comp !== LC + ' · Final' ? 'Neutral ground' : club(f.m.h).venue, ref: cond.ref, weather: cond.weather, temp: cond.temp });
+  o.body = previewHTML(f.m.h, f.m.a, { comp: f.comp, date: f.date, ko: fm && fm.ko, tv: fm && fm.tv, venue: f.comp === SHIELD ? (shAt() || 'Neutral ground') : f.comp === USC ? ((S.usc && S.usc.at) || 'Neutral ground') : f.comp.startsWith(CWC) || f.comp.startsWith(FIC) ? 'Neutral ground' : /Final$/.test(f.comp) && /League/.test(f.comp) && f.comp !== LC + ' · Final' ? 'Neutral ground' : club(f.m.h).venue, ref: cond.ref, weather: cond.weather, temp: cond.temp });
   frame(o); previewWire(() => view());
   document.querySelectorAll('[data-ns]').forEach(b => b.addEventListener('click', () => { V = { ...V, sub: b.dataset.ns }; view(); }));
   const q = $('#qtac'); if (q) q.addEventListener('click', () => go({ s: 'club', cid: me(), tab: 'tactics' }));
