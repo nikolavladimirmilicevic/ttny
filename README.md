@@ -1979,3 +1979,4 @@ Union Berlin's Wikipedia page ("Head coach: TBD", coaching staff as of 28 Novemb
 - The 2026 Supercoppa Italiana is as the Lega set it: one match, Inter v Lazio at San Siro on 22 December at 21:00 (Riyadh took a year off). Later editions go back to the final four in Riyadh.
 - The other 2026 super cups as they were played: the Community Shield, Arsenal v Man City, on Sunday 16 August at 3pm in Cardiff (Wembley had concerts), the Trophée des Champions at Lens against PSG the same evening, and the German Supercup at Dortmund against Bayern on 22 August.
 - The game's first season has its UEFA Super Cup too: Paris SG v Aston Villa in Salzburg on 12 August 2026.
+- In Spain the wage budget is LaLiga's squad cost limit, and LaLiga registers no contract over it: no asking the board for an exception. Sell, let someone go or move money first.
