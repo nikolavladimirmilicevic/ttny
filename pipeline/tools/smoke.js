@@ -55,7 +55,12 @@ const fail = m => { console.error('SMOKE FAILED: ' + m); process.exit(1); };
         await m.waitForTimeout(200);
       }
       for (let i = 0; i < 40 && !(await m.$('#tomatch')); i++){ await m.evaluate(() => { document.querySelectorAll('.mdl').forEach(x => x.remove()); (S.offers || []).forEach(o => { if (o.st === 'open') o.st = 'rej'; }); S.word = {}; S.bids = []; if (S.press) S.press.done = true; S.ntOffer = null; }); await m.click('#cont'); await m.waitForTimeout(150); }
-      await m.click('#tomatch'); await m.waitForTimeout(150); if (await m.$('.mdl .btn.go')) await m.click('.mdl .btn.go'); await m.waitForSelector('#skip', { timeout: 30000 }); await m.click('#skip'); await m.click('.sure [data-yes]'); await m.waitForSelector('#done', { timeout: 30000 }); await m.click('#done');
+      await m.click('#tomatch');
+      // a confirmation may come up first (it can take a moment): answer it, then wait for the match screen
+      for (let k = 0; k < 40 && !(await m.$('#skip')); k++){ const go = (await m.$('.mdl .btn.go')) || (await m.$('.sure [data-yes]')); if (go){ await go.click().catch(() => {}); } await m.waitForTimeout(250); }
+      await m.waitForSelector('#skip', { timeout: 30000 }); await m.click('#skip');
+      for (let k = 0; k < 80 && !(await m.$('#done')); k++){ const y = await m.$('.sure [data-yes]'); if (y) await y.click().catch(() => {}); await m.waitForTimeout(250); }
+      await m.waitForSelector('#done', { timeout: 30000 }); await m.click('#done');
       await m.waitForSelector('#cont', { timeout: 10000 });
       // every screen of the menu opens without an error (after one match, so the tables and lists have something in them)
       const bad = await m.evaluate(() => { const out = [], seen = new Set(), V0 = V;
