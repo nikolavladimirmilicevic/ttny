@@ -4808,7 +4808,7 @@ function stPoachTick(){ const m = S.date.slice(0, 7); if (!S.staff) return;
 function stLeave(x, cid, late){ S.staff = S.staff.filter(y => y !== x); const comp = x.w * 20; S.fin.bal += comp; (S.stGone = S.stGone || []).push({ ...x, ld: S.date, to: cid }); S.stGone = S.stGone.slice(-40);
   if (S.stApp && S.stApp.id === x.id) S.stApp.done = 1;
   news('staff', `${x.n} leaves for ${club(cid).name}`, `<b>${esc(x.n)}</b> has joined ${esc(club(cid).name)}${late ? ': you did not answer their offer in time' : ''}. They pay ${cash(comp)} in compensation.`); }
-function stTick(){ try { stPoachTick(); } catch (e) { console.warn(e); } try { evtAbroad(); } catch (e) { console.warn(e); } try { bbAiTick(); } catch (e) { console.warn(e); }
+function stTick(){ try { stPoachTick(); } catch (e) { console.warn(e); } try { evtAbroad(); } catch (e) { console.warn(e); } try { bbAiTick(); } catch (e) { console.warn(e); } try { epsTick(); } catch (e) { console.warn(e); }
   if (S.date.slice(8) === '01' && S.meetM !== S.date.slice(0, 7) && S.club && !ntOfC(me()) && S.mode !== 'owner'){ S.meetM = S.date.slice(0, 7); news('staff', 'Staff meeting', 'Your staff have met for the month: form, the young ones, injuries, contracts running out, men worth a look and men to let go.', { go: [{ l: 'Staff Meeting', v: { s: 'meet' } }] }); } for (const o of (S.stOff || []).filter(o => !o.done && S.date >= o.due)){ o.done = 1; const x = o.x, max = STAFF_ROLES[x.role][1];
     if ((S.staff || []).filter(y => y.role === x.role).length >= max){ news('club', `${x.n}: the job is filled`, `You have filled the post since offering it to ${esc(x.n)}.`); continue; }
     if (x.int === false || (!x.int && rng(`hire-${x.id}-${o.due}`)() < .45)){ news('club', `${x.n} says no`, `<b>${esc(x.n)}</b> has turned down the job of ${STAFF_ROLES[x.role][0].toLowerCase()}${x.fromC && club(x.fromC) ? ` and stays at ${esc(club(x.fromC).name)}` : ''}.`); S.exNo = [...(S.exNo || []), x.id]; if (x.fromC) (S.stApNo = S.stApNo || {})[x.fromC + '|' + x.n] = S.season; if (x.mgA) (S.stApNo = S.stApNo || {})['mg|' + x.n] = S.season; continue; }
@@ -5157,7 +5157,7 @@ const sortTbl = (T, games) => { const R = Object.entries(T || {}).map(([id, t]) 
    clubs' strength, with its own cup winner and its own ups and downs. A job in another country starts with its season. */
 let HOME = 'ENG';
 // qual: for each cup, the round each of the league's places starts in (D straight into the league phase; Q1, Q2, Q3, PO)
-const LG_RULES = { ENG: { shield: 'Community Shield', shieldAt: 'Wembley Stadium', lc: true, down: 3, quota: { ucl: 5, uel: 2, uecl: 1 }, qual: { uecl: ['PO'] } },
+const LG_RULES = { ENG: { shield: 'Community Shield', shieldAt: 'Wembley Stadium', lc: true, down: 3, quota: { ucl: 4, uel: 2, uecl: 1 }, qual: { uecl: ['PO'] } },
   FRA: { shield: 'Trophée des Champions', cupPots: true, lc: false, down: 2, barrage: true, quota: { ucl: 4, uel: 1, uecl: 1 }, qual: { ucl: ['D', 'D', 'D', 'Q3'], uecl: ['PO'] } },
   ITA: { shield: 'Supercoppa Italiana', ff: true, cupSeeds: { n: 8, stage: 2 }, lc: false, down: 3, po8: true, quota: { ucl: 4, uel: 1, uecl: 1 }, qual: { uecl: ['PO'] } },
   ESP: { shield: 'Supercopa de España', ff: true, cupPots: true, lc: false, down: 3, po2: true, quota: { ucl: 4, uel: 1, uecl: 1 }, qual: { uecl: ['PO'] } },
@@ -5171,6 +5171,26 @@ const LG_RULES = { ENG: { shield: 'Community Shield', shieldAt: 'Wembley Stadium
     split: { a: 6, pairs: { A: [[[6, 4], [5, 3], [1, 2]], [[2, 6], [3, 1], [4, 5]], [[6, 5], [1, 4], [2, 3]], [[3, 6], [4, 2], [5, 1]], [[1, 6], [2, 5], [3, 4]]],
       B: [[[7, 12], [8, 11], [9, 14], [10, 13]], [[14, 7], [11, 10], [12, 8], [13, 9]], [[7, 11], [10, 14], [8, 13], [9, 12]], [[10, 7], [8, 9], [12, 13], [14, 11]],
           [[7, 8], [9, 10], [11, 12], [13, 14]], [[13, 7], [9, 11], [14, 8], [10, 12]], [[7, 9], [11, 13], [8, 10], [12, 14]]] } } } };
+/* the European Performance Spots (since 2024): the two countries whose clubs did best in Europe in a season, on UEFA's
+   points (two a win, one a draw, a point for each knockout round won, four for a Champions League league phase) shared
+   by the number of clubs they sent, get a fifth Champions League place the next season, for the best side not already
+   in it. England and Spain had them for 2026/27. As the season goes the table counts them as it stands */
+const EPS_K = ['ENG', 'ESP', 'ITA', 'GER', 'FRA'], EPS_0 = ['England', 'Spain'];
+let EPS_ = { d: null, v: null };
+function epsCoef(){ const E = S.eu, pts = {}, clubs = {}; if (!E || !E.c) return { pts, clubs, n: 0 }; let n = 0;
+  const add = (id, v) => { const c = club(id); if (!c) return; const k = ctryName(c) || '?'; pts[k] = (pts[k] || 0) + v; };
+  for (const [ck, c] of Object.entries(E.c)){ for (const id of c.teams || []){ const cc = club(id); if (!cc) continue; const k = ctryName(cc) || '?'; (clubs[k] = clubs[k] || new Set()).add(id); if (ck === 'ucl') add(id, 4); }
+    for (const d of c.days || []) for (const r of d.res || []){ if (!r.s) continue; n++; const [a, b] = r.s; if (a > b) add(r.h, 2); else if (b > a) add(r.a, 2); else { add(r.h, 1); add(r.a, 1); } }
+    const ko = c.ko; if (ko){ for (const t of [...(ko.ties || []), ...(ko.done || []).flat ? (ko.done || []).flat() : []]) if (t && t.w) add(t.w, 1); } }
+  return { pts, clubs, n }; }
+function epsFor(){ if (!S || !S.date) return EPS_0; if (EPS_.d === S.date && EPS_.v) return EPS_.v;
+  let v = S.epsLast || EPS_0;
+  try { if (S.eu && S.eu.s === S.season){ const { pts, clubs, n } = epsCoef(); if (n >= 60){ const avg = Object.keys(clubs).map(k => [k, (pts[k] || 0) / clubs[k].size]).sort((a, b) => b[1] - a[1]); v = avg.slice(0, 2).map(x => x[0]); S.epsLast = v; S.epsTab = avg.slice(0, 6).map(([k, x]) => [k, Math.round(x * 1000) / 1000]); } } } catch (e) { console.warn(e); }
+  EPS_ = { d: S.date, v }; return v; }
+const epsHas = k => { try { return epsFor().includes(MK_NAT[k]); } catch (e) { return EPS_0.includes(({ ENG: 'England', ESP: 'Spain' })[k]); } };
+for (const k of EPS_K){ const q = LG_RULES[k].quota, base = q.ucl; Object.defineProperty(q, 'ucl', { get: () => base + (epsHas(k) ? 1 : 0), enumerable: true });
+  if (LG_RULES[k].qual && LG_RULES[k].qual.ucl){ const qb = LG_RULES[k].qual.ucl.slice(); Object.defineProperty(LG_RULES[k].qual, 'ucl', { get: () => epsHas(k) ? [...qb.slice(0, -1), 'D', qb[qb.length - 1]] : qb, enumerable: true }); } }
+
 // how many go down: a league coming down to its size (Serbia, fourteen to twelve) loses the extra clubs too
 const downN = (k, n) => { const R = LG_RULES[k] || LG_RULES.ENG; return R.down + Math.max(0, n - (R.size || n)); };
 const prOK = (k, down, up) => down.length === up.length || !!(LG_RULES[k] || {}).size;   // the swap is complete (a shrinking league takes fewer than it sends)
@@ -8055,7 +8075,11 @@ function lgNumbers(){ let n = 0, g = 0, hw = 0, dr = 0, yc = 0, rc = 0, pen = 0,
   for (const r of S.results || []){ if (r.k !== 'league') continue; for (const x of r.res || []){ if (!x.s) continue; n++; g += x.s[0] + x.s[1]; if (x.s[0] > x.s[1]) hw++; else if (x.s[0] === x.s[1]) dr++;
     if (x.st){ yc += x.st.yc[0] + x.st.yc[1]; rc += x.st.rc[0] + x.st.rc[1]; if (x.st.fou && x.st.sh){ fo += x.st.fou[0] + x.st.fou[1]; sh += x.st.sh[0] + x.st.sh[1]; ns++; } } pen += (x.hs || []).filter(e => e.how === 'pen').length; if (x.att){ att += x.att; na++; } } }
   if (n < 10) return ''; const T = [['Goals a game', (g / n).toFixed(2)], ['Home wins', Math.round(100 * hw / n) + '%'], ['Draws', Math.round(100 * dr / n) + '%'], ...(ns >= 10 ? [['Shots a game', (sh / ns).toFixed(1)], ['Fouls a game', (fo / ns).toFixed(1)]] : []), ['Yellow cards a game', (yc / n).toFixed(1)], ['Red cards a game', (rc / n).toFixed(2)], ['Penalties scored a game', (pen / n).toFixed(2)], ...(na >= 5 ? [['Average crowd (your games)', Math.round(att / na).toLocaleString('en-GB')]] : [])];
-  return `<div class="ovsec">The league in numbers</div><div class="ovg"><div class="ovc"><table><tbody>${T.map(([k, v]) => `<tr><td>${k}</td><td class="r"><b>${v}</b></td></tr>`).join('')}</tbody></table><p class="small dim" style="margin:4px 0 0">${n} games played.</p></div></div>`; }
+  return `<div class="ovsec">The league in numbers</div><div class="ovg"><div class="ovc"><table><tbody>${T.map(([k, v]) => `<tr><td>${k}</td><td class="r"><b>${v}</b></td></tr>`).join('')}</tbody></table><p class="small dim" style="margin:4px 0 0">${n} games played.</p></div>${epsCard()}</div>`; }
+function epsCard(){ const v = epsFor(), T = S.epsTab; return `<div class="ovc"><b>European Performance Spots</b><p class="small" style="margin:4px 0">${S.epsTab ? 'As it stands' : 'Until enough European games are played, as last season'}: <b>${v.map(esc).join(' and ')}</b> would have a fifth Champions League place next season.</p>${T ? `<table><tbody>${T.map(([k, x], i) => `<tr${i < 2 ? ' class="me"' : ''}><td>${i + 1}. ${esc(k)}</td><td class="r">${x.toFixed(3)}</td></tr>`).join('')}</tbody></table><p class="small dim" style="margin:4px 0 0">UEFA's points this season, shared by the clubs each country sent.</p>` : ''}</div>`; }
+// the day the Champions League final is played: the two countries are known
+function epsTick(){ const c = S.eu && S.eu.s === S.season && S.eu.c && S.eu.c.ucl; if (!c || !c.win || S.epsNews === S.season) return; S.epsNews = S.season; EPS_.d = null; const v = epsFor();
+  const mine = v.includes(MK_NAT[HOME]); news('comp', 'European Performance Spots', `${v.map(esc).join(' and ')} have done best in Europe this season and earn a fifth Champions League place next season.${mine ? ` In ${esc(MK_NAT[HOME])} the next best side behind those already in goes into the league phase.` : ''}`); }
 const euMine = () => EU_KEYS.find(k => S.eu.c[k] && S.eu.c[k].teams.includes(me())) || EU_KEYS.find(k => S.eu.c[k]);
 function euRow(x, i){ const b = (id, s) => x.w === id ? `<b>${s}</b>` : s;
   return `<tr class="${x.bg ? '' : 'click'} ${x.h === me() || x.a === me() ? 'me' : ''}" ${x.bg ? '' : `data-eurr="${i}"`}><td class="r" style="width:42%">${crest(x.h)}${b(x.h, esc(club(x.h).name))}</td><td class="c"><span class="pill">${x.s ? `${x.s[0]} - ${x.s[1]}` : 'v'}</span>${x.p ? ` <span class="small dim">(${x.p[0]}-${x.p[1]} p)</span>` : ''}</td><td style="width:42%">${crest(x.a)}${b(x.a, esc(club(x.a).name))}</td></tr>`; }
